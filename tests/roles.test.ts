@@ -1,7 +1,21 @@
 // Chạy: npm test  (Node 22.6+ hỗ trợ --experimental-strip-types)
 import assert from "node:assert/strict";
-import { ROLES, ROLE_ORDER, PRESETS, NIGHT_STEPS, total, validate, wolvesIn, shuffleRoles, MIN_PLAYERS, MAX_PLAYERS } from "../lib/roles.ts";
+import { existsSync } from "node:fs";
+import { translateEnglish } from "../lib/translate.ts";
+import { ROLES, ROLE_ORDER, PRESETS, NIGHT_STEPS, changeDeckRole, resizeDeck, total, validate, wolvesIn, shuffleRoles, MIN_PLAYERS, MAX_PLAYERS } from "../lib/roles.ts";
 import { newGame, emptyTonight, resolveNight, kill, hang, checkWinner, foxSmells, nightHolders, normalize, startNight, type Roles, type GameState } from "../lib/game.ts";
+
+// Vai nhận cùng luật trên hai ngôn ngữ và có ảnh riêng cho từng lá.
+for (const id of ROLE_ORDER) {
+  const role = ROLES[id];
+  assert.ok(existsSync(new URL(`../public/roles/${id}.webp`, import.meta.url)), id);
+  for (const text of [role.name, role.short, ...role.rules]) {
+    assert.notEqual(translateEnglish(text), text, `Missing English copy: ${id} · ${text}`);
+  }
+}
+assert.equal(translateEnglish("Phòng SYVR · Đêm"), "Room SYVR · Đêm", "Do not translate player names in templates");
+assert.equal(translateEnglish("Ghế 5 · Tiên tri: Là Sói."), "Seat 5 · Tiên tri: Werewolf.");
+assert.equal(translateEnglish("Tiên tri soi ghế 2: không phải Sói."), "The Seer checked seat 2: not a werewolf.");
 
 // 1. Mọi vai có đủ thông tin; mọi vai thức đêm đều có lời gọi
 for (const id of ROLE_ORDER) {
@@ -31,6 +45,21 @@ assert.ok(validate({ wolf: 1, villager: 3 }, 5).errors.length > 0, "tổng lệc
 assert.ok(validate({ wolf: 1, seer: 2, villager: 2 }, 5).errors.length > 0, "2 Tiên tri phải lỗi");
 assert.ok(validate({ minion: 1, villager: 4 }, 5).errors.length > 0, "Tay sai không tính là Sói");
 assert.deepEqual(validate({ alphawolf: 1, tanner: 1, villager: 3 }, 5).errors, [], "Sói nguyền tính là Sói");
+
+// Custom roles survive seat changes and can be swapped even with no spare villagers.
+const startingDeck = { wolf: 2, seer: 1, villager: 3 };
+const fewerWolves = changeDeckRole(startingDeck, 6, "wolf", -1);
+assert.deepEqual(fewerWolves, { wolf: 1, seer: 1, villager: 4 });
+assert.deepEqual(changeDeckRole(fewerWolves, 6, "wolf", 1), startingDeck);
+const withPiper = changeDeckRole(fewerWolves, 6, "piper", 1);
+assert.deepEqual(withPiper, { wolf: 1, seer: 1, piper: 1, villager: 3 });
+assert.deepEqual(resizeDeck(withPiper, 6, 2), { wolf: 1, seer: 1, piper: 1, villager: 0 });
+const noVillagers = { wolf: 1, seer: 1, piper: 1, tanner: 1 };
+const withGuard = changeDeckRole(noVillagers, 4, "guard", 1);
+assert.equal(total(withGuard), 5);
+assert.ok(validate(withGuard, 4).errors.length > 0);
+assert.equal(total(changeDeckRole(withGuard, 4, "tanner", -1)), 4);
+assert.equal(changeDeckRole(noVillagers, 4, "piper", 1), noVillagers);
 
 const night = (g: GameState, t: Partial<GameState["tonight"]>, roles: Roles) => resolveNight({ ...g, tonight: { ...emptyTonight(), ...t } }, roles);
 

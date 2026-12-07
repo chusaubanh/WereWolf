@@ -1,7 +1,7 @@
 "use client";
+import { LanguageSwitch, useTranslate } from "@/components/Language";
 
 import Link from "next/link";
-import { MoonStar } from "lucide-react";
 import type { ReactNode } from "react";
 
 export interface SeatView {
@@ -21,17 +21,18 @@ export function SeatTable({
   disabled?: (seat: number) => boolean;
   center?: ReactNode;
 }) {
+  const t = useTranslate();
   return (
     <div className="table">
       {center && <div className="felt">{center}</div>}
-      <ol className="seat-grid" aria-label="Sơ đồ ghế theo chiều kim đồng hồ">
+      <ol className="seat-grid" aria-label={t("Sơ đồ ghế theo chiều kim đồng hồ")}>
         {Array.from({ length: count }, (_, i) => {
           const seat = i + 1;
           const { label, icon, taken, mine, dead } = view(seat);
           const className = ["seat", taken && "taken", mine && "mine", dead && "dead"].filter(Boolean).join(" ");
-          const title = `Ghế ${seat} · ${label ?? "Trống"}${mine ? " · Bạn" : ""}${dead ? " · Đã chết" : ""}`;
+          const title = t(`Ghế ${seat} · ${label ?? t("Trống")}${mine ? t(" · Bạn") : ""}${dead ? t(" · Đã chết") : ""}`);
           const content = <><span className="seat-number">{seat}{icon && <span aria-hidden="true">{icon}</span>}</span>
-            <span className="seat-name">{mine ? "Bạn" : label ?? "Trống"}</span></>;
+            <span className="seat-name">{mine ? t("Bạn") : label ?? t("Trống")}</span></>;
           return (
             <li key={seat}>
               {onSeat ? (
@@ -46,14 +47,19 @@ export function SeatTable({
   );
 }
 
-export function Brand({ sub }: { sub?: string }) {
+export function Brand({ sub, title, accessory }: { sub?: string; title?: string; accessory?: ReactNode }) {
+  const t = useTranslate();
   return (
     <header className="app-header">
-      <Link href="/" className="brand" aria-label="Ma Sói, trang chủ">
-        <span className="brand-mark"><MoonStar size={21} aria-hidden="true" /></span>
-        <span>Ma Sói</span>
+      <Link href="/" className="brand" aria-label={t("Ma Sói, trang chủ")}>
+        <img className="brand-mark" src="/icon.svg" width={35} height={35} alt="" />
+        <span>{title ?? t("Ma Sói")}</span>
       </Link>
-      <p className="brand-context">{sub ?? "Sổ tay quản trò"}</p>
+      <div className="brand-tools">
+        {sub !== "" && <p className="brand-context">{sub ?? t("Sổ tay quản trò")}</p>}
+        {accessory}
+        <LanguageSwitch />
+      </div>
     </header>
   );
 }

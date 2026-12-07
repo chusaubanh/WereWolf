@@ -1,6 +1,7 @@
 "use client";
+import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyRound, MoonStar } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Brand, SeatTable } from "@/components/SeatTable";
 import { GuidedPlayer } from "@/components/GuidedRoom";
@@ -20,6 +21,7 @@ interface PlayerState {
 }
 
 export default function PlayerPage() {
+  const t = useTranslate();
   const code = String(useParams<{ code: string }>().code).toUpperCase();
   const [token, setToken] = useState("");
   const [st, setSt] = useState<PlayerState | null>(null);
@@ -107,7 +109,7 @@ export default function PlayerPage() {
   }
 
   if (named === false) return <div className="player-view">
-    <Brand sub={`Phòng ${code}`} />
+    <Brand sub={t(`Phòng ${code}`)} />
     <form className="card stack guided-field paper" onSubmit={(event) => {
       event.preventDefault();
       const clean = name.trim();
@@ -117,65 +119,65 @@ export default function PlayerPage() {
       setErr("");
       setNamed(true);
     }}>
-      <h1>Đặt tên</h1>
-      <label htmlFor="qr-name">Tên hiển thị</label>
-      <input id="qr-name" type="text" autoComplete="nickname" value={name} maxLength={24} placeholder="Ví dụ: Minh"
+      <h1>{t("Đặt tên")}</h1>
+      <label htmlFor="qr-name">{t("Tên hiển thị")}</label>
+      <input id="qr-name" type="text" autoComplete="nickname" value={name} maxLength={24} placeholder={t("Ví dụ: Minh")}
         onChange={(event) => setName(event.target.value)} />
-      {err && <p className="error" role="alert">{err}</p>}
-      <button className="btn primary block">Đặt tên và vào phòng</button>
+      {err && <p className="error" role="alert">{t(err)}</p>}
+      <button className="btn primary block">{t("Đặt tên và vào phòng")}</button>
     </form>
   </div>;
 
   if (fatal)
     return (
       <>
-        <Brand sub={`Phòng ${code}`} />
-        <div className="error">{fatal}</div>
+        <Brand sub={t(`Phòng ${code}`)} />
+        <div className="error">{t(fatal)}</div>
         <p />
-        <a className="btn block" href="/">Về trang chủ</a>
+        <a className="btn block" href="/">{t("Về trang chủ")}</a>
       </>
     );
-  if (!st) return <><Brand sub={`Phòng ${code}`} /><div className="card stack" role="status">
-    {loadError ? <><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>Thử tải lại</button></> : "Đang vào phòng…"}
+  if (!st) return <><Brand sub={t(`Phòng ${code}`)} /><div className="card stack" role="status">
+    {loadError ? <><div className="error">{t(loadError)}</div><button className="btn" onClick={() => void load()}>{t("Thử tải lại")}</button></> : t("Đang vào phòng…")}
   </div></>;
 
   const dealt = st.status === "dealt";
 
   return (
     <div className="player-view">
-      <Brand sub={`Phòng ${code}${st.myName ? ` · ${st.myName}` : ""}`} />
+      <Brand sub={t(`Phòng ${code}${st.myName ? ` · ${st.myName}` : ""}`)} />
 
-      {loadError && <div className="warn notice" role="status">Mất kết nối với phòng. Đang thử kết nối lại…</div>}
+      {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
-      {dealt && err && <div className="error notice" role="alert">{err}</div>}
+      {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
       {dealt && st.myRole && (!st.guided || st.guided.stage === "ready") && <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat!} gameNo={st.gameNo} />}
 
       {dealt && !st.myRole && !st.guided && (
         <div className="card center">
-          <h1>Ván đang diễn ra</h1>
-          <p className="muted">Bạn chưa có ghế trong ván này. Chờ quản trò mở ván mới nhé.</p>
+          <h1>{t("Ván đang diễn ra")}</h1>
+          <p className="muted">{t("Bạn chưa có ghế trong ván này. Chờ quản trò mở ván mới nhé.")}</p>
         </div>
       )}
 
       {!dealt && (
         <div className="card stack player-lobby">
-          <h1>Chọn ghế quanh bàn</h1>
-          <label htmlFor="nm">Tên của bạn</label>
-          <input id="nm" type="text" autoComplete="nickname" value={name} maxLength={24} placeholder="Ví dụ: Minh"
+          <h1>{t("Chọn ghế quanh bàn")}</h1>
+          <label htmlFor="nm">{t("Tên của bạn")}</label>
+          <input id="nm" type="text" autoComplete="nickname" value={name} maxLength={24} placeholder={t("Ví dụ: Minh")}
             onChange={(e) => setName(e.target.value)} />
-          {err && <div className="error" role="alert">{err}</div>}
+          {err && <div className="error" role="alert">{t(err)}</div>}
           <div role="status">
             {st.mySeat != null
-              ? <div className="ok">Bạn ở <b>ghế {st.mySeat}</b>. Chạm ghế trống để đổi chỗ.</div>
-              : <p className="small muted">Nhập tên rồi chọn một ghế trống.</p>}
+              ? <div className="ok">{t("Bạn ở") + " "}<b>{t("ghế") + " "}{st.mySeat}</b>{t(". Chạm ghế trống để đổi chỗ.")}</div>
+              : <p className="small muted">{t("Nhập tên rồi chọn một ghế trống.")}</p>}
           </div>
           <SeatTable count={st.seatCount}
             view={(seat) => ({ label: st.seats[String(seat)], taken: Boolean(st.seats[String(seat)]), mine: st.mySeat === seat })}
             onSeat={pick}
             disabled={(seat) => busy || (Boolean(st.seats[String(seat)]) && st.mySeat !== seat)}
-            center={<><b>{Object.keys(st.seats).length}/{st.seatCount}</b><span>người đã ngồi</span></>}
+            center={<><b>{Object.keys(st.seats).length}/{st.seatCount}</b><span>{t("người đã ngồi")}</span></>}
           />
-          {st.mySeat != null && <button className="btn ghost block" onClick={leave} disabled={busy}>Rời ghế</button>}
+          {st.mySeat != null && <button className="btn ghost block" onClick={leave} disabled={busy}>{t("Rời ghế")}</button>}
         </div>
       )}
     </div>
@@ -183,9 +185,15 @@ export default function PlayerPage() {
 }
 
 function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: number }) {
+  const t = useTranslate();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
   const r = ROLES[role];
+  const art = `/roles/${role}.webp`;
+  useEffect(() => {
+    const portrait = new window.Image();
+    portrait.src = art;
+  }, [art]);
   useEffect(() => {
     const hide = () => setOpen(false);
     window.addEventListener("blur", hide);
@@ -203,9 +211,9 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
 
   return (
     <section className="card center role-panel">
-      <h1>Thẻ vai của bạn</h1>
-      <p className="muted small">Ghế {seat} · Ván {gameNo}</p>
-      <button type="button" className={`rolecard ${r.team}`}
+      <h1>{t("Thẻ vai của bạn")}</h1>
+      <p className="muted small">{t("Ghế") + " "}{seat}{" " + t("· Ván") + " "}{gameNo}</p>
+      <button type="button" className="rolecard" data-face={open ? "front" : "back"} data-team={open ? r.team : undefined}
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -228,26 +236,30 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
           }
         }}
         onBlur={hide}
-        aria-label={open ? `Vai của bạn: ${r.name}. ${TEAM_LABEL[r.team]}. ${r.short}` : "Bấm giữ để xem vai"}
+        aria-label={open ? t(`Vai của bạn: ${t(r.name)}. ${t(TEAM_LABEL[r.team])}. ${t(r.short)}`) : t("Bấm giữ để xem vai")}
       >
         {open ? (
-          <span className="front">
-            <span className="icon" aria-hidden="true">{r.icon}</span>
-            <span className="name">{r.name}</span>
-            <span className={`team ${r.team}`}>{TEAM_LABEL[r.team]}</span>
-            <span className="small">{r.short}</span>
+          <span className="role-face">
+            <img className="role-art" src={art} width={510} height={340} alt="" draggable={false} />
+            <span className="role-caption">
+              <span className={`role-team team ${r.team}`}>{t(TEAM_LABEL[r.team])}</span>
+              <span className="role-title">{t(r.name)}</span>
+              <span className="role-rule">{t(r.short)}</span>
+            </span>
           </span>
         ) : (
-          <span className="back">
-            <MoonStar className="card-moon" aria-hidden="true" />
-            <b>Bấm giữ để xem vai</b>
-            <span className="small muted">Thả tay để úp thẻ</span>
+          <span className="role-face">
+            <img className="role-art" src="/roles/back.webp" width={510} height={340} alt="" draggable={false} />
+            <span className="role-caption">
+              <strong className="role-title">{t("Bấm giữ để xem vai")}</strong>
+              <span className="role-rule muted">{t("Thả tay để úp thẻ")}</span>
+            </span>
           </span>
         )}
       </button>
       <p className="small muted role-help">
         <KeyRound size={16} aria-hidden="true" />
-        {seen ? "Úp máy xuống và chờ quản trò gọi." : "Che màn hình khi xem thẻ. Có thể giữ phím Space hoặc Enter."}
+        {seen ? t("Úp máy xuống và chờ quản trò gọi.") : t("Che màn hình khi xem thẻ. Có thể giữ phím Space hoặc Enter.")}
       </p>
     </section>
   );

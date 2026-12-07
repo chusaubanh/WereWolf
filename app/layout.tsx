@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LanguageProvider, SkipToMain } from "@/components/Language";
 import "@fontsource/be-vietnam-pro/vietnamese-400.css";
 import "@fontsource/be-vietnam-pro/latin-400.css";
 import "@fontsource/be-vietnam-pro/vietnamese-600.css";
@@ -29,8 +30,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi" data-type="software">
       <body>
-        <a className="skip-link" href="#main">Vào nội dung chính</a>
-        <main id="main" className="wrap" tabIndex={-1}>{children}</main>
+        <LanguageProvider>
+          <SkipToMain />
+          <main id="main" className="wrap" tabIndex={-1}>{children}</main>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -144,6 +144,21 @@ export function total(c: Composition): number {
 export const wolvesIn = (c: Composition) => ROLE_ORDER.reduce((a, id) => a + (ROLES[id].isWolf ? (c[id] ?? 0) : 0), 0);
 export const wolfTeamIn = (c: Composition) => ROLE_ORDER.reduce((a, id) => a + (ROLES[id].team === "wolf" ? (c[id] ?? 0) : 0), 0);
 
+/** Keep the selected special roles when the table grows or shrinks. */
+export function resizeDeck(deck: Composition, previousSize: number, size: number): Composition {
+  if (previousSize === size) return deck;
+  return { ...deck, villager: Math.max(0, Math.min(ROLES.villager.max, (deck.villager ?? 0) + size - previousSize)) };
+}
+
+/** Swap a special role for a villager when possible. Allow temporary imbalances while editing. */
+export function changeDeckRole(deck: Composition, size: number, id: RoleId, delta: -1 | 1): Composition {
+  const count = (deck[id] ?? 0) + delta;
+  if (count < 0 || count > ROLES[id].max) return deck;
+  const next = { ...deck, [id]: count };
+  if (id !== "villager" && total(deck) === size) return resizeDeck(next, size, size - delta);
+  return next;
+}
+
 /** Số Sói khuyến nghị theo số người. */
 export const wolvesFor = (n: number) => (n <= 6 ? 1 : n <= 9 ? 2 : n <= 13 ? 3 : n <= 17 ? 4 : 5);
 

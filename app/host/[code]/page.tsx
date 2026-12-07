@@ -1,7 +1,9 @@
 "use client";
+import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import QRCode from "qrcode";
+import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, ClipboardList, Copy, Moon, Sun, UsersRound } from "lucide-react";
 import { Brand, SeatTable } from "@/components/SeatTable";
 import { GuidedHost } from "@/components/GuidedRoom";
@@ -16,6 +18,8 @@ import {
   ROLES,
   TEAM_LABEL,
   TEAM_SHORT,
+  changeDeckRole,
+  resizeDeck,
   total,
   validate,
   type Composition,
@@ -50,6 +54,7 @@ interface RoomMeta {
   status: "lobby" | "dealt";
   roles: Roles | null;
   gameNo: number;
+  createdAt: number;
 }
 type Seats = Record<string, string>;
 type Game = GameState;
@@ -58,6 +63,7 @@ type Update = (fn: (g: Game) => Game) => void;
 type Nm = (s: number | null | undefined) => string;
 
 export default function HostPage() {
+  const t = useTranslate();
   const code = String(useParams<{ code: string }>().code).toUpperCase();
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<RoomMeta | null>(null);
@@ -186,42 +192,42 @@ export default function HostPage() {
   }
 
   async function reset() {
-    if (confirm("Kết thúc ván này và quay về sảnh? Người chơi giữ nguyên ghế.")) await act({ action: "reset" });
+    if (confirm(t("Kết thúc ván này và quay về sảnh? Người chơi giữ nguyên ghế."))) await act({ action: "reset" });
   }
 
   if (token === null) return <Brand />;
   if (!token || fatal)
     return (
       <>
-        <Brand sub={`Phòng ${code}`} />
-        <div className="error">{fatal || "Máy này không giữ quyền quản trò của phòng " + code + ". Hãy mở bằng máy đã tạo phòng hoặc tạo phòng mới."}</div>
+        <Brand sub={t(`Phòng ${code}`)} />
+        <div className="error">{t(fatal || `Máy này không giữ quyền quản trò của phòng ${code}. Hãy mở bằng máy đã tạo phòng hoặc tạo phòng mới.`)}</div>
         <p />
-        <a className="btn block" href="/">Về trang chủ</a>
+        <a className="btn block" href="/">{t("Về trang chủ")}</a>
       </>
     );
   if (!room) return (
-    <><Brand sub={`Quản trò · Phòng ${code}`} /><div className="card stack" role="status">
-      {err ? <><div className="error">{err}</div><button className="btn" onClick={() => void load()}>Thử tải lại</button></> : "Đang tải phòng…"}
+    <><Brand sub={t(`Quản trò · Phòng ${code}`)} /><div className="card stack" role="status">
+      {err ? <><div className="error">{t(err)}</div><button className="btn" onClick={() => void load()}>{t("Thử tải lại")}</button></> : t("Đang tải phòng…")}
     </div></>
   );
 
   return (
     <>
-      <Brand sub={`Quản trò · Phòng ${code}${room.gameNo ? ` · Ván ${room.gameNo}` : ""}`} />
+      <Brand sub={t(`Quản trò · Phòng ${code}${room.gameNo ? t(` · Ván ${room.gameNo}`) : ""}`)} />
       {err && (
         <div className="error notice" role="alert">
-          {err}
+          {t(err)}
         </div>
       )}
       {room.status === "dealt" && !guided && (
         <div className="sync-status" role="status">
-          {saveStatus === "saving" ? "Đang lưu ván…" : saveStatus === "saved" ? "Đã lưu ván" : "Thay đổi đang lưu trên máy này"}
-          {saveStatus === "error" && <button type="button" className="btn ghost sm" onClick={() => void save()}>Thử lưu lại</button>}
+          {saveStatus === "saving" ? t("Đang lưu ván…") : saveStatus === "saved" ? t("Đã lưu ván") : t("Thay đổi đang lưu trên máy này")}
+          {saveStatus === "error" && <button type="button" className="btn ghost sm" onClick={() => void save()}>{t("Thử lưu lại")}</button>}
           {saveStatus === "conflict" && <button type="button" className="btn ghost sm" onClick={() => {
-            if (!confirm("Tải bản trên máy chủ và bỏ thay đổi chưa lưu trong màn hình này?")) return;
+            if (!confirm(t("Tải bản trên máy chủ và bỏ thay đổi chưa lưu trong màn hình này?"))) return;
             setErr("");
             void load(true);
-          }}>Tải bản trên máy chủ</button>}
+          }}>{t("Tải bản trên máy chủ")}</button>}
         </div>
       )}
       {room.status === "lobby" ? (
@@ -240,13 +246,16 @@ export default function HostPage() {
           onReset={() => void reset()}
         />
       ) : (
-        <p className="muted">Đang tải ván…</p>
+        <p className="muted">{t("Đang tải ván…")}</p>
       )}
     </>
   );
 }
 
 /* ------------------------------------------------------------------ */
+type DeckDraft = { composition: Composition; size: number };
+const DECK_TEAMS: Team[] = ["village", "wolf", "solo"];
+
 function Lobby({
   room,
   seats,
@@ -256,15 +265,21 @@ function Lobby({
   seats: Seats;
   act: (b: Record<string, unknown>) => Promise<boolean>;
 }) {
+  const t = useTranslate();
   const [qr, setQr] = useState("");
   const [url, setUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
   const seated = Object.keys(seats).length;
   const [presetId, setPresetId] = useState(PRESETS[0].id);
   const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
-  const [custom, setCustom] = useState<Composition | null>(null);
-  const comp = custom ?? preset.make(seated);
-  const { errors, warnings } = validate(comp, seated);
+  const [draft, setDraft] = useState<DeckDraft | null>(null);
+  const [team, setTeam] = useState<Team>("wolf");
+  const draftKey = `masoi:deck:${room.code}:${room.createdAt}`;
+  const deckSize = seated || room.seatCount;
+  const comp = draft ? resizeDeck(draft.composition, draft.size, deckSize) : preset.make(deckSize);
+  const { errors, warnings } = validate(comp, deckSize);
+  const inDeck = ROLE_ORDER.filter((id) => (comp[id] ?? 0) > 0);
+  const roleCount = total(comp);
   const [dealing, setDealing] = useState(false);
   const [guidedMode, setGuidedMode] = useState(true);
   const [discussionMinutes, setDiscussionMinutes] = useState<3 | 5>(3);
@@ -280,33 +295,28 @@ function Lobby({
     QRCode.toDataURL(u, { margin: 4, width: 360 }).then(setQr).catch(() => {});
   }, [room.code]);
 
-  // Số người thay đổi: bộ đã chỉnh tay mà lệch tổng thì bù/trừ bằng Dân làng, không được thì về preset.
   useEffect(() => {
-    if (!custom) return;
-    const diff = seated - total(custom);
-    if (diff === 0) return;
-    const v = (custom.villager ?? 0) + diff;
-    setCustom(v >= 0 ? { ...custom, villager: v } : null);
-  }, [seated]); // eslint-disable-line react-hooks/exhaustive-deps
+    try {
+      const saved = safeGet(draftKey);
+      setDraft(saved ? JSON.parse(saved) as DeckDraft | null : null);
+    } catch {
+      setDraft(null);
+    }
+  }, [draftKey]);
 
-  const setCount = (id: RoleId, d: number) => {
-    const next: Composition = { ...comp, [id]: Math.max(0, (comp[id] ?? 0) + d) };
-    if (id !== "villager") next.villager = Math.max(0, (next.villager ?? 0) - d);
-    if (!next[id]) delete next[id];
-    setCustom(next);
+  const saveDraft = (next: DeckDraft | null) => {
+    setDraft(next);
+    safeSet(draftKey, JSON.stringify(next));
   };
-
-  const inDeck = ROLE_ORDER.filter((id) => (comp[id] ?? 0) > 0);
-  const notInDeck = (team: Team) => ROLE_ORDER.filter((id) => ROLES[id].team === team && !(comp[id] ?? 0));
 
   return (
     <div className="lobby-layout">
       <section className="card invite-card paper">
         <div className="stack">
-          <h1>Sảnh chờ</h1>
-          <p className="muted small">Quét QR hoặc nhập mã để chọn ghế.</p>
-          <div className="roomcode" aria-label={`Mã phòng ${room.code}`}>{room.code}</div>
-          {url && <input className="invite-link" aria-label="Link vào phòng" type="text" readOnly value={url}
+          <h1>{t("Sảnh chờ")}</h1>
+          <p className="muted small">{t("Quét QR hoặc nhập mã để chọn ghế.")}</p>
+          <div className="roomcode" aria-label={t(`Mã phòng ${room.code}`)}>{room.code}</div>
+          {url && <input className="invite-link" aria-label={t("Link vào phòng")} type="text" readOnly value={url}
             onFocus={(event) => event.currentTarget.select()} />}
           <button className="btn" disabled={!url} onClick={async () => {
             try {
@@ -315,19 +325,19 @@ function Lobby({
             } catch {
               setCopyStatus("Chọn ô link để sao chép thủ công.");
             }
-          }}><Copy size={17} aria-hidden="true" /> Sao chép link</button>
-          {copyStatus && <p className="small muted" role="status">{copyStatus}</p>}
+          }}><Copy size={17} aria-hidden="true" />{" " + t("Sao chép link")}</button>
+          {copyStatus && <p className="small muted" role="status">{t(copyStatus)}</p>}
         </div>
-        <div className="qr-slot">{qr && <img className="qr" src={qr} alt={`QR vào phòng ${room.code}`} width={160} height={160} />}</div>
+        <div className="qr-slot">{qr && <img className="qr" src={qr} alt={t(`QR vào phòng ${room.code}`)} width={160} height={160} />}</div>
       </section>
 
       <section className="card lobby-board">
         <div className="row between">
-          <h2>Bàn chơi</h2>
-          <div className="stepper" role="group" aria-label="Số ghế quanh bàn">
-            <button type="button" aria-label="Giảm số ghế" disabled={room.seatCount <= 3} onClick={() => act({ action: "config", seatCount: room.seatCount - 1 })}>−</button>
+          <h2>{t("Bàn chơi")}</h2>
+          <div className="stepper" role="group" aria-label={t("Số ghế quanh bàn")}>
+            <button type="button" aria-label={t("Giảm số ghế")} disabled={room.seatCount <= 3} onClick={() => act({ action: "config", seatCount: room.seatCount - 1 })}>−</button>
             <span>{room.seatCount}</span>
-            <button type="button" aria-label="Tăng số ghế" disabled={room.seatCount >= MAX_PLAYERS} onClick={() => act({ action: "config", seatCount: room.seatCount + 1 })}>+</button>
+            <button type="button" aria-label={t("Tăng số ghế")} disabled={room.seatCount >= MAX_PLAYERS} onClick={() => act({ action: "config", seatCount: room.seatCount + 1 })}>+</button>
           </div>
         </div>
         <SeatTable
@@ -335,128 +345,147 @@ function Lobby({
           view={(s) => ({ label: seats[String(s)], taken: !!seats[String(s)] })}
           onSeat={(s) => {
             const nm = seats[String(s)];
-            if (nm && confirm(`Mời "${nm}" ra khỏi ghế ${s}?`)) act({ action: "kick", seat: s });
+            if (nm && confirm(t(`Mời "${nm}" ra khỏi ghế ${s}?`))) act({ action: "kick", seat: s });
           }}
           disabled={(s) => !seats[String(s)]}
           center={
             <>
               <div className="phase">{seated}/{room.seatCount}</div>
-              <div className="small muted">đã ngồi</div>
-              <div className="small muted">Chạm tên để mời ra</div>
+              <div className="small muted">{t("đã ngồi")}</div>
+              <div className="small muted">{t("Chạm tên để mời ra")}</div>
             </>
           }
         />
       </section>
 
       <section className="card stack lobby-deck">
-        <h2>Chọn bộ bài</h2>
-        <div className="chips">
-          {PRESETS.map((p) => (
+        <div className="stack deck-intro">
+          <h2>{t("Chọn bộ bài")}</h2>
+          <div className="chips">
+            {PRESETS.map((p) => (
+              <button
+                key={p.id}
+                className={`chip ${p.id === presetId && !draft ? "on" : ""}`}
+                aria-pressed={p.id === presetId && !draft}
+                onClick={() => {
+                  setPresetId(p.id);
+                  safeSet("masoi:preset", p.id);
+                  saveDraft(null);
+                }}
+              >
+                {t(p.name)}
+              </button>
+            ))}
             <button
-              key={p.id}
-              className={`chip ${p.id === presetId && !custom ? "on" : ""}`}
-              aria-pressed={p.id === presetId && !custom}
+              type="button"
+              className={`chip ${draft ? "on" : ""}`}
+              aria-pressed={!!draft}
               onClick={() => {
-                setPresetId(p.id);
-                safeSet("masoi:preset", p.id);
-                setCustom(null);
+                if (draft) return;
+                setTeam("wolf");
+                saveDraft({ composition: comp, size: deckSize });
               }}
             >
-              {p.name}
+              {t("Tự chỉnh vai")}
             </button>
-          ))}
+          </div>
+          <p className="small muted deck-description">
+            {draft ? t("Dùng + và − để chỉnh số lá. Khi bộ đã đủ, thêm vai đặc biệt sẽ thay một Dân làng nếu còn.") : t(preset.desc)}
+          </p>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          {custom ? `Bộ tự chỉnh (dựa trên “${preset.name}”).` : preset.desc} Bộ vai tự co giãn theo số người đã ngồi.
-        </p>
-        <hr />
-        <div className="row between">
-          <h3>Bộ vai cho {seated} người</h3>
-          {custom && (
-            <button className="btn sm ghost" onClick={() => setCustom(null)}>Về bộ {preset.name}</button>
+        <section className="stack deck-section">
+          <div className="row between">
+            <h3>{seated ? t(`Bộ vai cho ${seated} người`) : t(`Bộ vai dự kiến cho ${deckSize} ghế`)}</h3>
+            <b className="small deck-count" role="status" aria-label={t("Tổng vai")}>{roleCount} / {deckSize}</b>
+          </div>
+          {draft ? (
+            <Tabs.Root className="stack deck-editor" value={team} onValueChange={(value) => setTeam(value as Team)}>
+              <Tabs.List className="chips" aria-label={t("Chọn phe để chỉnh vai")}>
+                {DECK_TEAMS.map((group) => {
+                  const count = inDeck.filter((id) => ROLES[id].team === group).reduce((sum, id) => sum + (comp[id] ?? 0), 0);
+                  return (
+                    <Tabs.Trigger key={group} value={group} className={`chip ${team === group ? "on" : ""}`}>
+                      {t(TEAM_LABEL[group])} <span className="deck-team-count">{count}</span>
+                    </Tabs.Trigger>
+                  );
+                })}
+              </Tabs.List>
+              {DECK_TEAMS.map((group) => (
+                <Tabs.Content key={group} value={group}>
+                  <ul className="deck-roles">
+                    {ROLE_ORDER.filter((id) => ROLES[id].team === group).map((id) => (
+                      <RoleCountRow
+                        key={id}
+                        id={id}
+                        n={comp[id] ?? 0}
+                        onChange={(delta) => saveDraft({ composition: changeDeckRole(comp, deckSize, id, delta), size: deckSize })}
+                      />
+                    ))}
+                  </ul>
+                </Tabs.Content>
+              ))}
+            </Tabs.Root>
+          ) : (
+            <ul className="deck-roles">
+              {inDeck.map((id) => <RoleCountRow key={id} id={id} n={comp[id] ?? 0} />)}
+            </ul>
           )}
-        </div>
-        <div className="comp">
-          {inDeck.map((id) => (
-            <RoleCountRow key={id} id={id} n={comp[id] ?? 0} canAdd={Boolean(comp.villager)} onChange={(d) => setCount(id, d)} />
-          ))}
-        </div>
-        {(["village", "wolf", "solo"] as Team[]).map((team) => {
-          const rest = notInDeck(team);
-          if (!rest.length) return null;
-          return (
-            <details key={team}>
-              <summary>
-                + Thêm vai {TEAM_LABEL[team]} ({rest.length})
-              </summary>
-              <div className="comp" style={{ marginTop: 6 }}>
-                {rest.map((id) => (
-                  <RoleCountRow key={id} id={id} n={0} canAdd={Boolean(comp.villager)} onChange={(d) => setCount(id, d)} />
-                ))}
-              </div>
-            </details>
-          );
-        })}
-        <div className="row between small">
-          <span className="muted">Tổng vai</span>
-          <b>{total(comp)} / {seated}</b>
-        </div>
-        {errors.map((e) => <div key={e} className="error">{e}</div>)}
-        {warnings.map((w) => <div key={w} className="warn">{w}</div>)}
-        <hr />
-        <h3>Cách chơi</h3>
-        <label className="row">
-          <input type="checkbox" checked={useGuided} disabled={!supportsGuided} onChange={(event) => setGuidedMode(event.target.checked)} />
-          Người chơi thao tác trên điện thoại
-        </label>
-        {!supportsGuided && <p className="small muted">Bộ vai này dùng chế độ quản trò nhập kết quả. Chọn các vai Cổ điển để mở lượt trên điện thoại.</p>}
-        {useGuided && <label className="guided-field">Thời gian thảo luận
-          <select value={discussionMinutes} onChange={(event) => {
-            const minutes = event.target.value === "5" ? 5 : 3;
-            setDiscussionMinutes(minutes);
-            safeSet("masoi:discussionMinutes", String(minutes));
-          }}>
-            <option value={3}>3 phút</option>
-            <option value={5}>5 phút</option>
-          </select>
-        </label>}
-        <button
-          className="btn primary block"
-          disabled={errors.length > 0 || dealing}
-          onClick={async () => {
-            if (!confirm(`Chia vai cho ${seated} người? Sau khi chia sẽ khoá phòng.`)) return;
-            setDealing(true);
-            await act({ action: "deal", composition: comp, mode: useGuided ? "guided" : "manual", discussionMinutes });
-            setDealing(false);
-          }}
-        >
-          {dealing ? "Đang chia…" : "Chia vai ngẫu nhiên"}
-        </button>
+          {seated === 0 && <div className="error">{t("Cần ít nhất 3 người đã ngồi ghế.")}</div>}
+          {errors.map((e) => <div key={e} className="error">{t(e)}</div>)}
+          {seated > 0 && warnings.map((w) => <div key={w} className="warn">{t(w)}</div>)}
+        </section>
+        <section className="stack deck-section">
+          <h3>{t("Cách chơi")}</h3>
+          <label className="row">
+            <input type="checkbox" checked={useGuided} disabled={!supportsGuided} onChange={(event) => setGuidedMode(event.target.checked)} />{t("Người chơi thao tác trên điện thoại") + " "}</label>
+          {!supportsGuided && <p className="small muted">{t("Bộ vai này dùng chế độ quản trò nhập kết quả. Chọn các vai Cổ điển để mở lượt trên điện thoại.")}</p>}
+          {useGuided && <label className="guided-field">{t("Thời gian thảo luận") + " "}<select value={discussionMinutes} onChange={(event) => {
+              const minutes = event.target.value === "5" ? 5 : 3;
+              setDiscussionMinutes(minutes);
+              safeSet("masoi:discussionMinutes", String(minutes));
+            }}>
+              <option value={3}>{t("3 phút")}</option>
+              <option value={5}>{t("5 phút")}</option>
+            </select>
+          </label>}
+          <button
+            className="btn primary block"
+            disabled={seated < 3 || errors.length > 0 || dealing}
+            onClick={async () => {
+              if (!confirm(t(`Chia vai cho ${seated} người? Sau khi chia sẽ khoá phòng.`))) return;
+              setDealing(true);
+              await act({ action: "deal", composition: comp, mode: useGuided ? "guided" : "manual", discussionMinutes });
+              setDealing(false);
+            }}
+          >
+            {dealing ? t("Đang chia…") : t("Chia vai ngẫu nhiên")}
+          </button>
+        </section>
       </section>
     </div>
   );
 }
 
-function RoleCountRow({ id, n, canAdd, onChange }: { id: RoleId; n: number; canAdd: boolean; onChange: (d: number) => void }) {
-  const r = ROLES[id];
+function RoleCountRow({ id, n, onChange }: { id: RoleId; n: number; onChange?: (delta: -1 | 1) => void }) {
+  const t = useTranslate();
+  const role = ROLES[id];
+  const name = t(role.name);
   return (
-    <>
-      <div>
-        {r.icon} <b>{r.name}</b> <span className={`tag ${r.team}`}>{TEAM_SHORT[r.team]}</span>
-        {!r.auto && <span className="tag" title="Quản trò tự xử lý luật của vai này">tự xử lý</span>}
+    <li>
+      <div className="deck-role-copy">
+        <div><span aria-hidden="true">{role.icon}</span> <b>{name}</b>{" "}
+          {!onChange && <span className={`tag ${role.team}`}>{t(TEAM_SHORT[role.team])}</span>}
+        </div>
+        {onChange && <p className="small muted">{t(role.short)}</p>}
       </div>
-      <div className="stepper">
-        {id === "villager" ? (
+      {onChange ? (
+        <div className="stepper" role="group" aria-label={name}>
+          <button type="button" onClick={() => onChange(-1)} aria-label={t(`Giảm vai ${name}`)} disabled={n <= 0}>−</button>
           <span>{n}</span>
-        ) : (
-          <>
-            <button type="button" onClick={() => onChange(-1)} aria-label={`Giảm vai ${r.name}`} disabled={n <= 0}>−</button>
-            <span>{n}</span>
-            <button type="button" onClick={() => onChange(1)} aria-label={`Thêm vai ${r.name}`} disabled={!canAdd || n >= r.max}>+</button>
-          </>
-        )}
-      </div>
-    </>
+          <button type="button" onClick={() => onChange(1)} aria-label={t(`Thêm vai ${name}`)} disabled={n >= role.max}>+</button>
+        </div>
+      ) : <b className="deck-count">×{n}</b>}
+    </li>
   );
 }
 
@@ -488,6 +517,7 @@ function GameView({
   update: Update;
   onReset: () => void;
 }) {
+  const t = useTranslate();
   const [tab, setTab] = useState<Tab>("play");
   const seatNums = useMemo(() => Object.keys(roles).map(Number).sort((a, b) => a - b), [roles]);
   const nm: Nm = (s) => (s == null ? "—" : `${s}·${seats[String(s)] ?? "?"}`);
@@ -519,20 +549,20 @@ function GameView({
 
   return (
     <>
-      <nav className="tabs" aria-label="Điều khiển ván">
+      <nav className="tabs" aria-label={t("Điều khiển ván")}>
         {([
-          ["play", game.phase.kind === "night" ? "Đêm" : "Ngày", game.phase.kind === "night" ? Moon : Sun],
-          ["seats", "Ghế", UsersRound],
-          ["log", "Nhật ký", ClipboardList],
-          ["rules", "Luật", BookOpen],
+          ["play", game.phase.kind === "night" ? t("Đêm") : t("Ngày"), game.phase.kind === "night" ? Moon : Sun],
+          ["seats", t("Ghế"), UsersRound],
+          ["log", t("Nhật ký"), ClipboardList],
+          ["rules", t("Luật"), BookOpen],
         ] as const).map(([key, label, Icon]) => (
           <button key={key} type="button" className={tab === key ? "on" : ""} aria-current={tab === key ? "true" : undefined}
             onClick={() => setTab(key)}><Icon size={17} aria-hidden="true" />{label}</button>
         ))}
       </nav>
 
-      {game.winner && <h1 className="banner" role="status">{game.winner}</h1>}
-      {tab === "play" && (game.pendingHunter || game.winner) && game.announce && <p className="warn notice">{game.announce}</p>}
+      {game.winner && <h1 className="banner" role="status">{t(game.winner)}</h1>}
+      {tab === "play" && (game.pendingHunter || game.winner) && game.announce && <p className="warn notice">{t(game.announce)}</p>}
 
       {game.pendingHunter && (
         <HunterCard
@@ -561,9 +591,9 @@ function GameView({
             center={
               <>
                 <div className="phase">{aliveCount}</div>
-                <div className="small muted">còn sống</div>
+                <div className="small muted">{t("còn sống")}</div>
                 <div className="small">
-                  🐺 {wolvesAlive} · khác {aliveCount - wolvesAlive}
+                  🐺 {wolvesAlive}{" " + t("· khác") + " "}{aliveCount - wolvesAlive}
                 </div>
               </>
             }
@@ -580,23 +610,23 @@ function GameView({
                       <div className="who">
                         <b>{seats[String(s)] ?? "?"}</b>{" "}
                         <span className={`tag ${r.team}`}>
-                          {r.icon} {r.name}
+                          {r.icon} {t(r.name)}
                         </span>
                       </div>
-                      <div className="row" style={{ gap: 4, marginTop: 2 }}>
-                        {game.lovers?.includes(s) && <span className="tag gold">💘 cặp đôi</span>}
-                        {game.converted.includes(s) && <span className="tag wolf">đã hoá Sói</span>}
-                        {game.revealed.includes(s) && <span className="tag gold">đã lật bài</span>}
-                        {game.charmed.includes(s) && <span className="tag solo">bị bùa</span>}
-                        {!alive && <span className="small muted">{game.dead[String(s)]}</span>}
+                      <div className="row seat-tags">
+                        {game.lovers?.includes(s) && <span className="tag gold">{t("💘 cặp đôi")}</span>}
+                        {game.converted.includes(s) && <span className="tag wolf">{t("đã hoá Sói")}</span>}
+                        {game.revealed.includes(s) && <span className="tag gold">{t("đã lật bài")}</span>}
+                        {game.charmed.includes(s) && <span className="tag solo">{t("bị bùa")}</span>}
+                        {!alive && <span className="small muted">{t(game.dead[String(s)])}</span>}
                       </div>
                     </div>
                     <button
                       className={`btn sm ${alive ? "danger" : ""}`}
                       onClick={() => {
                         if (alive) {
-                          if (confirm(`Đánh dấu ${nm(s)} đã chết?`)) update((g) => doKill(g, s, "Quản trò đánh dấu"));
-                        } else if (confirm(`Cho ${nm(s)} sống lại (sửa nhầm)?`)) {
+                          if (confirm(t(`Đánh dấu ${nm(s)} đã chết?`))) update((g) => doKill(g, s, "Quản trò đánh dấu"));
+                        } else if (confirm(t(`Cho ${nm(s)} sống lại (sửa nhầm)?`))) {
                           update((g) => {
                             const dead = { ...g.dead };
                             delete dead[String(s)];
@@ -609,18 +639,18 @@ function GameView({
                         }
                       }}
                     >
-                      {alive ? "Chết" : "Hồi"}
+                      {alive ? t("Chết") : t("Hồi")}
                     </button>
                     <input
                       type="text"
-                      aria-label={`Ghi chú ghế ${s}`}
-                      placeholder="Ghi chú…"
+                      aria-label={t(`Ghi chú ghế ${s}`)}
+                      placeholder={t("Ghi chú…")}
                       defaultValue={game.notes[String(s)] ?? ""}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
                         if (v !== (game.notes[String(s)] ?? "")) update((g) => ({ ...g, notes: { ...g.notes, [String(s)]: v } }));
                       }}
-                      style={{ minHeight: 38, fontSize: ".9rem", flexBasis: "100%" }}
+                      className="seat-note"
                     />
                   </li>
                 );
@@ -635,9 +665,7 @@ function GameView({
       {tab === "rules" && <RulesTab present={new Set(Object.values(roles))} />}
 
       <hr />
-      <button className="btn ghost block" onClick={onReset}>
-        Kết thúc ván · Về sảnh chia ván mới
-      </button>
+      <button className="btn ghost block" onClick={onReset}>{t("Kết thúc ván · Về sảnh chia ván mới") + " "}</button>
     </>
   );
 }
@@ -657,9 +685,10 @@ function SeatSelect({
   placeholder?: string;
   disabled?: boolean;
 }) {
+  const t = useTranslate();
   return (
-    <select aria-label={placeholder.replace(/—/g, "").trim()} value={options.includes(value ?? -1) ? value! : ""} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
-      <option value="">{placeholder}</option>
+    <select aria-label={t(placeholder).replace(/—/g, "").trim()} value={options.includes(value ?? -1) ? value! : ""} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">{t(placeholder)}</option>
       {options.map((s) => (
         <option key={s} value={s}>
           {nm(s)}
@@ -670,35 +699,32 @@ function SeatSelect({
 }
 
 function HunterCard({ seatNums, nm, onShoot, onSkip }: { seatNums: number[]; nm: Nm; onShoot: (s: number) => void; onSkip: () => void }) {
-  const [t, setT] = useState<number | null>(null);
+  const t = useTranslate();
+  const [target, setTarget] = useState<number | null>(null);
   return (
     <div className="card stack" style={{ borderColor: "var(--moon-dim)" }}>
-      <h3>🏹 Thợ săn vừa chết — mời bắn 1 người</h3>
-      <SeatSelect value={t} onChange={setT} options={seatNums} nm={nm} />
+      <h3>{t("🏹 Thợ săn vừa chết — mời bắn 1 người")}</h3>
+      <SeatSelect value={target} onChange={setTarget} options={seatNums} nm={nm} />
       <div className="row">
-        <button className="btn danger grow" disabled={t == null || !seatNums.includes(t)} onClick={() => t != null && seatNums.includes(t) && onShoot(t)}>
-          Bắn
-        </button>
-        <button className="btn grow" onClick={onSkip}>
-          Không bắn
-        </button>
+        <button className="btn danger grow" disabled={target == null || !seatNums.includes(target)} onClick={() => target != null && seatNums.includes(target) && onShoot(target)}>{t("Bắn") + " "}</button>
+        <button className="btn grow" onClick={onSkip}>{t("Không bắn") + " "}</button>
       </div>
     </div>
   );
 }
 
-const Verdict = ({ yes, text }: { yes: boolean; text: string }) => (
-  <div className={yes ? "error" : "ok"} style={{ marginTop: 6 }}>
-    {text}
-  </div>
-);
+function Verdict({ yes, text }: { yes: boolean; text: string }) {
+  const t = useTranslate();
+  return <div className={yes ? "error" : "ok"}>{t(text)}</div>;
+}
 
 /* ------------------------------------------------------------------ */
 function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths }: Ctx) {
+  const t = useTranslate();
   const alive = seatNums.filter((s) => isAlive(game, s));
   const dead = seatNums.filter((s) => !isAlive(game, s));
   const n = game.phase.n;
-  const t = game.tonight;
+  const nightChoice = game.tonight;
   const setT = (patch: Partial<Game["tonight"]>) => update((g) => ({ ...g, tonight: { ...g.tonight, ...patch } }));
   const setPick = (id: string, i: number, v: number | null) =>
     update((g) => {
@@ -747,59 +773,57 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
       return withWinner({ ...next, phase: r.g.phase, announce });
     });
 
-  const guardBad = t.guard != null && t.guard === game.guardLast;
+  const guardBad = nightChoice.guard != null && nightChoice.guard === game.guardLast;
 
   return (
     <div className="card">
       <div className="row between">
-        <h1 className="phase"><Moon aria-hidden="true" /> {phaseLabel(game.phase)}</h1>
-        <span className="tag">{alive.length} người sống</span>
+        <h1 className="phase"><Moon aria-hidden="true" /> {t(phaseLabel(game.phase))}</h1>
+        <span className="tag">{alive.length}{" " + t("người sống")}</span>
       </div>
-      <p className="call muted" style={{ fontStyle: "italic" }}>
-        “Trời tối rồi, cả làng hãy nhắm mắt lại…”
-      </p>
+      <p className="call muted" style={{ fontStyle: "italic" }}>{t("“Trời tối rồi, cả làng hãy nhắm mắt lại…”") + " "}</p>
       {steps.map((step) => {
         const hs = holders(step);
         const anyAlive = hs.some((s) => isAlive(game, s));
         const apprentice = step.id === "seer" && hs.some((s) => roles[String(s)] === "apprentice");
         const lead = ROLES[apprentice ? "apprentice" : step.roles[0]];
         const isSeer = (s: number) => NIGHT_STEPS.some((candidate) => candidate.id === "seer" && nightHolders(game, roles, candidate).includes(s));
-        const pk = t.picks[step.id] ?? [];
+        const pk = nightChoice.picks[step.id] ?? [];
         const pack = step.id === "wolf" || step.id === "wolfmeet";
         return (
           <div key={step.id} className={`step ${anyAlive ? "" : "skip"}`}>
             <div className="row between">
               <b>
-                {pack ? "🐺 Bầy Sói" : `${lead.icon} ${lead.name}`}
-                {step.id === "wolfmeet" ? " — nhận mặt" : ""}
+                {pack ? t("🐺 Bầy Sói") : `${lead.icon} ${t(lead.name)}`}
+                {step.id === "wolfmeet" ? t(" — nhận mặt") : ""}
               </b>
               <span className="small muted">{hs.map((s) => nm(s)).join(", ")}</span>
             </div>
-            {!anyAlive && <div className="small warn" style={{ margin: "6px 0" }}>Đã chết — vẫn gọi giả vài giây để giữ bí mật.</div>}
-            <p className="call">“{apprentice ? step.call.replaceAll("Tiên tri", "Tiên tri tập sự") : step.call}”</p>
-            {step.reminder && <div className="rem">⚠️ {step.reminder}</div>}
+            {!anyAlive && <div className="small warn">{t("Đã chết — vẫn gọi giả vài giây để giữ bí mật.")}</div>}
+            <p className="call">“{apprentice ? t(step.call).replaceAll(t("Tiên tri"), t("Tiên tri tập sự")) : t(step.call)}”</p>
+            {step.reminder && <div className="rem">⚠️ {t(step.reminder)}</div>}
 
             {anyAlive && step.action === "cupid" && <CupidControl game={game} alive={alive} nm={nm} update={update} />}
 
             {anyAlive && step.action === "guard" && (
               <>
-                <SeatSelect value={t.guard} onChange={(v) => setT({ guard: v })} options={alive} nm={nm} placeholder="— bảo vệ ai —" />
-                {guardBad && <div className="error" style={{ marginTop: 6 }}>Sai luật: đêm trước đã bảo vệ {nm(t.guard)}. Mời Bảo vệ chọn người khác.</div>}
-                {game.guardLast != null && <div className="small muted" style={{ marginTop: 4 }}>Đêm trước: {nm(game.guardLast)}</div>}
+                <SeatSelect value={nightChoice.guard} onChange={(v) => setT({ guard: v })} options={alive} nm={nm} placeholder={t("— bảo vệ ai —")} />
+                {guardBad && <div className="error">{t("Sai luật: đêm trước đã bảo vệ") + " "}{nm(nightChoice.guard)}{t(". Mời Bảo vệ chọn người khác.")}</div>}
+                {game.guardLast != null && <div className="small muted step-detail">{t("Đêm trước:") + " "}{nm(game.guardLast)}</div>}
               </>
             )}
 
             {anyAlive && step.action === "wolfKill" && (
               <div className="stack">
-                {aliveRole("littlegirl") && <div className="rem">👧 Có Cô bé đang hé mắt — để ý xem Sói có bắt được không (vai tự xử lý).</div>}
-                <SeatSelect value={t.wolf} onChange={(v) => setT({ wolf: v, wolf2: t.wolf2 === v || v == null ? null : t.wolf2, save: false, curse: false })} options={alive} nm={nm} placeholder="— Sói cắn ai —" />
+                {aliveRole("littlegirl") && <div className="rem">{t("👧 Có Cô bé đang hé mắt — để ý xem Sói có bắt được không (vai tự xử lý).")}</div>}
+                <SeatSelect value={nightChoice.wolf} onChange={(v) => setT({ wolf: v, wolf2: nightChoice.wolf2 === v || v == null ? null : nightChoice.wolf2, save: false, curse: false })} options={alive} nm={nm} placeholder={t("— Sói cắn ai —")} />
                 {game.cubRage && (
-                  <SeatSelect value={t.wolf2} onChange={(v) => setT({ wolf2: v })} options={alive.filter((s) => s !== t.wolf)} nm={nm} placeholder="— nạn nhân thứ 2 (Sói con) —" disabled={t.wolf == null} />
+                  <SeatSelect value={nightChoice.wolf2} onChange={(v) => setT({ wolf2: v })} options={alive.filter((s) => s !== nightChoice.wolf)} nm={nm} placeholder={t("— nạn nhân thứ 2 (Sói con) —")} disabled={nightChoice.wolf == null} />
                 )}
                 {aliveRole("alphawolf") && !game.alphaUsed && (
                   <label className="row">
-                    <input type="checkbox" checked={t.curse} disabled={t.wolf == null || isWolfSeat(game, roles, t.wolf)} onChange={(e) => setT({ curse: e.target.checked })} style={{ width: 22, height: 22 }} />
-                    <span>🌑 Sói nguyền dùng lời nguyền (nạn nhân hoá Sói thay vì chết)</span>
+                    <input type="checkbox" checked={nightChoice.curse} disabled={nightChoice.wolf == null || isWolfSeat(game, roles, nightChoice.wolf)} onChange={(e) => setT({ curse: e.target.checked })} style={{ width: 22, height: 22 }} />
+                    <span>{t("🌑 Sói nguyền dùng lời nguyền (nạn nhân hoá Sói thay vì chết)")}</span>
                   </label>
                 )}
               </div>
@@ -809,7 +833,7 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
               <>
                 <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={alive} nm={nm} placeholder="— soi ai —" />
                 {pk[0] != null && (
-                  <Verdict yes={seerSeesWolf(game, roles, pk[0])} text={`${nm(pk[0])}: ${seerSeesWolf(game, roles, pk[0]) ? "👍 LÀ SÓI" : "👎 Không phải Sói"}`} />
+                  <Verdict yes={seerSeesWolf(game, roles, pk[0])} text={`${nm(pk[0])}: ${seerSeesWolf(game, roles, pk[0]) ? t("👍 LÀ SÓI") : t("👎 Không phải Sói")}`} />
                 )}
               </>
             )}
@@ -818,21 +842,21 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
               <>
                 <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={alive} nm={nm} placeholder="— xem ai —" />
                 {pk[0] != null && (
-                  <Verdict yes={isSeer(pk[0])} text={`${nm(pk[0])}: ${isSeer(pk[0]) ? "👍 LÀ Tiên tri" : "👎 Không phải Tiên tri"}`} />
+                  <Verdict yes={isSeer(pk[0])} text={`${nm(pk[0])}: ${isSeer(pk[0]) ? t("👍 LÀ Tiên tri") : t("👎 Không phải Tiên tri")}`} />
                 )}
               </>
             )}
 
             {anyAlive && step.action === "fox" &&
               (game.foxLost ? (
-                <div className="small muted">Cáo đã mất năng lực — gọi giả.</div>
+                <div className="small muted">{t("Cáo đã mất năng lực — gọi giả.")}</div>
               ) : (
                 <>
-                  <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={alive} nm={nm} placeholder="— đánh hơi ai —" />
+                  <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={alive} nm={nm} placeholder={t("— đánh hơi ai —")} />
                   {pk[0] != null && (
                     <Verdict
                       yes={foxSmells(game, roles, pk[0])}
-                      text={`${[pk[0], ...aliveNeighbors(game, roles, pk[0])].map((s) => nm(s)).join(", ")}: ${foxSmells(game, roles, pk[0]) ? "👍 CÓ Sói" : "👎 Không có Sói (Cáo mất năng lực)"}`}
+                      text={`${[pk[0], ...aliveNeighbors(game, roles, pk[0])].map((s) => nm(s)).join(", ")}: ${foxSmells(game, roles, pk[0]) ? t("👍 CÓ Sói") : t("👎 Không có Sói (Cáo mất năng lực)")}`}
                     />
                   )}
                 </>
@@ -841,36 +865,35 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
             {anyAlive && step.action === "medium" &&
               (dead.length ? (
                 <>
-                  <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={dead} nm={nm} placeholder="— hỏi linh hồn nào —" />
+                  <SeatSelect value={pk[0]} onChange={(v) => setPick(step.id, 0, v)} options={dead} nm={nm} placeholder={t("— hỏi linh hồn nào —")} />
                   {pk[0] != null && (
-                    <Verdict yes={isWolfSeat(game, roles, pk[0])} text={`${nm(pk[0])}: ${isWolfSeat(game, roles, pk[0]) ? "👍 LÀ SÓI" : "👎 Không phải Sói"}`} />
+                    <Verdict yes={isWolfSeat(game, roles, pk[0])} text={`${nm(pk[0])}: ${isWolfSeat(game, roles, pk[0]) ? t("👍 LÀ SÓI") : t("👎 Không phải Sói")}`} />
                   )}
                 </>
               ) : (
-                <div className="small muted">Chưa có ai chết — gọi giả.</div>
+                <div className="small muted">{t("Chưa có ai chết — gọi giả.")}</div>
               ))}
 
             {anyAlive && step.action === "witch" && (
               <div className="stack">
-                <div className="small">
-                  Người bị cắn đêm nay: <b>{t.wolf != null ? nm(t.wolf) : "chưa chọn"}</b>
+                <div className="small">{t("Người bị cắn đêm nay:") + " "}<b>{nightChoice.wolf != null ? nm(nightChoice.wolf) : t("chưa chọn")}</b>
                 </div>
                 <label className="row">
                   <input
                     type="checkbox"
-                    checked={t.save}
-                    disabled={game.witchSaveUsed || t.wolf == null}
+                    checked={nightChoice.save}
+                    disabled={game.witchSaveUsed || nightChoice.wolf == null}
                     onChange={(e) => setT({ save: e.target.checked })}
                     style={{ width: 22, height: 22 }}
                   />
-                  <span>💚 Dùng bình cứu {game.witchSaveUsed && <span className="tag">đã dùng</span>}</span>
+                  <span>{t("💚 Dùng bình cứu") + " "}{game.witchSaveUsed && <span className="tag">{t("đã dùng")}</span>}</span>
                 </label>
                 <SeatSelect
-                  value={t.poison}
+                  value={nightChoice.poison}
                   onChange={(v) => setT({ poison: v })}
                   options={alive}
                   nm={nm}
-                  placeholder={game.witchPoisonUsed ? "Bình độc đã dùng" : "— không dùng bình độc —"}
+                  placeholder={game.witchPoisonUsed ? t("Bình độc đã dùng") : t("— không dùng bình độc —")}
                   disabled={game.witchPoisonUsed}
                 />
               </div>
@@ -882,7 +905,7 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
                 onChange={(v) => setPick(step.id, 0, v)}
                 options={step.id === "whitewolf" ? alive.filter((s) => isWolfSeat(game, roles, s) && roles[String(s)] !== "whitewolf") : alive.filter((s) => !hasRolePower(game, roles, s, "serialkiller"))}
                 nm={nm}
-                placeholder="— không giết ai —"
+                placeholder={t("— không giết ai —")}
               />
             )}
 
@@ -895,31 +918,30 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
                     onChange={(v) => setPick(step.id, idx, v)}
                     options={alive.filter((s) => !hasRolePower(game, roles, s, "piper") && !game.charmed.includes(s) && (idx === 0 || s !== pk[0]))}
                     nm={nm}
-                    placeholder={`— người bị bùa thứ ${idx + 1} —`}
+                    placeholder={t(`— người bị bùa thứ ${idx + 1} —`)}
                     disabled={idx === 1 && pk[0] == null}
                   />
                 ))}
-                {game.charmed.length > 0 && <div className="small muted">Đã bị bùa: {game.charmed.map((s) => nm(s)).join(", ")}</div>}
+                {game.charmed.length > 0 && <div className="small muted">{t("Đã bị bùa:") + " "}{game.charmed.map((s) => nm(s)).join(", ")}</div>}
               </div>
             )}
           </div>
         );
       })}
-      <button className="btn primary block" disabled={guardBad} onClick={resolve}>
-        Tính kết quả đêm
-      </button>
+      <button className="btn primary block" disabled={guardBad} onClick={resolve}>{t("Tính kết quả đêm") + " "}</button>
     </div>
   );
 }
 
 function CupidControl({ game, alive, nm, update }: { game: Game; alive: number[]; nm: Nm; update: Update }) {
+  const t = useTranslate();
   const [a, setA] = useState<number | null>(game.lovers?.[0] ?? null);
   const [b, setB] = useState<number | null>(game.lovers?.[1] ?? null);
-  if (game.lovers) return <div className="ok">💘 Đã ghép: {nm(game.lovers[0])} ❤ {nm(game.lovers[1])}</div>;
+  if (game.lovers) return <div className="ok">{t("💘 Đã ghép:") + " "}{nm(game.lovers[0])} ❤ {nm(game.lovers[1])}</div>;
   return (
     <div className="stack">
-      <SeatSelect value={a} onChange={(s) => { setA(s); if (s === b) setB(null); }} options={alive} nm={nm} placeholder="— người thứ nhất —" />
-      <SeatSelect value={b} onChange={setB} options={alive.filter((s) => s !== a)} nm={nm} placeholder="— người thứ hai —" />
+      <SeatSelect value={a} onChange={(s) => { setA(s); if (s === b) setB(null); }} options={alive} nm={nm} placeholder={t("— người thứ nhất —")} />
+      <SeatSelect value={b} onChange={setB} options={alive.filter((s) => s !== a)} nm={nm} placeholder={t("— người thứ hai —")} />
       <button
         className="btn sm"
         disabled={a == null || b == null || a === b}
@@ -928,14 +950,13 @@ function CupidControl({ game, alive, nm, update }: { game: Game; alive: number[]
           update((g) => g.lovers || !isAlive(g, a) || !isAlive(g, b) ? g
             : addLog({ ...g, lovers: [a, b] }, `💘 Cupid ghép đôi ${nm(a)} ❤ ${nm(b)}`));
         }}
-      >
-        Ghép đôi
-      </button>
+      >{t("Ghép đôi") + " "}</button>
     </div>
   );
 }
 
 function DayControl({ roles, seatNums, game, update, nm, withWinner, logDeaths }: Ctx) {
+  const t = useTranslate();
   const alive = seatNums.filter((s) => isAlive(game, s));
   const [vote, setVote] = useState<number | null>(null);
   const voted = game.dayVoteDone;
@@ -945,20 +966,18 @@ function DayControl({ roles, seatNums, game, update, nm, withWinner, logDeaths }
   return (
     <div className="card stack">
       <div className="row between">
-        <h1 className="phase"><Sun aria-hidden="true" /> {phaseLabel(game.phase)}</h1>
-        <span className="tag">{alive.length} người sống</span>
+        <h1 className="phase"><Sun aria-hidden="true" /> {t(phaseLabel(game.phase))}</h1>
+        <span className="tag">{alive.length}{" " + t("người sống")}</span>
       </div>
-      <p className="call" style={{ fontStyle: "italic" }}>“Trời sáng rồi, cả làng hãy thức dậy.”</p>
-      {game.announce && <div className="warn" style={{ fontSize: "1.05rem" }}>📢 {game.announce}</div>}
-      <p className="small muted" style={{ margin: 0 }}>
-        Mời mọi người thảo luận, đề cử rồi bỏ phiếu. Người chết không được nói.
-      </p>
-      {noVote.length > 0 && <div className="rem">🤪 Không được bỏ phiếu: {noVote.map((s) => nm(s)).join(", ")}</div>}
-      {has("mayor") && <div className="rem">🎖️ Có Trưởng làng: phiếu của Trưởng làng tính x2.</div>}
-      {has("scapegoat") && <div className="rem">🐐 Hoà phiếu → chọn Kẻ thế mạng ở ô bên dưới.</div>}
-      <h3>Kết quả bỏ phiếu</h3>
-      {voted && <p className="ok" role="status">Đã chốt kết quả bỏ phiếu.</p>}
-      <SeatSelect value={vote} onChange={setVote} options={alive} nm={nm} placeholder="— người bị treo cổ —" disabled={voted} />
+      <p className="call" style={{ fontStyle: "italic" }}>{t("“Trời sáng rồi, cả làng hãy thức dậy.”")}</p>
+      {game.announce && <div className="warn" style={{ fontSize: "1.05rem" }}>📢 {t(game.announce)}</div>}
+      <p className="small muted">{t("Mời mọi người thảo luận, đề cử rồi bỏ phiếu. Người chết không được nói.") + " "}</p>
+      {noVote.length > 0 && <div className="rem">{t("🤪 Không được bỏ phiếu:") + " "}{noVote.map((s) => nm(s)).join(", ")}</div>}
+      {has("mayor") && <div className="rem">{t("🎖️ Có Trưởng làng: phiếu của Trưởng làng tính x2.")}</div>}
+      {has("scapegoat") && <div className="rem">{t("🐐 Hoà phiếu → chọn Kẻ thế mạng ở ô bên dưới.")}</div>}
+      <h3>{t("Kết quả bỏ phiếu")}</h3>
+      {voted && <p className="ok" role="status">{t("Đã chốt kết quả bỏ phiếu.")}</p>}
+      <SeatSelect value={vote} onChange={setVote} options={alive} nm={nm} placeholder={t("— người bị treo cổ —")} disabled={voted} />
       <div className="row">
         <button
           className="btn danger grow"
@@ -976,21 +995,16 @@ function DayControl({ roles, seatNums, game, update, nm, withWinner, logDeaths }
               return withWinner(next);
             });
           }}
-        >
-          Treo cổ
-        </button>
+        >{t("Treo cổ") + " "}</button>
         <button
           className="btn grow"
           disabled={voted}
           onClick={() => {
             update((g) => g.dayVoteDone || g.pendingHunter || g.winner ? g : addLog({ ...g, dayVoteDone: true }, "🗳️ Không ai bị treo cổ"));
           }}
-        >
-          Không treo ai
-        </button>
+        >{t("Không treo ai") + " "}</button>
       </div>
-      <button className="btn primary block" disabled={!voted || game.pendingHunter} onClick={() => update((g) => startNight(g))}>
-        Sang đêm {game.phase.n + 1}
+      <button className="btn primary block" disabled={!voted || game.pendingHunter} onClick={() => update((g) => startNight(g))}>{t("Sang đêm") + " "}{game.phase.n + 1}
       </button>
     </div>
   );
@@ -998,6 +1012,7 @@ function DayControl({ roles, seatNums, game, update, nm, withWinner, logDeaths }
 
 /* ------------------------------------------------------------------ */
 function LogTab({ game, update }: { game: Game; update: Update }) {
+  const t = useTranslate();
   const [text, setText] = useState("");
   const add = () => {
     const v = text.trim();
@@ -1009,24 +1024,22 @@ function LogTab({ game, update }: { game: Game; update: Update }) {
   return (
     <>
       <div className="card stack">
-        <label htmlFor="game-note">Ghi chú ván</label>
-        <textarea id="game-note" value={text} placeholder={`Ghi chú ${phaseLabel(game.phase)}… (ai nói gì, ai nghi ai)`} onChange={(e) => setText(e.target.value)} />
-        <button className="btn block" onClick={add} disabled={!text.trim()}>
-          Thêm ghi chú
-        </button>
+        <label htmlFor="game-note">{t("Ghi chú ván")}</label>
+        <textarea id="game-note" value={text} placeholder={t(`Ghi chú ${t(phaseLabel(game.phase))}… (ai nói gì, ai nghi ai)`)} onChange={(e) => setText(e.target.value)} />
+        <button className="btn block" onClick={add} disabled={!text.trim()}>{t("Thêm ghi chú") + " "}</button>
       </div>
       <div className="card">
-        {entries.length === 0 && <p className="muted">Chưa có sự kiện nào.</p>}
+        {entries.length === 0 && <p className="muted">{t("Chưa có sự kiện nào.")}</p>}
         <ul className="log">
           {entries.map((e) => (
             <li key={e.id} className={e.kind ?? ""}>
-              <span className="ph">{e.phase}</span>
-              <span className="tx">{e.text}</span>
+              <span className="ph">{t(e.phase)}</span>
+              <span className="tx">{e.kind === "note" ? e.text : t(e.text)}</span>
               {e.kind === "note" && (
                 <button
                   className="x"
-                  aria-label="Xoá ghi chú"
-                  onClick={() => confirm("Xoá ghi chú này?") && update((g) => ({ ...g, log: g.log.filter((x) => x.id !== e.id) }))}
+                  aria-label={t("Xoá ghi chú")}
+                  onClick={() => confirm(t("Xoá ghi chú này?")) && update((g) => ({ ...g, log: g.log.filter((x) => x.id !== e.id) }))}
                 >
                   ×
                 </button>
@@ -1040,21 +1053,22 @@ function LogTab({ game, update }: { game: Game; update: Update }) {
 }
 
 function RulesTab({ present }: { present: Set<RoleId> }) {
+  const t = useTranslate();
   return (
     <>
       {GENERAL_RULES.map((sec) => (
-        <div className="card" key={sec.title}>
-          <h3>{sec.title}</h3>
+        <div className="card" key={t(sec.title)}>
+          <h3>{t(sec.title)}</h3>
           <ul className="rules">
             {sec.items.map((i) => (
-              <li key={i}>{i}</li>
+              <li key={i}>{t(i)}</li>
             ))}
           </ul>
         </div>
       ))}
       {(["village", "wolf", "solo"] as Team[]).map((team) => (
         <div className="card" key={team}>
-          <h3>{TEAM_LABEL[team]}</h3>
+          <h3>{t(TEAM_LABEL[team])}</h3>
           {ROLE_ORDER.filter((id) => ROLES[id].team === team)
             .sort((a, b) => Number(present.has(b)) - Number(present.has(a)))
             .map((id) => {
@@ -1062,13 +1076,13 @@ function RulesTab({ present }: { present: Set<RoleId> }) {
               return (
                 <details key={id} open={present.has(id)}>
                   <summary>
-                    {r.icon} {r.name} {present.has(id) && <span className="tag gold">trong ván</span>}
-                    {!r.auto && <span className="tag">tự xử lý</span>}
+                    {r.icon} {t(r.name)} {present.has(id) && <span className="tag gold">{t("trong ván")}</span>}
+                    {!r.auto && <span className="tag">{t("tự xử lý")}</span>}
                   </summary>
-                  <p className="small">{r.short}</p>
+                  <p className="small">{t(r.short)}</p>
                   <ul className="rules small">
                     {r.rules.map((x) => (
-                      <li key={x}>{x}</li>
+                      <li key={x}>{t(x)}</li>
                     ))}
                   </ul>
                 </details>

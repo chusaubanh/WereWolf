@@ -9,6 +9,8 @@ Web app (mở bằng điện thoại) để chơi Ma Sói ngoài đời:
 
 ## Chơi trên điện thoại quanh bàn
 
+Dùng nút **VI / EN** trên thanh tiêu đề để đổi ngôn ngữ trên máy bạn. Mỗi người có thể chọn ngôn ngữ riêng trong cùng một phòng.
+
 Đặt tên trước khi nhập mã phòng. Khi quét QR lần đầu, app hỏi tên trước khi mở sảnh. Chọn ghế theo chiều kim đồng hồ, rồi bấm giữ để xem vai.
 
 Quản trò chia các vai Cổ điển và bật **Người chơi thao tác trên điện thoại**. Sau khi mọi người xem vai, bấm bắt đầu để đồng hồ nhắm mắt chạy **30 giây**. Quản trò đọc lời gọi, mở lượt và bấm **Tiếp** sau khi vai vừa chơi gửi lựa chọn. Sói thấy lựa chọn của bầy trên máy và có thể đổi mục tiêu đến khi chốt lượt. Khi sáng, cả phòng có **15 giây** xem tin trước khi thảo luận tại bàn trong **3 hoặc 5 phút**. Mỗi người còn sống có **30 giây** để bỏ phiếu. Hòa phiếu hoặc không có phiếu hợp lệ thì không ai bị treo.
@@ -47,3 +49,5 @@ Mọi vai, mô tả, bảng chia theo số người, thứ tự gọi đêm và 
 - Phòng tự xoá sau 24 giờ kể từ lần thay đổi dữ liệu gần nhất.
 - Quyền quản trò lưu trong trình duyệt của máy tạo phòng (đừng xoá dữ liệu trình duyệt giữa ván). Nhật ký được lưu cả lên máy chủ lẫn trong máy.
 - Người chơi chỉ nhận được vai hiện tại của mình từ máy chủ. Người hoá Sói xem lại thẻ sau khi quản trò báo.
+
+Tiếng sói tru ở trang vào phòng được cắt và làm dịu từ [bản ghi của U.S. Fish and Wildlife Service](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg), thuộc phạm vi công cộng.

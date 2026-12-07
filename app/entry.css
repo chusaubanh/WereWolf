@@ -1,0 +1,198 @@
+.wrap:has(> .home) {
+  width: 100%;
+  padding: 0;
+}
+
+.home {
+  --entry-edge: clamp(18px, 6vw, 128px);
+  --bg: #0b0d0b;
+  --panel2: #24231b;
+  --line: #685742;
+  --input-line: #88745a;
+  --hover: #322a1e;
+  --text: #fff2de;
+  --muted: #d9c6ae;
+  --moon: #ecc491;
+  --moon-dim: #b99165;
+  --action: #e6b580;
+  --action-text: #20130b;
+  --action-hover: #ffd6a3;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.home-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #090b0ac2 0%, #090b0a28 26%, #090b0a00 46%, #090b0aac 64%, #090b0af7 83%, #090b0a 100%),
+    linear-gradient(0deg, #090b0af2 0%, #090b0a14 50%, #090b0a58 100%),
+    #151b14 url("/forest-moon.webp") 48% 28% / cover no-repeat;
+}
+
+.home .app-header {
+  min-height: 80px;
+  margin: 0;
+  padding-inline: var(--entry-edge);
+  padding-block: max(10px, env(safe-area-inset-top)) 10px;
+  border-color: #d5a97835;
+  background: linear-gradient(180deg, #0a0c0ab2, #0a0c0a20);
+}
+
+.home .brand { font-family: "Cinzel Variable", Georgia, serif; }
+.home .brand-mark {
+  width: 38px;
+  height: 38px;
+  border-color: #e6b58077;
+  background: #18110d;
+}
+.home .brand-tools { flex-wrap: nowrap; gap: 10px; }
+.home .language-switch button { background: #15150fde; }
+.home .language-switch button[aria-pressed=true] { background: #2d2419; }
+.home .language-switch button:hover { background: var(--hover); }
+.home .entry-sound {
+  width: 44px;
+  padding: 0;
+  background: #15150fde;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.home .entry-sound[aria-pressed=true] {
+  border-color: var(--moon-dim);
+  background: #2d2419;
+  color: var(--moon);
+}
+.entry-sound-error {
+  position: absolute;
+  inset-block-start: 86px;
+  inset-inline-end: var(--entry-edge);
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--entry-edge));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #201811;
+  color: var(--text);
+  font-size: .8rem;
+}
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 38vw, 420px);
+  align-items: center;
+  gap: clamp(22px, 4vw, 86px);
+  min-width: 0;
+  padding: clamp(26px, 6vh, 72px) var(--entry-edge) max(clamp(35px, 8vh, 112px), env(safe-area-inset-bottom));
+}
+
+.home-intro {
+  container-type: inline-size;
+  align-self: end;
+  min-width: 0;
+  animation: werewolf-enter 660ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes werewolf-enter {
+  from { opacity: .6; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.home-intro h1 {
+  color: #f5d8b3;
+  font: 700 clamp(2.1rem, 15cqi, 8.45rem)/.99 "Cinzel Variable", Georgia, serif;
+  letter-spacing: .025em;
+  text-wrap: nowrap;
+  text-shadow: 0 3px 24px #0c0907;
+}
+.home-intro p {
+  color: #f6e3ca;
+  font: 550 clamp(1rem, 1.85vw, 1.65rem)/1.4 var(--heading);
+  text-shadow: 0 2px 12px #0c0907;
+  margin-top: 12px;
+}
+.home-intro p::before {
+  content: "";
+  display: block;
+  width: min(120px, 36%);
+  height: 1px;
+  margin-bottom: 12px;
+  background: linear-gradient(90deg, #f2c68c, #f2c68c00);
+}
+.home-content { width: 100%; min-width: 0; }
+.home-content .entry-tabs {
+  background: #12140fdb;
+  border-color: #756044;
+}
+.home-content .entry-tabs button[data-state=active] {
+  background: #372b1b;
+  color: #ffe0b6;
+  border-color: #9b7954;
+}
+.home-action { display: grid; gap: 11px; padding-top: clamp(19px, 3vw, 28px); }
+.home-action h2 { font-size: clamp(1.75rem, 3vw, 2.65rem); letter-spacing: -.025em; }
+.home-action label { font-size: .88rem; font-weight: 600; margin-top: 3px; }
+.entry-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.entry-seats { padding-block: 12px; border-block: 1px solid var(--line); }
+.code-input { text-transform: uppercase; letter-spacing: .22em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.code-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; }
+.home-primary {
+  position: relative;
+  overflow: hidden;
+  margin-top: 4px;
+  justify-content: space-between;
+  min-height: 51px;
+}
+.home-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(103deg, transparent 43%, #fff8ed50 50%, transparent 58%);
+  transform: translateX(-100%);
+  animation: action-sheen 810ms 530ms ease-out both;
+}
+@keyframes action-sheen { to { transform: translateX(100%); } }
+
+@media (max-width: 760px) {
+  .home { --entry-edge: clamp(16px, 5vw, 44px); }
+  .home .app-header { min-height: 68px; }
+  .home-scene {
+    background:
+      linear-gradient(180deg, #090b0a25 0, #090b0a10 120px, #090b0a94 305px, #090b0af8 470px, #090b0a 580px),
+      #090b0a url("/forest-moon.webp") 52% top / auto clamp(465px, 100vw, 625px) no-repeat;
+  }
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 30px;
+    padding-top: 0;
+    padding-bottom: max(30px, env(safe-area-inset-bottom));
+  }
+  .home-intro {
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    width: 100%;
+    min-height: clamp(204px, 37svh, 340px);
+    text-align: center;
+  }
+  .home-intro h1 { font-size: clamp(2.3rem, 11vw, 5.15rem); }
+  .home-intro p { margin-top: 8px; }
+  .home-intro p::before { margin-inline: auto; background: linear-gradient(90deg, transparent, #f2c68c, transparent); }
+  .home-content { max-width: 460px; }
+  .entry-sound-error { inset-block-start: 74px; }
+}
+
+@media (max-width: 365px) {
+  .home .app-header { gap: 8px; }
+  .home .brand { font-size: .97rem; gap: 6px; }
+  .home .brand-mark { width: 33px; height: 33px; }
+  .home .brand-tools { gap: 6px; }
+}
