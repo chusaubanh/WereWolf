@@ -178,7 +178,7 @@ export function HowToPlayPage() {
       </section>
       <section className="info-section info-round" aria-labelledby="round-title">
         <h2 id="round-title">{t("Một vòng chơi trên điện thoại")}</h2>
-        <div className="info-reading">
+        <div className="info-round-layout">
           <ol className="info-timeline">
             {guidedSteps.map(([title, time, description]) => (
               <li key={title}>
@@ -188,8 +188,8 @@ export function HowToPlayPage() {
               </li>
             ))}
           </ol>
+          <img className="info-screenshot" src="/guide/phone-vote.webp" width={603} height={1065} alt={t("Màn hình bỏ phiếu trên điện thoại trong WereWolf")} loading="lazy" />
         </div>
-        <img className="info-screenshot" src="/guide/phone-vote.webp" width={603} height={1065} alt={t("Màn hình bỏ phiếu trên điện thoại trong WereWolf")} loading="lazy" />
       </section>
       <section className="info-section info-faq" aria-labelledby="faq-title">
         <h2 id="faq-title">{t("Câu hỏi thường gặp")}</h2>
