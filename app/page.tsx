@@ -5,6 +5,7 @@ import "./landing.css";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Plus } from "lucide-react";
 import { BrandLink } from "@/components/SeatTable";
+import { WolfHowl } from "@/components/WolfHowl";
 import { LanguageSwitch, useTranslate } from "@/components/Language";
 
 const steps = [
@@ -28,12 +29,13 @@ export default function Home() {
         <header className="landing-header">
           <nav className="landing-nav" aria-label={t("Điều hướng trang chủ")}>
             <div className="landing-nav-start">
-              <a href="#gioi-thieu">{t("Giới thiệu")}</a>
-              <a href="#chuc-nang">{t("Chức năng")}</a>
+              <a href="#gioi-thieu" className="landing-nav-link">{t("Giới thiệu")}</a>
+              <a href="#chuc-nang" className="landing-nav-link">{t("Chức năng")}</a>
             </div>
             <BrandLink title="WereWolf" href="#gioi-thieu" />
             <div className="landing-nav-end">
-              <a href="#cach-choi">{t("Cách chơi Ma Sói")}</a>
+              <a href="#cach-choi" className="landing-nav-link">{t("Hướng dẫn")}</a>
+              <WolfHowl label="Sói tru" />
             </div>
           </nav>
           <LanguageSwitch />
@@ -42,12 +44,14 @@ export default function Home() {
           <div className="landing-intro" data-enter>
             <h1 id="landing-title">{t("Đêm xuống. Đừng tin ai.")}</h1>
             <p className="landing-description">{t("Ma Sói cho 3–20 người chơi quanh bàn. Dùng điện thoại để nhận vai, tranh luận trực tiếp với bạn bè.")}</p>
+          </div>
+          <div className="landing-bottom">
             <div className="landing-actions">
               <Link className="btn primary" href="/play">{t("Vào phòng")} <ArrowRight size={19} aria-hidden="true" /></Link>
               <Link className="btn" href="/play#host" scroll={false}><Plus size={19} aria-hidden="true" /> {t("Tạo phòng")}</Link>
             </div>
+            <a className="landing-more" href="#cach-choi">{t("Xem cách chơi")} <ArrowDown size={17} aria-hidden="true" /></a>
           </div>
-          <a className="landing-more" href="#cach-choi">{t("Xem cách chơi")} <ArrowDown size={17} aria-hidden="true" /></a>
         </div>
       </section>
 

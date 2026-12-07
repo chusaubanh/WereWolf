@@ -2,12 +2,13 @@
 import "@fontsource-variable/cinzel";
 import "../entry.css";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useRouter } from "next/navigation";
-import { ArrowRight, DoorOpen, Minus, Plus, UsersRound, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, DoorOpen, Minus, Plus, UsersRound } from "lucide-react";
 import { Brand } from "@/components/SeatTable";
+import { WolfHowl } from "@/components/WolfHowl";
 import { useTranslate } from "@/components/Language";
 import { api, hostKey, safeGet, safeSet } from "@/lib/client";
 import { MAX_PLAYERS } from "@/lib/roles";
@@ -24,9 +25,6 @@ export default function PlayPage() {
   const [createError, setCreateError] = useState("");
   const [joinError, setJoinError] = useState("");
   const [tab, setTab] = useState("player");
-  const howl = useRef<HTMLAudioElement>(null);
-  const [howling, setHowling] = useState(false);
-  const [soundError, setSoundError] = useState(false);
   const [lastHost, setLastHost] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,25 +33,7 @@ export default function PlayPage() {
     const saved = safeGet("masoi:name") ?? "";
     setName(saved);
     setSavedName(saved);
-    const sound = howl.current;
-    return () => sound?.pause();
   }, []);
-
-  async function toggleHowl() {
-    const sound = howl.current;
-    if (!sound) return;
-    if (!sound.paused) {
-      sound.pause();
-      return;
-    }
-    setSoundError(false);
-    sound.currentTime = 0;
-    try {
-      await sound.play();
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setSoundError(true);
-    }
-  }
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -94,17 +74,7 @@ export default function PlayPage() {
   return (
     <section className="home" aria-labelledby="home-title">
       <div className="home-scene" aria-hidden="true" />
-      <Brand title="WereWolf" sub="" accessory={
-        <button className="btn entry-sound" type="button" aria-pressed={howling}
-          aria-label={t(howling ? "Dừng tiếng sói tru" : "Phát tiếng sói tru")}
-          title={t(howling ? "Dừng tiếng sói tru" : "Phát tiếng sói tru")}
-          onClick={() => void toggleHowl()}>
-          {howling ? <Volume2 size={19} aria-hidden /> : <VolumeX size={19} aria-hidden />}
-        </button>
-      } />
-      <audio ref={howl} src="/audio/wolf-howl.mp3" preload="none"
-        onPlay={() => setHowling(true)} onPause={() => setHowling(false)} onEnded={() => setHowling(false)} />
-      {soundError && <p className="entry-sound-error" role="status">{t("Không phát được âm thanh. Thử lại.")}</p>}
+      <Brand title="WereWolf" sub="" accessory={<WolfHowl />} />
       <div className="home-hero">
         <div className="home-intro" data-enter>
           <h1 id="home-title" lang="en">WEREWOLF</h1>

@@ -432,3 +432,15 @@ summary:hover { color: var(--moon); }
 @media (max-width: 580px) {
   .app-header { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
 }
+
+.entry-sound-error {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--entry-edge, var(--landing-edge, 12px)));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #201811;
+  color: var(--text);
+  font-size: .8rem;
+}

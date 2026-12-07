@@ -68,18 +68,9 @@
   background: #2d2419;
   color: var(--moon);
 }
-.entry-sound-error {
-  position: absolute;
+.home .entry-sound-error {
   inset-block-start: 86px;
   inset-inline-end: var(--entry-edge);
-  z-index: 2;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--entry-edge));
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #201811;
-  color: var(--text);
-  font-size: .8rem;
 }
 
 .home-hero {
@@ -187,7 +178,7 @@
   .home-intro p { margin-top: 8px; }
   .home-intro p::before { margin-inline: auto; background: linear-gradient(90deg, transparent, #f2c68c, transparent); }
   .home-content { max-width: 460px; }
-  .entry-sound-error { inset-block-start: 74px; }
+  .home .entry-sound-error { inset-block-start: 74px; }
 }
 
 @media (max-width: 365px) {
