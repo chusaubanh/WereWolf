@@ -82,6 +82,10 @@ Vào **Project Settings → Domains** trên Vercel để sửa URL `.vercel.app`
 
 Phòng hết hạn sau 24 giờ kể từ lần ghi trạng thái thành công gần nhất. Mỗi thiết bị người chơi chỉ nhận vai của chính mình.
 
+## Ủng hộ dự án
+
+[Ủng hộ tác giả](https://were-wolf-oo.vercel.app/support) bằng cách thả sao trên GitHub hoặc gửi góp ý.
+
 ## Âm thanh
 
 Tiếng sói tru ở màn vào phòng được biên tập từ bản ghi thuộc phạm vi công cộng của U.S. Fish and Wildlife Service. [Bản ghi gốc](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg)

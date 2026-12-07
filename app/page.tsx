@@ -35,9 +35,10 @@ export default function Home() {
             <BrandLink title="WereWolf" href="#gioi-thieu" />
             <div className="landing-nav-end">
               <a href="#cach-choi" className="landing-nav-link">{t("Hướng dẫn")}</a>
-              <WolfHowl label="Sói tru" />
+              <Link href="/support" className="landing-nav-link">{t("Ủng hộ")}</Link>
             </div>
           </nav>
+          <div className="landing-sound"><WolfHowl /></div>
           <LanguageSwitch />
         </header>
         <div className="container landing-content">

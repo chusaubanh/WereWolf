@@ -1,0 +1,31 @@
+.support-page {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-block: clamp(28px, 10svh, 100px);
+}
+.support-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--muted);
+  text-underline-offset: 4px;
+}
+.support-page h1 {
+  margin: 16px 0 12px;
+  font-size: clamp(2.1rem, 6vw, 4.5rem);
+  text-wrap: balance;
+}
+.support-page p {
+  max-width: 50ch;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+.support-actions .btn { gap: 8px; }

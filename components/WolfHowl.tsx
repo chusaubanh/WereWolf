@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useTranslate } from "@/components/Language";
 
-export function WolfHowl({ label }: { label?: string }) {
+export function WolfHowl() {
   const t = useTranslate();
   const howl = useRef<HTMLAudioElement>(null);
   const [howling, setHowling] = useState(false);
@@ -33,11 +33,11 @@ export function WolfHowl({ label }: { label?: string }) {
 
   return (
     <>
-      <button className={label ? "landing-nav-link" : "btn entry-sound"} type="button" aria-pressed={howling}
-        aria-label={t(label ?? "Phát tiếng sói tru")}
+      <button className="btn entry-sound" type="button" aria-pressed={howling}
+        aria-label={t("Phát tiếng sói tru")}
+        title={t(howling ? "Dừng tiếng sói tru" : "Phát tiếng sói tru")}
         onClick={() => void toggleHowl()}>
         {howling ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
-        {label && t(label)}
       </button>
       <audio ref={howl} src="/audio/wolf-howl.mp3" preload="none"
         onPlay={() => setHowling(true)} onPause={() => setHowling(false)} onEnded={() => setHowling(false)} />
