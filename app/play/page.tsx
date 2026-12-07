@@ -10,7 +10,7 @@ import { ArrowRight, DoorOpen, Minus, Plus, UsersRound } from "lucide-react";
 import { Brand } from "@/components/SeatTable";
 import { WolfHowl } from "@/components/WolfHowl";
 import { useTranslate } from "@/components/Language";
-import { api, hostKey, safeGet, safeSet } from "@/lib/client";
+import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, writeHostStorage } from "@/lib/client";
 import { MAX_PLAYERS } from "@/lib/roles";
 
 export default function PlayPage() {
@@ -29,7 +29,7 @@ export default function PlayPage() {
 
   useEffect(() => {
     if (location.hash === "#host") setTab("host");
-    setLastHost(safeGet("masoi:lastHost"));
+    setLastHost(readHostStorage("masoi:lastHost"));
     const saved = safeGet("masoi:name") ?? "";
     setName(saved);
     setSavedName(saved);
@@ -40,14 +40,26 @@ export default function PlayPage() {
     if (busy) return;
     setBusy(true);
     setCreateError("");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15_000);
     try {
-      const r = await api<{ code: string; hostToken: string }>("POST", "", { action: "create", seatCount: seats });
-      safeSet(hostKey(r.code), r.hostToken);
-      safeSet("masoi:lastHost", r.code);
-      router.push(`/host/${r.code}`);
+      const room = await api<{ code: string; hostToken: string }>("POST", "", { action: "create", seatCount: seats }, "", controller.signal);
+      if (!/^[A-Z0-9]{4}$/.test(room.code) || !room.hostToken) {
+        throw new ApiError("Máy chủ chưa trả về mã phòng. Hãy thử lại.", 502);
+      }
+      if (!writeHostStorage(hostKey(room.code), room.hostToken)) {
+        throw new ApiError("Trình duyệt đang chặn lưu quyền quản trò. Hãy mở WereWolf trong Chrome hoặc Safari rồi thử lại.", 400);
+      }
+      writeHostStorage("masoi:lastHost", room.code);
+      window.location.assign(`/host/${room.code}`);
     } catch (error) {
-      setCreateError((error as Error).message);
+      setCreateError(
+        controller.signal.aborted ? "Máy chủ phản hồi quá chậm. Hãy thử tạo phòng lại."
+          : error instanceof ApiError ? error.message : "Không kết nối được để tạo phòng. Kiểm tra mạng rồi thử lại.",
+      );
       setBusy(false);
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 

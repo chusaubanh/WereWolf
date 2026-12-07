@@ -8,7 +8,7 @@ import { BookOpen, ClipboardList, Copy, Moon, Sun, UsersRound } from "lucide-rea
 import { Brand, SeatTable } from "@/components/SeatTable";
 import { GuidedHost } from "@/components/GuidedRoom";
 import { GUIDED_ROLES, type Guided } from "@/lib/guided";
-import { api, ApiError, hostKey, safeGet, safeSet, usePoll } from "@/lib/client";
+import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage } from "@/lib/client";
 import {
   GENERAL_RULES,
   MAX_PLAYERS,
@@ -103,9 +103,9 @@ export default function HostPage() {
   }, [token, code]);
 
   useEffect(() => {
-    const t = safeGet(hostKey(code));
+    const t = readHostStorage(hostKey(code));
     setToken(t ?? "");
-    if (t) safeSet("masoi:lastHost", code);
+    if (t) writeHostStorage("masoi:lastHost", code);
   }, [code]);
 
   const load = useCallback(

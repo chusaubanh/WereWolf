@@ -9,10 +9,33 @@ export function safeGet(key: string): string | null {
     return null;
   }
 }
-export function safeSet(key: string, value: string) {
+export function safeSet(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readHostStorage(key: string): string | null {
+  const saved = safeGet(key);
+  if (saved !== null) return saved;
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeHostStorage(key: string, value: string): boolean {
+  if (safeSet(key, value)) return true;
+  try {
+    sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let sessionToken: string | undefined;
@@ -35,10 +58,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = unknown>(method: "GET" | "POST", token: string, body?: Record<string, unknown>, query = ""): Promise<T> {
+export async function api<T = unknown>(method: "GET" | "POST", token: string, body?: Record<string, unknown>, query = "", signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api/room${query}`, {
     method,
     cache: "no-store",
+    signal,
     headers: { "Content-Type": "application/json", "x-token": token },
     body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
   });
