@@ -47,14 +47,21 @@ export function SeatTable({
   );
 }
 
+export function BrandLink({ title, href = "/" }: { title?: string; href?: string }) {
+  const t = useTranslate();
+  return (
+    <Link href={href} className="brand" aria-label={t("Ma Sói, trang chủ")}>
+      <img className="brand-mark" src="/icon.svg" width={35} height={35} alt="" />
+      <span>{title ?? t("Ma Sói")}</span>
+    </Link>
+  );
+}
+
 export function Brand({ sub, title, accessory }: { sub?: string; title?: string; accessory?: ReactNode }) {
   const t = useTranslate();
   return (
     <header className="app-header">
-      <Link href="/" className="brand" aria-label={t("Ma Sói, trang chủ")}>
-        <img className="brand-mark" src="/icon.svg" width={35} height={35} alt="" />
-        <span>{title ?? t("Ma Sói")}</span>
-      </Link>
+      <BrandLink title={title} />
       <div className="brand-tools">
         {sub !== "" && <p className="brand-context">{sub ?? t("Sổ tay quản trò")}</p>}
         {accessory}

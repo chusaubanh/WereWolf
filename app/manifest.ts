@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ma Sói · Werewolf",
-    short_name: "Ma Sói",
+    name: "WereWolf — Table & Phone",
+    short_name: "WereWolf",
     start_url: "/",
     display: "standalone",
     background_color: "#191411",

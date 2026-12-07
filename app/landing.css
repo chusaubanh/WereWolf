@@ -15,6 +15,8 @@
   background: var(--landing-ground);
 }
 
+.landing section:target { scroll-margin-top: 0; }
+
 .landing-hero {
   position: relative;
   isolation: isolate;
@@ -33,15 +35,41 @@
     #1e2118 url("/forest-moon.webp") center 30% / cover no-repeat;
 }
 
-.landing .app-header {
-  margin: 0;
-  padding-inline: var(--landing-edge);
-  border-color: #dcb58b39;
-  background: #100e0b70;
+.landing-header {
+  position: relative;
+  padding: env(safe-area-inset-top) var(--landing-edge) 0;
+  border-bottom: 1px solid #dcb58b39;
+  background: #100e0b90;
 }
 
-.landing .brand { font-family: "Cinzel Variable", Georgia, serif; }
-.landing .language-switch { color: var(--landing-ink); }
+.landing-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 38px);
+  min-height: 76px;
+}
+.landing-nav-start, .landing-nav-end { display: flex; align-items: center; gap: clamp(12px, 2.1vw, 32px); }
+.landing-nav-start { justify-content: flex-end; }
+.landing .brand { justify-self: center; font-family: "Cinzel Variable", Georgia, serif; }
+.landing-nav a:not(.brand) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--landing-muted);
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 6px;
+  white-space: nowrap;
+}
+.landing-nav a:not(.brand):hover { color: var(--landing-ink); text-decoration: underline; }
+.landing-header .language-switch {
+  position: absolute;
+  inset-inline-end: var(--landing-edge);
+  inset-block-start: max(16px, env(safe-area-inset-top));
+}
 
 .landing-content {
   width: 100%;
@@ -61,14 +89,9 @@
 
 .landing-intro h1 {
   margin: 0;
-  font: 600 clamp(2.4rem, 10vw, 9rem) / .92 "Cinzel Variable", Georgia, serif;
-  letter-spacing: -.035em;
-  text-shadow: 0 4px 38px #130e08af;
-}
-
-.landing-line {
-  margin: 16px 0 0;
-  font: 600 clamp(1.3rem, 3.2vw, 2.6rem) / 1.15 var(--heading);
+  font: 600 clamp(1.65rem, 3.4vw, 3rem) / 1.13 var(--heading);
+  letter-spacing: -.02em;
+  text-shadow: 0 4px 32px #130e08af;
 }
 
 .landing-description {
@@ -120,7 +143,24 @@
   border-top: 1px solid #dcb58b39;
 }
 
-.landing-guide h2 {
+.landing-features {
+  padding: clamp(50px, 7vw, 108px) var(--landing-edge);
+  border-top: 1px solid #dcb58b39;
+  background: #191511;
+}
+.landing-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 48px);
+  margin: 30px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-feature-grid li { border-top: 1px solid #dcb58b55; padding-block-start: 16px; }
+.landing-feature-grid h3 { margin: 0 0 5px; }
+.landing-feature-grid p { margin: 0; color: var(--landing-muted); line-height: 1.6; }
+
+.landing-guide h2, .landing-features h2 {
   margin: 0;
   font: 600 clamp(2.1rem, 5vw, 4.9rem) / 1.05 var(--heading);
   text-wrap: balance;
@@ -159,13 +199,32 @@
 .landing-deck:hover img:first-child { transform: translate(-6%, 8%) rotate(-15deg); }
 .landing-deck:hover img:last-child { transform: translate(6%, 8%) rotate(15deg); }
 
+@media (max-width: 820px) {
+  .landing-header .language-switch {
+    inset-inline-end: max(10px, env(safe-area-inset-right));
+    inset-block-start: max(9px, env(safe-area-inset-top));
+  }
+  .landing-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; grid-template-rows: 62px auto; }
+  .landing-nav-start, .landing-nav-end { display: contents; }
+  .landing .brand { grid-area: 1 / 1 / 2 / -1; }
+  .landing-nav a:not(.brand) { grid-row: 2; font-size: .82rem; }
+  .landing-nav-start a:first-child { grid-column: 1; }
+  .landing-nav-start a:nth-child(2) { grid-column: 2; }
+  .landing-nav-end a { grid-column: 3; }
+  .landing-feature-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 460px) {
+  .landing .brand { font-size: .87rem; gap: 6px; }
+  .landing .brand-mark { width: 28px; height: 28px; }
+}
+
 @media (max-width: 700px) {
   .landing-scene {
     background:
       linear-gradient(0deg, var(--landing-ground), #110f0dc7 34%, #110f0d14 72%),
       #1e2118 url("/forest-moon.webp") 52% 23% / cover no-repeat;
   }
-  .landing-intro h1 { font-size: clamp(2.4rem, 12vw, 5.1rem); }
   .landing-guide { grid-template-columns: minmax(0, 1fr); min-height: auto; }
   .landing-deck { width: min(100%, 480px); justify-self: center; }
 }

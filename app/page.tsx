@@ -4,8 +4,8 @@ import "./landing.css";
 
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Plus } from "lucide-react";
-import { Brand } from "@/components/SeatTable";
-import { useTranslate } from "@/components/Language";
+import { BrandLink } from "@/components/SeatTable";
+import { LanguageSwitch, useTranslate } from "@/components/Language";
 
 const steps = [
   ["Mở bàn", "Quản trò tạo phòng. Mọi người quét QR hoặc nhập mã rồi chọn ghế."],
@@ -13,17 +13,34 @@ const steps = [
   ["Qua đêm, tranh luận, bỏ phiếu", "Quản trò dẫn từng lượt. Cả bàn nói chuyện trực tiếp và bỏ phiếu trên điện thoại."],
 ] as const;
 
+const features = [
+  ["Tự chỉnh bộ vai", "Thêm bớt Sói và chọn vai phe thứ ba để hợp với nhóm của bạn."],
+  ["Lá bài riêng trên điện thoại", "Mỗi người chỉ mở được lá bài của mình. Quản trò xem toàn bộ vai và nhật ký ván."],
+  ["Đồng hồ chung cả phòng", "Giờ thảo luận và bỏ phiếu đồng bộ trên từng máy."],
+] as const;
+
 export default function Home() {
   const t = useTranslate();
   return (
     <div className="landing">
-      <section className="landing-hero" aria-labelledby="landing-title">
+      <section className="landing-hero" id="gioi-thieu" aria-labelledby="landing-title">
         <div className="landing-scene" aria-hidden="true" />
-        <Brand title="Werewolf" sub="" />
+        <header className="landing-header">
+          <nav className="landing-nav" aria-label={t("Điều hướng trang chủ")}>
+            <div className="landing-nav-start">
+              <a href="#gioi-thieu">{t("Giới thiệu")}</a>
+              <a href="#chuc-nang">{t("Chức năng")}</a>
+            </div>
+            <BrandLink title="WereWolf" href="#gioi-thieu" />
+            <div className="landing-nav-end">
+              <a href="#cach-choi">{t("Cách chơi Ma Sói")}</a>
+            </div>
+          </nav>
+          <LanguageSwitch />
+        </header>
         <div className="container landing-content">
           <div className="landing-intro" data-enter>
-            <h1 id="landing-title" lang="en">Werewolf</h1>
-            <p className="landing-line">{t("Đêm xuống. Đừng tin ai.")}</p>
+            <h1 id="landing-title">{t("Đêm xuống. Đừng tin ai.")}</h1>
             <p className="landing-description">{t("Ma Sói cho 3–20 người chơi quanh bàn. Dùng điện thoại để nhận vai, tranh luận trực tiếp với bạn bè.")}</p>
             <div className="landing-actions">
               <Link className="btn primary" href="/play">{t("Vào phòng")} <ArrowRight size={19} aria-hidden="true" /></Link>
@@ -32,6 +49,18 @@ export default function Home() {
           </div>
           <a className="landing-more" href="#cach-choi">{t("Xem cách chơi")} <ArrowDown size={17} aria-hidden="true" /></a>
         </div>
+      </section>
+
+      <section className="landing-features" id="chuc-nang" aria-labelledby="features-title">
+        <h2 id="features-title">{t("Chức năng")}</h2>
+        <ul className="landing-feature-grid">
+          {features.map(([title, description]) => (
+            <li key={title}>
+              <h3>{t(title)}</h3>
+              <p>{t(description)}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="landing-guide" id="cach-choi" aria-labelledby="guide-title">

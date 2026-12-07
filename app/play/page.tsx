@@ -94,7 +94,7 @@ export default function PlayPage() {
   return (
     <section className="home" aria-labelledby="home-title">
       <div className="home-scene" aria-hidden="true" />
-      <Brand title="Werewolf" sub="" accessory={
+      <Brand title="WereWolf" sub="" accessory={
         <button className="btn entry-sound" type="button" aria-pressed={howling}
           aria-label={t(howling ? "Dừng tiếng sói tru" : "Phát tiếng sói tru")}
           title={t(howling ? "Dừng tiếng sói tru" : "Phát tiếng sói tru")}

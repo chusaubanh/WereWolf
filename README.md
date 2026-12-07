@@ -1,8 +1,8 @@
-# Werewolf
+# WereWolf — Table & Phone
 
-Werewolf là web app hỗ trợ chơi Ma Sói trực tiếp cho **3–20 người chơi và một quản trò**. Điện thoại dùng để nhận lá bài bí mật, gửi lựa chọn và theo dõi đồng hồ. Cả bàn tranh luận và thuyết phục nhau ngoài đời.
+WereWolf là web app hỗ trợ chơi Ma Sói trực tiếp cho **3–20 người chơi và một quản trò**. Điện thoại dùng để nhận lá bài bí mật, gửi lựa chọn và theo dõi đồng hồ. Cả bàn tranh luận và thuyết phục nhau ngoài đời.
 
-**[Chơi Werewolf trên Vercel](https://were-wolf-oo.vercel.app/)**
+**[Chơi WereWolf trên Vercel](https://were-wolf-oo.vercel.app/)**
 
 ## Mở bàn và vào phòng
 

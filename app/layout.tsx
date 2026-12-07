@@ -7,13 +7,16 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource-variable/lora";
 import "./globals.css";
 
+const title = "WereWolf — Table & Phone";
+const description = "Chơi Ma Sói quanh bàn với bạn bè. Nhận vai, dùng kỹ năng và bỏ phiếu trên điện thoại.";
+
 export const metadata: Metadata = {
-  title: "Ma Sói — Quản trò",
-  description: "Tạo phòng, chia vai và dẫn ván Ma Sói ngay trên điện thoại.",
+  title,
+  description,
   other: { "page-type": "software", "site-kind": "gaming" },
   openGraph: {
-    title: "Ma Sói — Sổ tay quản trò",
-    description: "Tạo phòng, chia vai và dẫn ván Ma Sói ngay trên điện thoại.",
+    title,
+    description,
     locale: "vi_VN",
     type: "website",
   },

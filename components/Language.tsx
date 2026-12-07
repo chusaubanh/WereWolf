@@ -17,7 +17,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = language === "en" ? "Werewolf — Host companion" : "Ma Sói — Quản trò";
   }, [language]);
   return <Locale.Provider value={{ language, setLanguage }}>{children}</Locale.Provider>;
 }
