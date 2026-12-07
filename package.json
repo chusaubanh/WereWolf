@@ -1,0 +1,31 @@
+{
+  "name": "ma-soi",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --experimental-strip-types tests/roles.test.ts && node --experimental-strip-types tests/guided.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@radix-ui/react-radio-group": "^1.5.3",
+    "@radix-ui/react-tabs": "^1.2.3",
+    "@upstash/redis": "^1.41.0",
+    "lucide-react": "^1.88.0",
+    "motion": "^15.0.1",
+    "next": "^16.4.5",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}
