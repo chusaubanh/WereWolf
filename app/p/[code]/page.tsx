@@ -63,7 +63,7 @@ export default function PlayerPage() {
 
   const interval = !token || !named || fatal ? null
     : st?.guided && st.guided.stage !== "finished" ? 1500 : st?.status === "dealt" ? 15000 : 2000;
-  usePoll(load, interval);
+  usePoll(load, interval, st?.guided);
 
   async function pick(seat: number) {
     if (!name.trim()) return setErr("Nhập tên trước rồi chọn ghế nhé.");

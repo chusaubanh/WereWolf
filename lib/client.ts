@@ -47,32 +47,57 @@ export async function api<T = unknown>(method: "GET" | "POST", token: string, bo
   return data as T;
 }
 
-/** Gọi fn định kỳ, tạm dừng khi tab bị ẩn; gọi ngay khi tab hiện lại. */
-export function usePoll(fn: () => void, intervalMs: number | null) {
+type PollPhase = { stage: string; deadline: number | null; serverNow: number };
+
+/** Timed phases without player actions can run their clocks locally until the next server deadline. */
+export function usePoll(fn: () => void | Promise<void>, intervalMs: number | null, phase?: PollPhase) {
   const ref = useRef(fn);
   ref.current = fn;
+  const quiet = phase?.stage === "settle" || phase?.stage === "announce" || phase?.stage === "discussion";
+  const remaining = quiet && phase.deadline != null ? phase.deadline - phase.serverNow : null;
+
   useEffect(() => {
     if (intervalMs == null) return;
-    let id: ReturnType<typeof setInterval> | null = null;
-    const start = () => {
-      if (id == null) id = setInterval(() => ref.current(), intervalMs);
-    };
-    const stop = () => {
-      if (id != null) clearInterval(id);
-      id = null;
-    };
-    const onVis = () => {
-      if (document.hidden) stop();
-      else {
-        ref.current();
-        start();
+    const activeInterval = intervalMs;
+    const due = remaining == null ? null : performance.now() + Math.max(0, remaining) + 150;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let running = false;
+    let stopped = false;
+    let checkedDeadline = false;
+
+    function schedule() {
+      if (stopped || document.hidden || running || timer != null) return;
+      const delay = due == null || checkedDeadline ? activeInterval : Math.min(15_000, Math.max(0, due - performance.now()));
+      timer = setTimeout(() => {
+        timer = undefined;
+        void poll();
+      }, delay);
+    }
+
+    async function poll() {
+      if (stopped || document.hidden || running) return;
+      if (due != null && performance.now() >= due) checkedDeadline = true;
+      running = true;
+      try {
+        await ref.current();
+      } finally {
+        running = false;
+        schedule();
       }
-    };
-    if (!document.hidden) start();
-    document.addEventListener("visibilitychange", onVis);
+    }
+
+    function onVisibility() {
+      clearTimeout(timer);
+      timer = undefined;
+      if (!document.hidden) void poll();
+    }
+
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      stop();
-      document.removeEventListener("visibilitychange", onVis);
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [intervalMs]);
+  }, [intervalMs, remaining]);
 }

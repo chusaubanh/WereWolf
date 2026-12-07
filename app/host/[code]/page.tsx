@@ -164,7 +164,9 @@ export default function HostPage() {
   }, [load]);
 
   const pollMs = !token || fatal ? null : guided && guided.state.stage !== "finished" ? 1500 : room?.status === "lobby" ? 2000 : null;
-  usePoll(() => void load(), pollMs);
+  usePoll(load, pollMs, guided ? {
+    stage: guided.state.stage, deadline: guided.state.deadline, serverNow: guided.serverNow,
+  } : undefined);
 
   const update: Update = useCallback((fn) => {
     const current = progress.current;

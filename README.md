@@ -9,6 +9,8 @@ Web app (mở bằng điện thoại) để chơi Ma Sói ngoài đời:
 
 ## Chơi trên điện thoại quanh bàn
 
+Trang chủ giới thiệu cách chơi. Chọn **Vào phòng** để nhập mã hoặc **Tạo phòng** để mở màn hình quản trò.
+
 Dùng nút **VI / EN** trên thanh tiêu đề để đổi ngôn ngữ trên máy bạn. Mỗi người có thể chọn ngôn ngữ riêng trong cùng một phòng.
 
 Đặt tên trước khi nhập mã phòng. Khi quét QR lần đầu, app hỏi tên trước khi mở sảnh. Chọn ghế theo chiều kim đồng hồ, rồi bấm giữ để xem vai.
