@@ -16,6 +16,6 @@ WereWolf đưa Ma Sói trở lại quanh bàn. Bạn nhìn mặt nhau khi tranh 
 
 ## Ủng hộ WereWolf
 
-Nếu WereWolf đã góp vào một buổi chơi vui, bạn có thể thả sao cho dự án hoặc gửi góp ý. [Ủng hộ tác giả](https://were-wolf-oo.vercel.app/support)
+Nếu WereWolf đã góp vào một buổi chơi vui, bạn có thể mời tác giả một ly cà phê, thả sao hoặc gửi góp ý. [Ủng hộ tác giả](https://were-wolf-oo.vercel.app/support)
 
 Tiếng sói tru được biên tập từ bản ghi thuộc phạm vi công cộng của U.S. Fish and Wildlife Service. [Bản ghi gốc](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg)
