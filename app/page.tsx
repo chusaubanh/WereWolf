@@ -20,7 +20,7 @@ export default function Home() {
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-scene" aria-hidden="true" />
         <Brand title="Werewolf" sub="" />
-        <div className="landing-content">
+        <div className="container landing-content">
           <div className="landing-intro" data-enter>
             <h1 id="landing-title" lang="en">Werewolf</h1>
             <p className="landing-line">{t("Đêm xuống. Đừng tin ai.")}</p>
