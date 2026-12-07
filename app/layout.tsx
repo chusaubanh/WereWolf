@@ -1,10 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { LanguageProvider, SkipToMain } from "@/components/Language";
-import "@fontsource/be-vietnam-pro/vietnamese-400.css";
-import "@fontsource/be-vietnam-pro/latin-400.css";
-import "@fontsource/be-vietnam-pro/vietnamese-600.css";
-import "@fontsource/be-vietnam-pro/latin-600.css";
-import "@fontsource-variable/lora";
+import "./fonts.css";
 import "./globals.css";
 
 const title = "WereWolf — Table & Phone";

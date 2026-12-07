@@ -9,7 +9,7 @@ export type RoleId =
   | "cursed" | "lycan" | "mason" | "littlegirl" | "medium" | "fox" | "beartamer" | "apprentice"
   | "scapegoat" | "mayor"
   // Phe Sói
-  | "wolf" | "alphawolf" | "wolfcub" | "wolfseer" | "minion" | "sorcerer"
+  | "wolf" | "wolfchief" | "alphawolf" | "wolfcub" | "wolfseer" | "minion" | "sorcerer"
   // Phe thứ ba
   | "whitewolf" | "tanner" | "serialkiller" | "piper";
 
@@ -62,9 +62,9 @@ export const ROLES: Record<RoleId, Role> = {
   prince: R({ id: "prince", name: "Hoàng tử", icon: "🤴", team: "village", auto: true,
     short: "Thoát lần treo cổ đầu tiên bằng cách lật bài.",
     rules: ["Lần đầu bị treo cổ: lật bài, không chết, vẫn được bỏ phiếu. Lần sau bị treo cổ thì chết.", "Bị Sói cắn thì chết bình thường."] }),
-  cursed: R({ id: "cursed", name: "Kẻ bị nguyền", icon: "🩸", team: "village", auto: true,
+  cursed: R({ id: "cursed", name: "Bán Sói", icon: "🩸", team: "village", auto: true,
     short: "Là Dân làng, nhưng nếu bị Sói cắn thì không chết mà hoá thành Sói.",
-    rules: ["Bị Sói cắn: không chết, từ đêm sau thức dậy cùng bầy Sói.", "Trước khi hoá Sói, Tiên tri thấy là Dân; sau đó thấy là Sói.", "Quản trò chạm vai để báo cho người này biết mình đã thành Sói."] }),
+    rules: ["Bị Sói cắn: không chết, từ đêm sau thức dậy cùng bầy Sói.", "Trước khi hoá Sói, Tiên tri thấy là Dân; sau đó thấy là Sói.", "Quản trò báo riêng cho người này. Họ có thể xem lại thẻ vai của mình."] }),
   lycan: R({ id: "lycan", name: "Người mang gen Sói", icon: "🧬", team: "village", seerSees: "wolf", auto: true,
     short: "Thuộc phe Dân nhưng Tiên tri soi sẽ thấy là Sói.",
     rules: ["Không có chức năng đêm.", "Tiên tri soi sẽ nhận kết quả là Sói."] }),
@@ -97,12 +97,15 @@ export const ROLES: Record<RoleId, Role> = {
   wolf: R({ id: "wolf", name: "Ma Sói", icon: "🐺", team: "wolf", isWolf: true, max: 8, auto: true,
     short: "Mỗi đêm cùng bầy Sói thống nhất cắn chết 1 người. Ban ngày giả làm dân.",
     rules: ["Đêm đầu các Sói mở mắt nhận mặt nhau.", "Mỗi đêm cả bầy chỉ chọn 1 nạn nhân (chỉ tay, không nói).", "Sói được cắn đồng bọn nếu muốn."] }),
+  wolfchief: R({ id: "wolfchief", name: "Sói Trùm", icon: "🐺", team: "wolf", isWolf: true, seerSees: "village", auto: true,
+    short: "Tiên tri soi thấy là Người. Khi còn sống, Sói Trùm chốt một mục tiêu cắn cho cả bầy mỗi đêm.",
+    rules: ["Các Sói khác có thể đề xuất, nhưng lựa chọn của Sói Trùm là quyết định cuối cùng.", "Nếu Sói Trùm bỏ lượt hoặc không chọn, bầy không cắn đêm đó.", "Khi Sói Trùm còn sống, bầy chỉ cắn một người, kể cả đêm sau khi Sói con chết."] }),
   alphawolf: R({ id: "alphawolf", name: "Sói nguyền", icon: "🌑", team: "wolf", isWolf: true, auto: true,
     short: "Là Sói. Một lần trong ván, thay vì giết, biến nạn nhân của bầy thành Sói.",
     rules: ["Chỉ dùng được 1 lần cả ván, khi bầy cắn.", "Nạn nhân trở thành Sói, mất năng lực cũ. Quản trò chạm vai để báo cho người đó.", "Bảo vệ/bình cứu vẫn chặn được lời nguyền."] }),
   wolfcub: R({ id: "wolfcub", name: "Sói con", icon: "🐾", team: "wolf", isWolf: true, auto: true,
-    short: "Là Sói. Nếu Sói con chết, đêm kế tiếp bầy Sói được cắn 2 người.",
-    rules: ["Thức cùng bầy Sói.", "Khi Sói con chết, đêm sau bầy được chọn thêm 1 nạn nhân."] }),
+    short: "Khi Sói con chết, bầy được cắn thêm một người vào đêm kế tiếp nếu Sói Trùm không còn sống hoặc không có trong ván.",
+    rules: ["Thức cùng bầy Sói.", "Sói Trùm còn sống thì bầy vẫn chỉ cắn một người."] }),
   wolfseer: R({ id: "wolfseer", name: "Sói tiên tri", icon: "👁️", team: "wolf", isWolf: true, auto: true,
     short: "Là Sói. Mỗi đêm soi thêm 1 người để biết người đó có phải Tiên tri không.",
     rules: ["Thức cùng bầy để cắn, sau đó thức riêng để soi.", "Quản trò ra hiệu: lên = là Tiên tri."] }),
@@ -208,7 +211,7 @@ export const PRESETS: Preset[] = [
   {
     id: "extended",
     name: "Mở rộng",
-    desc: "Thêm Kẻ khờ, Kẻ bị nguyền, Người mang gen Sói, Hội kín, Cáo… nhiều lớp suy luận hơn.",
+    desc: "Thêm Kẻ khờ, Bán Sói, Người mang gen Sói, Hội kín, Cáo… nhiều lớp suy luận hơn.",
     make: (n) =>
       build(n, {
         specials: [["seer", 0], ["guard", 0], ["witch", 7], ["idiot", 8], ["hunter", 9], ["lycan", 10], ["cursed", 11], ["mason", 12, 2], ["fox", 14], ["littlegirl", 15], ["medium", 17], ["beartamer", 18]],
@@ -217,10 +220,10 @@ export const PRESETS: Preset[] = [
   {
     id: "wolfpack",
     name: "Bầy Sói mạnh",
-    desc: "Phe Sói có Sói nguyền, Sói con, Sói tiên tri, Tay sai, Pháp sư — làng cần chơi chặt chẽ.",
+    desc: "Thêm Sói Trùm và các vai Sói đặc biệt theo số người chơi.",
     make: (n) =>
       build(n, {
-        wolfVariants: [["alphawolf", 7], ["wolfcub", 10], ["wolfseer", 14]],
+        wolfVariants: [["wolfchief", 7], ["alphawolf", 10], ["wolfcub", 12], ["wolfseer", 14]],
         specials: [["seer", 0], ["guard", 0], ["minion", 8], ["witch", 7], ["hunter", 9], ["sorcerer", 13], ["elder", 12], ["apprentice", 15], ["prince", 17]],
       }),
   },
@@ -371,7 +374,7 @@ export const GENERAL_RULES: { title: string; items: string[] }[] = [
     title: "Cách tính chết ban đêm",
     items: [
       "Bị Sói cắn mà được Bảo vệ hoặc bình cứu thì sống. Già làng sống sót lần cắn đầu.",
-      "Kẻ bị nguyền bị cắn thì hoá Sói thay vì chết; Sói nguyền có thể biến một người chưa là Sói bằng lượt cắn đầu tiên trong đêm, một lần mỗi ván.",
+      "Bán Sói bị cắn thì hoá Sói thay vì chết; Sói nguyền có thể biến một người chưa là Sói bằng lượt cắn đầu tiên trong đêm, một lần mỗi ván.",
       "Bình độc, dao Sát nhân, Sói trắng: Bảo vệ không chặn được.",
       "Người chết là Thợ săn thì được bắn ngay 1 người. Người chết nằm trong cặp đôi thì người kia chết theo.",
     ],

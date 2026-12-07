@@ -53,7 +53,8 @@
 .landing-nav-start { justify-content: flex-end; }
 .landing .brand {
   justify-self: center;
-  font: 600 clamp(1.35rem, 2vw, 1.9rem) "Cinzel Variable", Georgia, serif;
+  font: 800 clamp(1.27rem, 1.8vw, 1.76rem) var(--heading);
+  letter-spacing: -.035em;
 }
 .landing .brand-mark { width: 46px; height: 46px; }
 .landing-nav-link {
@@ -69,7 +70,7 @@
   text-underline-offset: 6px;
   white-space: nowrap;
 }
-.landing-nav-link:hover, .landing-nav-link[aria-current="page"] { color: var(--action); text-decoration: underline; }
+.landing-nav-link:hover, .landing-nav-link:focus-visible, .landing-nav-link[aria-current="page"] { color: var(--action); text-decoration: underline; }
 .landing-sound, .landing-header .language-switch {
   position: absolute;
   inset-block-start: calc(21px + env(safe-area-inset-top));
@@ -86,9 +87,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(100px, 25svh, 300px);
+  gap: clamp(88px, 24svh, 280px);
   text-align: center;
-  padding: clamp(24px, 7svh, 88px) var(--landing-edge) max(14px, env(safe-area-inset-bottom));
+  padding: clamp(24px, 5.6svh, 82px) var(--landing-edge) max(14px, env(safe-area-inset-bottom));
 }
 
 .landing-intro { animation: landing-enter 700ms cubic-bezier(.22, 1, .36, 1) both; }
@@ -99,8 +100,9 @@
 
 .landing-intro h1 {
   margin: 0;
-  font: 600 clamp(1.65rem, 3.4vw, 3rem) / 1.13 var(--heading);
-  letter-spacing: -.02em;
+  font: 800 clamp(1.9rem, 5.2vw, 5rem) / 1.05 var(--heading);
+  letter-spacing: -.045em;
+  text-wrap: balance;
   text-shadow: 0 4px 32px #130e08af;
 }
 
@@ -109,6 +111,7 @@
   margin: 14px auto 0;
   color: var(--landing-ink);
   text-shadow: 0 1px 12px #100c08;
+  text-wrap: balance;
   font-size: clamp(.98rem, 1.33vw, 1.16rem);
   line-height: 1.55;
 }
@@ -143,22 +146,33 @@
   font-size: .875rem;
   text-underline-offset: 4px;
 }
-.landing-more:hover { color: var(--landing-ink); }
+.landing-more:hover, .landing-more:focus-visible { color: var(--landing-ink); }
 
 .landing-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   align-items: center;
   gap: clamp(24px, 7vw, 112px);
-  padding: clamp(54px, 9vw, 128px) var(--landing-edge);
+  padding: clamp(48px, 8vw, 112px) var(--landing-edge);
   border-top: 1px solid #dcb58b39;
 }
-.landing-overview { background: #191511; }
-.landing-preview-deck { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-.landing-preview-guide { background: #1d1713; }
+.landing-overview {
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  background: #191511;
+}
+.landing-preview-deck {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(26px, 5vw, 64px);
+  text-align: center;
+}
+.landing-preview-deck p { margin-inline: auto; }
+.landing-preview-guide p, .landing-preview-guide .landing-more { color: var(--muted); }
+.landing-preview-guide .landing-more:hover, .landing-preview-guide .landing-more:focus-visible { color: var(--moon); }
 .landing-preview h2 {
   margin: 0;
-  font: 600 clamp(2.1rem, 4.9vw, 4.7rem) / 1.05 var(--heading);
+  font: 800 clamp(2.05rem, 4.1vw, 4.25rem) / 1.08 var(--heading);
+  letter-spacing: -.035em;
   text-wrap: balance;
 }
 .landing-preview p {
@@ -172,10 +186,10 @@
   width: 100%;
   height: auto;
   border: 1px solid #dcb58b39;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .landing-photo { aspect-ratio: 3 / 2; object-fit: cover; }
-.landing-screen { max-width: 340px; justify-self: center; }
+.landing-screen { max-width: 320px; justify-self: center; box-shadow: 0 12px 24px #0002; }
 .site-footer {
   display: flex;
   flex-wrap: wrap;
@@ -192,7 +206,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  padding: 16px 5%;
+  width: min(100%, 930px);
+  padding: 16px 5% 32px;
 }
 .landing-deck img {
   display: block;
@@ -244,7 +259,6 @@
       #1e2118 url("/forest-moon.webp") 52% 23% / cover no-repeat;
   }
   .landing-preview { grid-template-columns: minmax(0, 1fr); }
-  .landing-preview-deck .landing-deck { grid-row: 2; }
   .landing-deck { width: min(100%, 480px); justify-self: center; }
 }
 

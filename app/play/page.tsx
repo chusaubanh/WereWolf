@@ -1,5 +1,4 @@
 "use client";
-import "@fontsource-variable/cinzel";
 import "../entry.css";
 
 import { useEffect, useState, type FormEvent } from "react";

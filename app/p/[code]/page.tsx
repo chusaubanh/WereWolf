@@ -150,7 +150,14 @@ export default function PlayerPage() {
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
       {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
-      {dealt && st.myRole && (!st.guided || st.guided.stage === "ready") && <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat!} gameNo={st.gameNo} />}
+      {dealt && st.myRole && st.mySeat != null && (
+        st.guided && st.guided.stage !== "ready" ? (
+          <details className="card">
+            <summary>{t("Xem lại thẻ vai")}</summary>
+            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+          </details>
+        ) : <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+      )}
 
       {dealt && !st.myRole && !st.guided && (
         <div className="card center">

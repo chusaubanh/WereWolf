@@ -11,7 +11,7 @@ WereWolf đưa Ma Sói trở lại quanh bàn. Bạn nhìn mặt nhau khi tranh 
 ## Trải nghiệm WereWolf
 
 - **Mở bàn trong trình duyệt.** Quản trò chia sẻ mã phòng hoặc QR. Bạn bè có thể vào bằng tên hiển thị mà không cần tài khoản.
-- **Một lá bài bí mật cho mỗi người.** Chọn bộ mẫu hoặc phối từ 29 vai, cân số Sói và thêm phe thứ ba theo ý cả bàn.
+- **Một lá bài bí mật cho mỗi người.** Chọn bộ mẫu hoặc phối từ 30 vai, cân số Sói và thêm phe thứ ba theo ý cả bàn.
 - **Cả bàn cùng nhịp.** App giữ đồng hồ thảo luận, bỏ phiếu và nhật ký riêng cho quản trò.
 
 ## Ủng hộ WereWolf

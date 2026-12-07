@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Download, MessageSquare, Star } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
-import "@fontsource-variable/cinzel";
 import "../landing.css";
 import { useTranslate } from "@/components/Language";
 import "./support.css";

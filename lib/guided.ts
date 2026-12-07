@@ -1,10 +1,10 @@
 import {
-  addLog, checkWinner, hang, hasRolePower, isAlive, kill, nightHolders, resolveNight, seerSeesWolf, startNight,
+  addLog, checkWinner, hang, hasRolePower, isAlive, kill, nightHolders, resolveNight, seerSeesWolf, startNight, wolfChiefSeat,
   type GameState, type Roles,
 } from "./game.ts";
 import { NIGHT_STEPS, type RoleId } from "./roles.ts";
 
-export const GUIDED_ROLES: readonly RoleId[] = ["villager", "seer", "guard", "witch", "hunter", "cupid", "elder", "wolf"];
+export const GUIDED_ROLES: readonly RoleId[] = ["villager", "seer", "guard", "witch", "hunter", "cupid", "elder", "wolf", "cursed", "wolfchief"];
 
 const SLEEP_MS = 30_000;
 const NEWS_MS = 15_000;
@@ -114,7 +114,7 @@ export function guidedTask(state: Guided, game: GameState, roles: Roles, seat: n
     case "cupid": return { ...task, title: "Ghép đôi", picks: ["Người thứ nhất", "Người thứ hai"] };
     case "wolf": return {
       ...task,
-      title: "Chọn mục tiêu cho bầy Sói",
+      title: hasRolePower(game, roles, seat, "wolfchief") ? "Sói Trùm chốt mục tiêu cho bầy" : "Chọn mục tiêu cho bầy Sói",
       picks: ["Người bị cắn"],
       selection: sent?.targets[0],
       pack: guidedActors(state, game, roles).map((wolf) => {
@@ -279,7 +279,8 @@ export function nextGuided(state: Guided, game: GameState, roles: Roles, now: nu
         if (target != null) game = addLog(game, `Bảo vệ chọn ghế ${target}.`);
       }
       if (id === "wolf") {
-        const wolf = mostVotes(state.replies);
+        const chief = wolfChiefSeat(game, roles);
+        const wolf = chief == null ? mostVotes(state.replies) : state.replies[String(chief)]?.targets[0] ?? null;
         game = addLog({ ...game, tonight: { ...game.tonight, wolf } }, wolf == null ? "Bầy Sói không chọn được mục tiêu." : `Bầy Sói cắn ghế ${wolf}.`);
       }
       if (id === "seer" && target != null) game = addLog(game, `Tiên tri soi ghế ${target}: ${seerSeesWolf(game, roles, target) ? "Sói" : "không phải Sói"}.`);

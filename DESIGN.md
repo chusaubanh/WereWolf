@@ -16,7 +16,7 @@ Một bộ bài suy luận quanh bàn, chơi bằng điện thoại. Trang vào 
 | Hành động trên giấy | `#90392d` |
 | Đồng hồ và hành động trên nền đêm | `#efbd88` |
 
-Dùng Lora cho tiêu đề, Be Vietnam Pro cho nội dung tiếng Việt và chữ số cùng độ rộng cho mã phòng, số ghế, đồng hồ. Vùng chạm tối thiểu 44 px. Một cụm điều khiển ưu tiên trên mỗi màn hình.
+Dùng Manrope cho toàn bộ giao diện tiếng Việt và tiếng Anh. Mã phòng, số ghế và đồng hồ dùng chữ số cùng độ rộng. Vùng chạm tối thiểu 44 px. Một cụm điều khiển ưu tiên trên mỗi màn hình.
 
 ## Theo màn hình
 

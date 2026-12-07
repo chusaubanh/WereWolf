@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { translateEnglish } from "../lib/translate.ts";
 import { ROLES, ROLE_ORDER, PRESETS, NIGHT_STEPS, changeDeckRole, resizeDeck, total, validate, wolvesIn, shuffleRoles, MIN_PLAYERS, MAX_PLAYERS } from "../lib/roles.ts";
-import { newGame, emptyTonight, resolveNight, kill, hang, checkWinner, foxSmells, nightHolders, normalize, startNight, type Roles, type GameState } from "../lib/game.ts";
+import { newGame, emptyTonight, resolveNight, seerSeesWolf, kill, hang, checkWinner, foxSmells, nightHolders, normalize, startNight, type Roles, type GameState } from "../lib/game.ts";
 
 // Vai nhận cùng luật trên hai ngôn ngữ và có ảnh riêng cho từng lá.
 for (const id of ROLE_ORDER) {
@@ -86,6 +86,16 @@ const ext: Roles = { "1": "wolf", "2": "cursed", "3": "alphawolf", "4": "idiot",
 r = night(newGame(), { wolf: 2 }, ext);
 assert.deepEqual(r.died, [], "Kẻ bị nguyền không chết");
 assert.ok(r.g.converted.includes(2), "Kẻ bị nguyền hoá Sói");
+assert.equal(seerSeesWolf(newGame(), ext, 2), false, "Bán Sói là Người trước khi bị cắn");
+assert.equal(seerSeesWolf(r.g, ext, 2), true, "Bán Sói bộc lộ khi đã hoá");
+const protectedHalfWolf = night(newGame(), { wolf: 2, guard: 2 }, { ...ext, "13": "guard" });
+assert.equal(seerSeesWolf(protectedHalfWolf.g, ext, 2), false, "Cú cắn bị chặn không làm Bán Sói hoá");
+const withChief: Roles = { ...ext, "13": "wolfchief" };
+assert.equal(seerSeesWolf(newGame(), withChief, 13), false, "Tiên tri không nhận ra Sói Trùm");
+const withRage = { ...newGame(), cubRage: true };
+assert.deepEqual(night(withRage, { wolf: 11, wolf2: 6 }, withChief).died, [11], "Sói Trùm còn sống thì chỉ có một cú cắn");
+const afterChief = kill(withRage, withChief, 13, "x").g;
+assert.deepEqual(night(afterChief, { wolf: 11, wolf2: 6 }, withChief).died, [11, 6], "Sói con vẫn cho đòn thêm nếu Sói Trùm đã chết");
 r = night(newGame(), { wolf: 11, curse: true }, ext);
 assert.ok(r.g.converted.includes(11) && r.g.alphaUsed, "Sói nguyền biến nạn nhân");
 r = night({ ...r.g, phase: { kind: "night", n: 2 } }, { wolf: 6, curse: true }, ext);

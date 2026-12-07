@@ -89,6 +89,12 @@ export const isWolfSeat = (g: GameState, roles: Roles, s: number) => roleAt(role
 export const hasRolePower = (g: GameState, roles: Roles, s: number, id: RoleId) =>
   roles[String(s)] === id && !g.converted.includes(s);
 
+export function wolfChiefSeat(g: GameState, roles: Roles): number | undefined {
+  return Object.keys(roles).map(Number).find(seat => isAlive(g, seat) && hasRolePower(g, roles, seat, "wolfchief"));
+}
+
+export const canSecondWolfBite = (g: GameState, roles: Roles) => g.cubRage && wolfChiefSeat(g, roles) == null;
+
 export function nightHolders(g: GameState, roles: Roles, step: NightStep): number[] {
   const seats = Object.keys(roles).map(Number);
   if (step.id === "wolf" || step.id === "wolfmeet") return seats.filter((s) => isWolfSeat(g, roles, s));
@@ -178,7 +184,7 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
   return {
     guard: acts("guard") && alive(t.guard) && t.guard !== g.guardLast ? t.guard : null,
     wolf,
-    wolf2: wolf != null && g.cubRage && alive(t.wolf2) && t.wolf2 !== wolf ? t.wolf2 : null,
+    wolf2: wolf != null && canSecondWolfBite(g, roles) && alive(t.wolf2) && t.wolf2 !== wolf ? t.wolf2 : null,
     save: witch && !g.witchSaveUsed && wolf != null && t.save,
     poison: witch && !g.witchPoisonUsed && alive(t.poison) ? t.poison : null,
     curse: wolf != null && !g.alphaUsed && !isWolfSeat(g, roles, wolf) && t.curse
@@ -201,7 +207,7 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
     died.push(...r.died);
   };
 
-  const victims = [t.wolf, g.cubRage ? t.wolf2 : null].filter((v): v is number => v != null);
+  const victims = [t.wolf, t.wolf2].filter((v): v is number => v != null);
   victims.forEach((v, idx) => {
     if (!isAlive(state, v)) return;
     if (t.guard === v) return notes.push(`Bảo vệ đã chặn Sói cắn ghế ${v}`);
@@ -214,7 +220,7 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
     }
     if (id === "cursed" && !state.converted.includes(v)) {
       state.converted.push(v);
-      return notes.push(`🩸 Kẻ bị nguyền ghế ${v} bị cắn — hoá thành Sói (chạm báo cho họ)`);
+      return notes.push(`🩸 Bán Sói ở ghế ${v} bị cắn và hoá Sói. Hãy báo riêng cho họ.`);
     }
     if (hasRolePower(state, roles, v, "elder") && !state.elderHit) {
       state.elderHit = true;

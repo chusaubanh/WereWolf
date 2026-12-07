@@ -69,7 +69,7 @@ export function AboutPage() {
           <p>{t("Quản trò mở từng lượt. Các vai được hỗ trợ có thể gửi lựa chọn trên máy, và người còn sống bỏ phiếu khi hết giờ thảo luận.")}</p>
           <p>{GUIDED_ROLES.map(id => t(ROLES[id].name)).join(" · ")}</p>
           <h3>{t("Quản trò nhập kết quả")}</h3>
-          <p>{t("Dùng cho bộ có vai mở rộng hoặc phe thứ ba. Mọi người vẫn nhận bài riêng, còn quản trò ghi lựa chọn và xử lý những luật cần can thiệp.")}</p>
+          <p>{t("Dành cho bộ có vai chưa hỗ trợ thao tác trên điện thoại, như các vai phe thứ ba. Mọi người vẫn nhận bài riêng, còn quản trò ghi lựa chọn và xử lý những luật cần can thiệp.")}</p>
         </div>
       </section>
       <section className="info-section" aria-labelledby="privacy-title">
@@ -85,7 +85,7 @@ export function AboutPage() {
   );
 }
 
-const featuredRoles: RoleId[] = ["wolf", "seer", "guard", "piper"];
+const featuredRoles: RoleId[] = ["wolfchief", "cursed", "seer", "guard"];
 const roleCatalog = [...featuredRoles, ...ROLE_ORDER.filter(id => !featuredRoles.includes(id))];
 const factions: (Team | "all")[] = ["all", "village", "wolf", "solo"];
 const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");

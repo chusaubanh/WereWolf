@@ -101,4 +101,27 @@ assert.deepEqual(tally.dead, {}, "A tie does not eliminate a player");
 const second = nextGuided(long, { ...tally, phase: { kind: "day", n: 1 } }, roles, 345_010);
 assert.equal(long.deadline, 375_010);
 assert.deepEqual(second?.phase, { kind: "night", n: 2 });
+const newRoles: Roles = { 1: "wolfchief", 2: "wolf", 3: "wolf", 4: "cursed", 5: "seer", 6: "villager", 7: "villager", 8: "villager" };
+const chiefRoom = newGuided(3);
+chiefRoom.stage = "task";
+chiefRoom.index = 1; // Lượt cắn sau khi nhận mặt.
+const firstNight = newGame();
+const privateView = guidedPublic(chiefRoom, firstNight, newRoles, 1, {}, 0);
+assert.match(privateView.task?.title ?? "", /Sói Trùm/);
+assert.doesNotMatch(guidedPublic(chiefRoom, firstNight, newRoles, 2, {}, 0).task?.title ?? "", /Sói Trùm/);
+assert.equal(guidedAnswer(chiefRoom, firstNight, newRoles, 2, chiefRoom.turn, [6], false), null);
+assert.equal(guidedAnswer(chiefRoom, firstNight, newRoles, 3, chiefRoom.turn, [6], false), null);
+assert.ok(guidedAnswer(chiefRoom, firstNight, newRoles, 1, chiefRoom.turn, [4, 6], false), "Sói Trùm không được gửi hai mục tiêu");
+const noChiefReply = structuredClone(chiefRoom);
+assert.equal(nextGuided(noChiefReply, firstNight, newRoles, 0)?.tonight.wolf, null, "Bầy không cắn nếu Sói Trùm không chốt");
+assert.equal(guidedAnswer(chiefRoom, firstNight, newRoles, 1, chiefRoom.turn, [4], false), null);
+let chiefGame = nextGuided(chiefRoom, firstNight, newRoles, 0)!;
+assert.equal(chiefGame.tonight.wolf, 4, "Mục tiêu do Sói Trùm chọn thắng đa số Sói");
+chiefGame = nextGuided(chiefRoom, chiefGame, newRoles, 0)!; // Mở lượt Tiên tri.
+assert.equal(guidedAnswer(chiefRoom, chiefGame, newRoles, 5, chiefRoom.turn, [1], false), null);
+assert.match(guidedPublic(chiefRoom, chiefGame, newRoles, 5, {}, 0).task?.info ?? "", /Không phải Sói/);
+chiefGame = nextGuided(chiefRoom, chiefGame, newRoles, 0)!;
+assert.deepEqual(chiefGame.converted, [4]);
+assert.deepEqual(guidedPublic(chiefRoom, chiefGame, newRoles, 6, {}, 0).deaths, []);
+
 console.log("PASS guided rounds: permissions, private actions, Hunter, all deadlines, votes, ties and reset to night");

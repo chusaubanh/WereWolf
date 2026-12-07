@@ -30,6 +30,7 @@ import {
 import {
   addLog,
   aliveNeighbors,
+  canSecondWolfBite,
   checkWinner,
   foxSmells,
   hang,
@@ -44,6 +45,7 @@ import {
   resolveNight,
   seerSeesWolf,
   startNight,
+  wolfChiefSeat,
   type GameState,
   type Roles,
 } from "@/lib/game";
@@ -440,7 +442,7 @@ function Lobby({
           <h3>{t("Cách chơi")}</h3>
           <label className="row">
             <input type="checkbox" checked={useGuided} disabled={!supportsGuided} onChange={(event) => setGuidedMode(event.target.checked)} />{t("Người chơi thao tác trên điện thoại") + " "}</label>
-          {!supportsGuided && <p className="small muted">{t("Bộ vai này dùng chế độ quản trò nhập kết quả. Chọn các vai Cổ điển để mở lượt trên điện thoại.")}</p>}
+          {!supportsGuided && <p className="small muted">{t("Bộ vai này có vai cần quản trò nhập kết quả.")}</p>}
           {useGuided && <label className="guided-field">{t("Thời gian thảo luận") + " "}<select value={discussionMinutes} onChange={(event) => {
               const minutes = event.target.value === "5" ? 5 : 3;
               setDiscussionMinutes(minutes);
@@ -535,7 +537,7 @@ function GameView({
     let next = g;
     for (const s of died) next = addLog(next, `☠️ ${nm(s)} (${roleOf(s).name}) — ${next.dead[String(s)]}`, "death");
     if (died.some((s) => hasRolePower(next, roles, s, "hunter"))) next = addLog(next, "🏹 Thợ săn chết — mời Thợ săn bắn 1 người.");
-    if (died.some((s) => roles[String(s)] === "wolfcub")) next = addLog(next, "🐾 Sói con chết — đêm tới bầy Sói được cắn 2 người.");
+    if (died.some((s) => roles[String(s)] === "wolfcub")) next = addLog(next, "🐾 Sói con chết. Đêm tới bầy được cắn thêm một người nếu không có Sói Trùm còn sống.");
     if (died.some((s) => hasRolePower(next, roles, s, "seer")) && seatNums.some((s) => hasRolePower(next, roles, s, "apprentice") && isAlive(next, s)))
       next = addLog(next, "📘 Tiên tri chết — Tiên tri tập sự lên thay (chạm báo cho họ).");
     return next;
@@ -748,7 +750,7 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
       const p = tt.picks;
       const summary: string[] = [];
       if (present("guard")) summary.push(`🛡️ Bảo vệ ${nm(tt.guard)}`);
-      summary.push(`🐺 Sói cắn ${nm(tt.wolf)}${g.cubRage ? ` + ${nm(tt.wolf2)}` : ""}${tt.curse ? " (nguyền)" : ""}`);
+      summary.push(`🐺 Sói cắn ${nm(tt.wolf)}${tt.wolf2 != null ? ` + ${nm(tt.wolf2)}` : ""}${tt.curse ? " (nguyền)" : ""}`);
       if (p.seer?.[0] != null) summary.push(`🔮 Soi ${nm(p.seer[0])} → ${seerSeesWolf(g, roles, p.seer[0]) ? "Sói" : "không phải Sói"}`);
       if (p.wolfseer?.[0] != null) summary.push(`👁️ Sói tiên tri xem ${nm(p.wolfseer[0])}`);
       if (p.sorcerer?.[0] != null) summary.push(`🧙 Pháp sư xem ${nm(p.sorcerer[0])}`);
@@ -818,8 +820,9 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
             {anyAlive && step.action === "wolfKill" && (
               <div className="stack">
                 {aliveRole("littlegirl") && <div className="rem">{t("👧 Có Cô bé đang hé mắt — để ý xem Sói có bắt được không (vai tự xử lý).")}</div>}
+                {wolfChiefSeat(game, roles) != null && <p className="small muted">{t("Sói Trùm chốt đúng một mục tiêu cho bầy.")}</p>}
                 <SeatSelect value={nightChoice.wolf} onChange={(v) => setT({ wolf: v, wolf2: nightChoice.wolf2 === v || v == null ? null : nightChoice.wolf2, save: false, curse: false })} options={alive} nm={nm} placeholder={t("— Sói cắn ai —")} />
-                {game.cubRage && (
+                {canSecondWolfBite(game, roles) && (
                   <SeatSelect value={nightChoice.wolf2} onChange={(v) => setT({ wolf2: v })} options={alive.filter((s) => s !== nightChoice.wolf)} nm={nm} placeholder={t("— nạn nhân thứ 2 (Sói con) —")} disabled={nightChoice.wolf == null} />
                 )}
                 {aliveRole("alphawolf") && !game.alphaUsed && (

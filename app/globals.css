@@ -18,7 +18,8 @@
   --village: #bbe0bc;
   --solo: #a8dce4;
   --radius: 16px;
-  --heading: "Lora Variable", Georgia, serif;
+  --typeface: "Manrope Variable", system-ui, sans-serif;
+  --heading: var(--typeface);
   color-scheme: dark;
 }
 
@@ -49,7 +50,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font: 400 1rem/1.55 "Be Vietnam Pro", system-ui, sans-serif;
+  font: 400 1rem/1.55 var(--typeface);
 }
 button, input, select, textarea { font: inherit; }
 button, summary, a { -webkit-tap-highlight-color: transparent; }
@@ -62,7 +63,7 @@ button, a, summary { transition: background-color 160ms ease, border-color 160ms
 a { color: var(--moon); text-underline-offset: .2em; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { line-height: 1.24; text-wrap: balance; }
-h1, h2 { font-family: var(--heading); font-weight: 600; }
+h1, h2 { font-family: var(--heading); font-weight: 700; }
 h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
 h2 { font-size: clamp(1.25rem, 2.5vw, 1.55rem); }
 h3 { font-size: 1rem; }

@@ -1,11 +1,11 @@
 "use client";
-import "@fontsource-variable/cinzel";
 import "./landing.css";
 
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
 import { useTranslate } from "@/components/Language";
+import { ROLE_ORDER } from "@/lib/roles";
 
 export default function Home() {
   const t = useTranslate();
@@ -17,7 +17,7 @@ export default function Home() {
         <div className="container landing-content">
           <div className="landing-intro" data-enter>
             <h1 id="landing-title">{t("Đêm xuống. Đừng tin ai.")}</h1>
-            <p className="landing-description">{t("Ma Sói cho 3–20 người chơi quanh bàn. Dùng điện thoại để nhận vai, tranh luận trực tiếp với bạn bè.")}</p>
+            <p className="landing-description">{t("Ma Sói cho 3–20 người. Nhận vai trên điện thoại, tranh luận quanh bàn.")}</p>
           </div>
           <div className="landing-bottom">
             <div className="landing-actions">
@@ -39,19 +39,19 @@ export default function Home() {
       </section>
 
       <section className="landing-preview landing-preview-deck" aria-labelledby="features-title">
-        <div className="landing-deck" aria-hidden="true" data-moment>
-          <img src="/roles/guard.webp" alt="" loading="lazy" />
-          <img src="/roles/wolf.webp" alt="" loading="lazy" />
-          <img src="/roles/seer.webp" alt="" loading="lazy" />
-        </div>
         <div>
           <h2 id="features-title">{t("Chức năng từng lá bài")}</h2>
-          <p>{t("Lật mở thư viện 29 lá để xem phe, năng lực và luật của từng vai trước khi bắt đầu.")}</p>
+          <p>{t(`Xem phe, năng lực và luật của ${ROLE_ORDER.length} lá bài trước khi bắt đầu.`)}</p>
           <Link href="/features" className="landing-more">{t("Khám phá thẻ vai")} <ArrowRight size={17} aria-hidden="true" /></Link>
+        </div>
+        <div className="landing-deck" aria-hidden="true" data-moment>
+          <img src="/roles/guard.webp" alt="" loading="lazy" />
+          <img src="/roles/wolfchief.webp" alt="" width={506} height={335} loading="lazy" />
+          <img src="/roles/seer.webp" alt="" loading="lazy" />
         </div>
       </section>
 
-      <section className="landing-preview landing-preview-guide" aria-labelledby="guide-title">
+      <section className="landing-preview landing-preview-guide paper" aria-labelledby="guide-title">
         <div>
           <h2 id="guide-title">{t("Từ mở bàn đến lá phiếu đầu tiên")}</h2>
           <p>{t("Tạo phòng, chia vai rồi bắt đầu đêm đầu tiên. Hướng dẫn có các bước riêng cho quản trò và người chơi.")}</p>

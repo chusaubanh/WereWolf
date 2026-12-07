@@ -45,7 +45,7 @@
   background: linear-gradient(180deg, #0a0c0ab2, #0a0c0a20);
 }
 
-.home .brand { font-family: "Cinzel Variable", Georgia, serif; }
+.home .brand { font-weight: 800; letter-spacing: -.025em; }
 .home .brand-mark {
   width: 38px;
   height: 38px;
@@ -96,7 +96,7 @@
 
 .home-intro h1 {
   color: #f5d8b3;
-  font: 700 clamp(2.1rem, 15cqi, 8.45rem)/.99 "Cinzel Variable", Georgia, serif;
+  font: 800 clamp(2.1rem, 14cqi, 7.5rem)/.99 var(--heading);
   letter-spacing: .025em;
   text-wrap: nowrap;
   text-shadow: 0 3px 24px #0c0907;

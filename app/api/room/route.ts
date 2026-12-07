@@ -209,7 +209,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (errors.length) return fail(errors.join(" "));
       if (body.mode === "guided") {
         if (Object.keys(comp).some((id) => !GUIDED_ROLES.includes(id as keyof Composition)))
-          return fail("Luồng chơi trên điện thoại hiện hỗ trợ các vai của bộ Cổ điển.");
+          return fail("Bộ vai này có vai cần quản trò nhập kết quả.");
         if (body.discussionMinutes !== 3 && body.discussionMinutes !== 5) return fail("Chọn 3 hoặc 5 phút thảo luận.");
         room.guided = newGuided(body.discussionMinutes);
       }
