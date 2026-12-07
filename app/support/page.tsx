@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, MessageSquare, Star } from "lucide-react";
-import { Brand } from "@/components/SeatTable";
+import { SiteFooter, SiteNav } from "@/components/SiteNav";
+import "@fontsource-variable/cinzel";
+import "../landing.css";
 import { useTranslate } from "@/components/Language";
 import "./support.css";
 
@@ -10,8 +12,8 @@ export default function SupportPage() {
   const t = useTranslate();
 
   return (
-    <>
-      <Brand title="WereWolf" sub="" />
+    <div className="landing">
+      <SiteNav />
       <section className="support-page" aria-labelledby="support-title">
         <Link href="/" className="support-return"><ArrowLeft size={17} aria-hidden="true" />{t("Về trang chủ WereWolf")}</Link>
         <h1 id="support-title">{t("Ủng hộ tác giả")}</h1>
@@ -25,6 +27,7 @@ export default function SupportPage() {
           </a>
         </div>
       </section>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

@@ -1,0 +1,109 @@
+.info-page {
+  width: min(100%, 1450px);
+  margin-inline: auto;
+  padding: clamp(44px, 8vw, 104px) var(--landing-edge) clamp(46px, 8vw, 95px);
+}
+.info-lead { margin-bottom: clamp(34px, 6vw, 68px); }
+.info-lead h1 {
+  margin: 0;
+  font: 600 clamp(2.5rem, 7.4vw, 7rem) / 1.02 var(--heading);
+  text-wrap: balance;
+  letter-spacing: -.03em;
+}
+.info-lead p {
+  max-width: 61ch;
+  margin: 18px 0 0;
+  color: var(--landing-muted);
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.7;
+}
+.info-cover, .info-screenshot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #dcb58b39;
+  border-radius: 12px;
+}
+.info-cover { aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 54%; }
+.info-screenshot { max-width: 480px; justify-self: center; }
+.info-round .info-screenshot { max-width: 320px; }
+.info-section {
+  margin-top: clamp(30px, 6vw, 76px);
+  padding-top: clamp(28px, 5vw, 68px);
+  border-top: 1px solid #dcb58b39;
+}
+.info-section h2 {
+  margin: 0 0 16px;
+  font: 600 clamp(1.8rem, 3.55vw, 3.5rem) / 1.12 var(--heading);
+  text-wrap: balance;
+}
+.info-section h3 { margin: 0 0 5px; }
+.info-section p { margin: 0 0 16px; color: var(--landing-muted); line-height: 1.63; }
+.info-columns {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(15px, 6vw, 96px);
+}
+.info-roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  padding: 0;
+  margin: 22px 0 0;
+  list-style: none;
+}
+.info-roles img { display: block; width: 100%; height: auto; border-radius: 9px; margin-bottom: 14px; }
+.info-presets { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+.info-presets li { padding: 6px 10px; border: 1px solid #dcb58b39; border-radius: 6px; color: var(--landing-muted); }
+.info-actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
+.info-actions .btn { gap: 10px; }
+.info-timeline { list-style: none; padding: 0; margin: 24px 0 0; }
+.info-timeline li { border-top: 1px solid #dcb58b39; padding-top: 12px; }
+.info-timeline h3 { display: flex; gap: 4px 12px; justify-content: space-between; flex-wrap: wrap; }
+.info-timeline h3 span { font-size: .8rem; align-self: center; color: var(--action); }
+.info-section details summary { min-height: 44px; padding: 10px 0; }
+.info-section details p { max-width: 66ch; }
+
+@media (max-width: 700px) {
+  .info-columns, .info-roles { grid-template-columns: minmax(0, 1fr); }
+  .info-cover { aspect-ratio: 3 / 2; }
+}
+
+.role-library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.role-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.role-library-tools label { display: grid; gap: 4px; width: min(100%, 270px); }
+.role-library-tools input { width: 100%; }
+.role-library-count { margin: 16px 0; color: var(--landing-muted); }
+.role-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.role-library-card {
+  border: 1px solid #dcb58b39;
+  border-radius: 12px;
+  background: #1b1612;
+}
+.role-library-card > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 506 / 335;
+  object-fit: cover;
+  border-radius: 11px 11px 0 0;
+}
+.role-library-card-copy { padding: 16px 18px; }
+.role-library-card h2 { margin: 10px 0 6px; font-size: clamp(1.35rem, 2.1vw, 1.8rem); }
+.role-library-card p, .role-library-card details ul { color: var(--landing-muted); line-height: 1.6; }
+.role-library-card summary { min-height: 44px; padding-block: 10px; }
+.role-library-card details ul { padding-inline-start: 18px; }

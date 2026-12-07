@@ -1,5 +1,5 @@
 .support-page {
-  max-width: 720px;
+  width: min(100% - 2 * var(--landing-edge), 720px);
   margin-inline: auto;
   padding-block: clamp(28px, 10svh, 100px);
 }
