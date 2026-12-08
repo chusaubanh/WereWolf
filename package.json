@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types tests/roles.test.ts && node --experimental-strip-types tests/guided.test.ts"
+    "test": "node --experimental-strip-types tests/roles.test.ts && node --experimental-strip-types tests/guided.test.ts",
+    "test:e2e": "node tests/e2e.mjs && node tests/site.mjs"
   },
   "dependencies": {
     "@radix-ui/react-radio-group": "^1.5.3",
@@ -24,6 +25,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "playwright": "1.65.2",
     "typescript": "^5.9.0"
   }
 }

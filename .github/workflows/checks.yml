@@ -1,0 +1,31 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: API and browser smoke tests
+        env:
+          WEREWOLF_TEST_URL: http://127.0.0.1:3000
+        run: |
+          npm run dev -- --hostname 127.0.0.1 --port 3000 > next-dev.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          npm run test:e2e || { cat next-dev.log; exit 1; }
+          git diff --exit-code -- AGENTS.md

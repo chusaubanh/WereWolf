@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/+$/, "");
+const base = (process.argv[2] ?? process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 let ready = false;
 for (let i = 0; i < 45 && !ready; i++) {
-  try { await fetch(`${base}/api/room?code=TEST`); ready = true; }
+  try { await fetch(`${base}/api/room?code=TEST`, { signal: AbortSignal.timeout(5_000) }); ready = true; }
   catch { await new Promise((resolve) => setTimeout(resolve, 1000)); }
 }
 assert.ok(ready, `Server did not respond at ${base}`);

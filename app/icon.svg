@@ -1,6 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#231711"/>
-  <circle cx="32" cy="31" r="22" fill="#efbd88"/>
-  <path d="M14 40 18 19l10 10 4-2 4 2 10-10 4 21-7-2-4 9-7 6-7-6-4-9z" fill="#231711"/>
-  <path d="m22 35 7 3-2 3zm20 0-7 3 2 3z" fill="#efbd88"/>
+  <defs>
+    <radialGradient id="moonGlow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#fde8c8"/>
+      <stop offset="68%" stop-color="#efbd88"/>
+      <stop offset="100%" stop-color="#cf8f52"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#191411"/>
+  <circle cx="32" cy="32" r="24.5" fill="url(#moonGlow)"/>
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#fde8c8" stroke-opacity="0.3" stroke-width="1"/>
+
+  <!-- Wolf head silhouette -->
+  <path d="
+    M32 52
+    L25 46
+    L23.5 41.5
+    L16 37
+    L19.5 34.5
+    L14.5 30
+    L19 27
+    L18 13.5
+    L26.5 21.5
+    L32 19.5
+    L37.5 21.5
+    L46 13.5
+    L45 27
+    L49.5 30
+    L44.5 34.5
+    L48 37
+    L40.5 41.5
+    L39 46
+    Z" fill="#191411"/>
+
+  <!-- Inner ear accents -->
+  <path d="M20.5 18.5 L24.5 22.8 L21.2 25 Z" fill="#efbd88" fill-opacity="0.55"/>
+  <path d="M43.5 18.5 L39.5 22.8 L42.8 25 Z" fill="#efbd88" fill-opacity="0.55"/>
+
+  <!-- Fierce eyes -->
+  <path d="M22.2 29.8 L29.2 32.4 L26.4 34.8 L23 32.6 Z" fill="#fde8c8"/>
+  <path d="M41.8 29.8 L34.8 32.4 L37.6 34.8 L41 32.6 Z" fill="#fde8c8"/>
+
+  <!-- Nose -->
+  <path d="M29.4 42.2 L34.6 42.2 L32 45.6 Z" fill="#efbd88" fill-opacity="0.85"/>
 </svg>
