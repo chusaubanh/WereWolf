@@ -6,8 +6,8 @@ import Link from "next/link";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useRouter } from "next/navigation";
 import { ArrowRight, DoorOpen, Minus, Plus, UsersRound } from "lucide-react";
-import { Brand } from "@/components/SeatTable";
-import { WolfHowl } from "@/components/WolfHowl";
+import { SiteNav } from "@/components/SiteNav";
+import { HeroWordmark } from "@/components/HeroWordmark";
 import { useTranslate } from "@/components/Language";
 import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, writeHostStorage } from "@/lib/client";
 import { MAX_PLAYERS } from "@/lib/roles";
@@ -85,10 +85,10 @@ export default function PlayPage() {
   return (
     <section className="home" aria-labelledby="home-title">
       <div className="home-scene" aria-hidden="true" />
-      <Brand title="WereWolf" sub="" accessory={<WolfHowl />} />
+      <SiteNav sound />
       <div className="home-hero">
         <div className="home-intro" data-enter>
-          <h1 id="home-title" lang="en">WEREWOLF</h1>
+          <HeroWordmark headingId="home-title" />
           <p>{t("Đêm xuống. Đừng tin ai.")}</p>
         </div>
         <div className="home-content">

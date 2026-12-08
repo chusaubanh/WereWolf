@@ -17,6 +17,11 @@ try {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(base);
     await verifyLayout(page, width);
+    await page.getByRole("heading", { name: "WEREWOLF", exact: true }).waitFor();
+    const play = page.getByRole("link", { name: "Chơi ngay", exact: true });
+    assert.equal(await play.getAttribute("href"), "/play");
+    const playBox = await play.boundingBox();
+    assert.ok(playBox && playBox.width >= 44 && playBox.height >= 44);
     assert.equal(await page.locator(".landing-intro").evaluate(node => getComputedStyle(node).animationName), "none");
     for (const [name, href] of [["Vào phòng", "/play"], ["Tạo phòng", "/play#host"]]) {
       const link = page.getByRole("link", { name, exact: true });
@@ -33,8 +38,10 @@ try {
   assert.equal(await sound.getAttribute("aria-pressed"), "true");
 
   for (const [label, path] of [["Giới thiệu", "/about"], ["Chức năng", "/features"], ["Hướng dẫn", "/how-to-play"], ["Ủng hộ", "/support"]]) {
-    await page.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: label, exact: true }).click();
+    const link = page.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: label, exact: true });
+    await link.click();
     await page.waitForURL(new URL(path, base).href);
+    assert.equal(await link.getAttribute("aria-current"), "page");
     await verifyLayout(page, 1280);
     assert.equal(await page.locator(".landing-sound audio").count(), 0);
   }
@@ -52,13 +59,41 @@ try {
   await page.waitForURL(/\/host\/[A-Z0-9]{4}$/);
   await page.getByRole("heading", { name: "Sảnh chờ", exact: true }).waitFor();
   const code = new URL(page.url()).pathname.split("/").at(-1);
+  assert.match(await page.locator(".landing-nav-context").innerText(), new RegExp(code));
+  const hostNav = page.getByRole("navigation", { name: "Điều hướng trang chủ" });
+  await hostNav.getByRole("button", { name: "English", exact: true }).waitFor();
   await page.getByRole("img", { name: `QR vào phòng ${code}`, exact: true }).waitFor();
   const invitation = await page.getByRole("textbox", { name: "Link vào phòng" }).inputValue();
   assert.equal(new URL(invitation).pathname, `/p/${code}`);
 
   const guest = await browser.newPage({ viewport: { width: 390, height: 800 } });
-  await guest.goto(base + "/play");
+  await guest.goto(base);
+  const menu = guest.locator(".landing-nav-toggle");
+  const home = guest.getByRole("link", { name: "Ma Sói, trang chủ", exact: true }).first();
+  await home.focus();
+  await guest.keyboard.press("Tab");
+  assert.equal(await menu.evaluate(node => node === document.activeElement), true);
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  await guest.keyboard.press("Enter");
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  await guest.keyboard.press("Tab");
+  const overview = guest.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: "Giới thiệu", exact: true });
+  assert.equal(await overview.evaluate(node => node === document.activeElement), true);
+  await guest.keyboard.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  assert.equal(await menu.evaluate(node => node === document.activeElement), true);
+  await menu.click();
   await guest.getByRole("button", { name: "English", exact: true }).click();
+  const mobileNav = guest.getByRole("navigation", { name: "Homepage navigation" });
+  const guide = mobileNav.getByRole("link", { name: "How to play", exact: true });
+  await guide.click();
+  await guest.waitForURL(new URL("/how-to-play", base).href);
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  await menu.click();
+  assert.equal(await guide.getAttribute("aria-current"), "page");
+  await mobileNav.getByRole("link", { name: "Play now", exact: true }).click();
+  await guest.waitForURL(new URL("/play", base).href);
+  assert.equal(await mobileNav.getByRole("link", { name: "Play now", exact: true }).getAttribute("aria-current"), "page");
   await guest.getByLabel("Display name").fill("Minh");
   await guest.getByLabel("Room code").fill("ABC");
   await guest.getByRole("button", { name: "Join room", exact: true }).click();
@@ -69,6 +104,12 @@ try {
   await guest.waitForURL(new URL(invitation).href);
   await guest.locator(".seat-grid button").first().click();
   await guest.getByRole("button", { name: "Leave seat", exact: true }).waitFor();
+  assert.match(await guest.locator(".landing-nav-context").innerText(), new RegExp(`${code}.*Minh`));
+  await menu.click();
+  await mobileNav.getByRole("link", { name: "Overview", exact: true }).waitFor();
+  await mobileNav.getByRole("button", { name: "Tiếng Việt", exact: true }).waitFor();
+  await guest.keyboard.press("Escape");
+  await verifyLayout(guest, 390);
 
   await guest.goto(base + "/features");
   const search = guest.getByRole("searchbox", { name: "Search cards" });

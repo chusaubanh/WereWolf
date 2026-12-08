@@ -23,14 +23,13 @@
 
 ## Trải nghiệm Ma Sói quanh bàn
 
-**WereWolf** giữ nguyên tinh thần đối mặt, suy luận và lừa lọc của Ma Sói truyền thống, nhưng thay thế hoàn toàn bộ bài giấy bằng điện thoại cá nhân:
+**WereWolf** dành cho những buổi chơi Ma Sói trực tiếp. Cả bàn tranh luận với nhau, còn điện thoại giữ vai bí mật, nhận lượt ban đêm và gửi phiếu.
 
-- **Mở bàn trong 10 giây:** Quản trò tạo phòng ngay trên trình duyệt, chia sẻ mã phòng 4 ký tự hoặc mã QR. Bạn bè quét mã, nhập tên hiển thị và chọn ghế quanh bàn — **không cần tạo tài khoản, không cần cài ứng dụng**.
-- **Thẻ vai bí mật chống nhìn trộm:** Mỗi người chơi giữ một lá bài riêng trên điện thoại. Thẻ chỉ lật khi **bấm giữ** (*Thả tay để úp thẻ*) và tự động ẩn nếu chuyển tab hoặc rời màn hình.
-- **30 vai trò &amp; 5 bộ bài chuẩn:** Từ **Cổ điển**, **Nhập môn**, **Mở rộng**, **Bầy Sói mạnh** đến **Có phe thứ ba**, hoặc tự do phối từng lá bài cho bàn **3–20 người chơi**.
-- **Trợ lý Quản trò toàn diện:** Điều phối từng bước gọi vai ban đêm theo đúng thứ tự, theo dõi trạng thái sống/chết, đồng hồ đếm ngược thảo luận &amp; bỏ phiếu, cùng nhật ký ván đấu riêng cho quản trò.
-- **Tự động dẫn trò (Guided Mode):** Hỗ trợ bàn nhỏ tự vận hành theo nhịp ngày/đêm ngay trên điện thoại khi không có người làm quản trò riêng.
-- **Song ngữ Tiếng Việt &amp; English:** Chuyển đổi ngôn ngữ tức thì ở mọi màn hình.
+- **Vào bàn bằng QR hoặc mã 4 ký tự.** Người chơi đặt tên, chọn ghế và chơi ngay trong trình duyệt.
+- **Bấm giữ để xem vai.** Mỗi người chỉ nhận thẻ của mình. Thẻ úp lại khi thả tay hoặc chuyển tab.
+- **30 vai, 5 bộ bài mẫu.** Quản trò có thể tăng giảm số lá từng vai và phối cả phe thứ ba cho bàn 3–20 người chơi.
+- **Quản trò dẫn từng lượt.** Ở chế độ thao tác trên điện thoại, quản trò gọi vai và mở lượt. Cả bàn dùng chung đồng hồ thảo luận và bỏ phiếu. Nguyên nhân bị loại nằm trong nhật ký riêng của quản trò.
+- **Tiếng Việt và tiếng Anh.** Người chơi chọn ngôn ngữ trên thiết bị của mình.
 
 ## Giao diện ứng dụng
 

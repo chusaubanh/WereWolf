@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 804 132" fill="#e4d8ca" role="img" aria-label="WEREWOLF">
+  <g id="lettering">
+    <path id="fang-w" d="M0 13 38 20 29 29 49 86 68 40 58 19 49 12 89 19 80 29 100 86 122 27 112 17 146 10 133 26 98 126 75 60 46 126 11 26Z"/>
+    <path transform="translate(147)" d="M0 24 76 24 79 52 67 37 31 37 31 59 52 59 62 50 62 83 52 72 31 72 31 98 69 98 84 83 78 111 0 111 11 102 11 33Z"/>
+    <path transform="translate(234)" fill-rule="evenodd" d="M0 24H54C72 24 84 33 84 49 84 62 77 69 65 73L89 105 95 113 72 111 44 76H31V102L44 111H0L11 102V33ZM31 37V64H50C59 64 64 59 64 50S58 37 50 37Z"/>
+    <path transform="translate(332)" d="M0 24 76 24 79 52 67 37 31 37 31 59 52 59 62 50 62 83 52 72 31 72 31 98 69 98 84 83 78 111 0 111 11 102 11 33Z"/>
+    <path transform="translate(417 3) scale(.84 .93)" d="M0 13 38 20 29 29 49 86 68 40 58 19 49 12 89 19 80 29 100 86 122 27 112 17 146 10 133 26 98 126 75 60 46 126 11 26Z"/>
+    <path transform="translate(542)" fill-rule="evenodd" d="M48 20C74 20 94 39 94 66 94 90 75 108 48 115 20 108 1 90 1 66 1 39 21 20 48 20ZM48 33C31 33 23 47 23 66 23 84 32 97 48 102 64 97 72 84 72 66 72 47 64 33 48 33Z"/>
+    <path transform="translate(639)" d="M0 24H46L31 34V98H63L81 81 74 111H0L11 102V33Z"/>
+    <path transform="translate(720)" d="M0 24H80L82 53 68 37H31V60H53L63 50V84L53 73H31V101L48 111H0L11 102V33Z"/>
+  </g>
+</svg>

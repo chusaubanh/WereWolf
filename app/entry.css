@@ -33,44 +33,8 @@
   background:
     linear-gradient(90deg, #090b0ac2 0%, #090b0a28 26%, #090b0a00 46%, #090b0aac 64%, #090b0af7 83%, #090b0a 100%),
     linear-gradient(0deg, #090b0af2 0%, #090b0a14 50%, #090b0a58 100%),
+    radial-gradient(ellipse at 52% 17%, #862b2bcc, #6823234d 33%, transparent 64%),
     #151b14 url("/forest-moon.webp") 48% 28% / cover no-repeat;
-}
-
-.home .app-header {
-  min-height: 80px;
-  margin: 0;
-  padding-inline: var(--entry-edge);
-  padding-block: max(10px, env(safe-area-inset-top)) 10px;
-  border-color: #d5a97835;
-  background: linear-gradient(180deg, #0a0c0ab2, #0a0c0a20);
-}
-
-.home .brand { font-weight: 800; letter-spacing: -.025em; }
-.home .brand-mark {
-  width: 38px;
-  height: 38px;
-  border-color: #e6b58077;
-  background: #18110d;
-}
-.home .brand-tools { flex-wrap: nowrap; gap: 10px; }
-.home .language-switch button { background: #15150fde; }
-.home .language-switch button[aria-pressed=true] { background: #2d2419; }
-.home .language-switch button:hover { background: var(--hover); }
-.home .entry-sound {
-  width: 44px;
-  padding: 0;
-  background: #15150fde;
-  color: var(--muted);
-  border-radius: 8px;
-}
-.home .entry-sound[aria-pressed=true] {
-  border-color: var(--moon-dim);
-  background: #2d2419;
-  color: var(--moon);
-}
-.home .entry-sound-error {
-  inset-block-start: 86px;
-  inset-inline-end: var(--entry-edge);
 }
 
 .home-hero {
@@ -101,6 +65,8 @@
   text-wrap: nowrap;
   text-shadow: 0 3px 24px #0c0907;
 }
+.home-intro .blood-moon-lockup { margin-inline: 0; }
+
 .home-intro p {
   color: #f6e3ca;
   font: 550 clamp(1rem, 1.85vw, 1.65rem)/1.4 var(--heading);
@@ -152,10 +118,10 @@
 
 @media (max-width: 760px) {
   .home { --entry-edge: clamp(16px, 5vw, 44px); }
-  .home .app-header { min-height: 68px; }
   .home-scene {
     background:
       linear-gradient(180deg, #090b0a25 0, #090b0a10 120px, #090b0a94 305px, #090b0af8 470px, #090b0a 580px),
+      radial-gradient(ellipse 100% 270px at 58% 100px, #862b2bcc, #68232347 64%, transparent),
       #090b0a url("/forest-moon.webp") 52% top / auto clamp(465px, 100vw, 625px) no-repeat;
   }
   .home-hero {
@@ -174,16 +140,7 @@
     min-height: clamp(204px, 37svh, 340px);
     text-align: center;
   }
-  .home-intro h1 { font-size: clamp(2.3rem, 11vw, 5.15rem); }
   .home-intro p { margin-top: 8px; }
   .home-intro p::before { margin-inline: auto; background: linear-gradient(90deg, transparent, #f2c68c, transparent); }
   .home-content { max-width: 460px; }
-  .home .entry-sound-error { inset-block-start: 74px; }
-}
-
-@media (max-width: 365px) {
-  .home .app-header { gap: 8px; }
-  .home .brand { font-size: .97rem; gap: 6px; }
-  .home .brand-mark { width: 33px; height: 33px; }
-  .home .brand-tools { gap: 6px; }
 }

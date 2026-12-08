@@ -5,7 +5,9 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, ClipboardList, Copy, Moon, Sun, UsersRound } from "lucide-react";
-import { Brand, SeatTable } from "@/components/SeatTable";
+import { SeatTable } from "@/components/SeatTable";
+import { SiteNav } from "@/components/SiteNav";
+import { RoleGlyph } from "@/components/RoleGlyph";
 import { GuidedHost } from "@/components/GuidedRoom";
 import { GUIDED_ROLES, type Guided } from "@/lib/guided";
 import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage } from "@/lib/client";
@@ -199,25 +201,25 @@ export default function HostPage() {
     if (confirm(t("Kết thúc ván này và quay về sảnh? Người chơi giữ nguyên ghế."))) await act({ action: "reset" });
   }
 
-  if (token === null) return <Brand />;
+  if (token === null) return <SiteNav roomContext={t("Sổ tay quản trò")} />;
   if (!token || fatal)
     return (
       <>
-        <Brand sub={t(`Phòng ${code}`)} />
+        <SiteNav roomContext={t(`Phòng ${code}`)} />
         <div className="error">{t(fatal || `Máy này không giữ quyền quản trò của phòng ${code}. Hãy mở bằng máy đã tạo phòng hoặc tạo phòng mới.`)}</div>
         <p />
         <a className="btn block" href="/">{t("Về trang chủ")}</a>
       </>
     );
   if (!room) return (
-    <><Brand sub={t(`Quản trò · Phòng ${code}`)} /><div className="card stack" role="status">
+    <><SiteNav roomContext={t(`Quản trò · Phòng ${code}`)} /><div className="card stack" role="status">
       {err ? <><div className="error">{t(err)}</div><button className="btn" onClick={() => void load()}>{t("Thử tải lại")}</button></> : t("Đang tải phòng…")}
     </div></>
   );
 
   return (
     <>
-      <Brand sub={t(`Quản trò · Phòng ${code}${room.gameNo ? t(` · Ván ${room.gameNo}`) : ""}`)} />
+      <SiteNav roomContext={t(`Quản trò · Phòng ${code}${room.gameNo ? t(` · Ván ${room.gameNo}`) : ""}`)} />
       {err && (
         <div className="error notice" role="alert">
           {t(err)}
@@ -476,8 +478,9 @@ function RoleCountRow({ id, n, onChange }: { id: RoleId; n: number; onChange?: (
   const name = t(role.name);
   return (
     <li>
-      <div className="deck-role-copy">
-        <div><span aria-hidden="true">{role.icon}</span> <b>{name}</b>{" "}
+      <div className="deck-role-copy" data-team={role.team}>
+        <RoleGlyph id={id} />
+        <div className="deck-role-label"><b>{name}</b>
           {!onChange && <span className={`tag ${role.team}`}>{t(TEAM_SHORT[role.team])}</span>}
         </div>
         {onChange && <p className="small muted">{t(role.short)}</p>}

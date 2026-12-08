@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="WereWolf">
+  <path d="M24 1 46 12v24L24 47 2 36V12Z" fill="#1c1716" stroke="#9d8261" stroke-width="1.25"/>
+  <path d="M24 5 42 14v20L24 43 6 34V14Z" fill="none" stroke="#51403b"/>
+  <path d="m11 11 10 6 3-2 3 2 10-6-2 13 4 5-8 3-3 6-4 4-4-4-3-6-8-3 4-5Z" fill="#e4d8ca"/>
+  <path d="m13 25 9 3-4 2Zm22 0-9 3 4 2Zm-15 9 4-2 4 2-4 4Z" fill="#292120"/>
+  <path d="m24 5 2 2-2 2-2-2Z" fill="#a63838"/>
+</svg>

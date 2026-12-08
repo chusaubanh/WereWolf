@@ -3,6 +3,7 @@ import "./landing.css";
 
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
+import { HeroWordmark } from "@/components/HeroWordmark";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
 import { useTranslate } from "@/components/Language";
 import { ROLE_ORDER } from "@/lib/roles";
@@ -13,10 +14,11 @@ export default function Home() {
     <div className="landing">
       <section className="landing-hero" id="gioi-thieu" aria-labelledby="landing-title">
         <div className="landing-scene" aria-hidden="true" />
+        <div className="blood-moon-light" aria-hidden="true" />
         <SiteNav sound />
         <div className="container landing-content">
           <div className="landing-intro" data-enter>
-            <h1 id="landing-title">WereWolf</h1>
+            <HeroWordmark headingId="landing-title" />
             <p className="landing-tagline">{t("Đêm xuống. Đừng tin ai.")}</p>
             <p className="landing-description">{t("Ma Sói cho 3–20 người. Nhận vai trên điện thoại, tranh luận quanh bàn.")}</p>
           </div>

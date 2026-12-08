@@ -1,0 +1,41 @@
+.blood-moon-lockup { margin-inline: auto; width: min(100%, 770px); }
+.blood-moon-lockup h1 { margin: 0; font-size: clamp(2.5rem, 8vw, 7.5rem); }
+.blood-moon-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.blood-moon-lettering {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 10px #100d0de6);
+}
+
+.blood-moon-signature {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(12px, 2vw, 26px);
+  margin: 4px auto 0;
+  color: #f0e6dc;
+  font-size: clamp(.65rem, 1.1vw, .8rem);
+  font-weight: 650;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.blood-moon-signature::before, .blood-moon-signature::after {
+  content: "";
+  width: clamp(28px, 9vw, 124px);
+  height: 7px;
+  background:
+    linear-gradient(135deg, transparent 28%, #bb746a 29% 71%, transparent 72%) right center / 7px 7px no-repeat,
+    linear-gradient(90deg, transparent, #9d8261) left center / calc(100% - 3px) 1px no-repeat;
+}
+
+.blood-moon-signature::after { transform: scaleX(-1); }

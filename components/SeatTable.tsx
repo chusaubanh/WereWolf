@@ -1,5 +1,5 @@
 "use client";
-import { LanguageSwitch, useTranslate } from "@/components/Language";
+import { useTranslate } from "@/components/Language";
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -54,19 +54,5 @@ export function BrandLink({ title, href = "/", logoOnly = false }: { title?: str
       <img className="brand-mark" src="/icon.svg" width={logoOnly ? 58 : 35} height={logoOnly ? 58 : 35} alt="" />
       {!logoOnly && <span>{title ?? t("Ma Sói")}</span>}
     </Link>
-  );
-}
-
-export function Brand({ sub, title, accessory }: { sub?: string; title?: string; accessory?: ReactNode }) {
-  const t = useTranslate();
-  return (
-    <header className="app-header">
-      <BrandLink title={title} />
-      <div className="brand-tools">
-        {sub !== "" && <p className="brand-context">{sub ?? t("Sổ tay quản trò")}</p>}
-        {accessory}
-        <LanguageSwitch />
-      </div>
-    </header>
   );
 }

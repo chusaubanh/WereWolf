@@ -3,7 +3,8 @@ import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { useParams } from "next/navigation";
-import { Brand, SeatTable } from "@/components/SeatTable";
+import { SeatTable } from "@/components/SeatTable";
+import { SiteNav } from "@/components/SiteNav";
 import { GuidedPlayer } from "@/components/GuidedRoom";
 import type { GuidedView } from "@/lib/guided";
 import { api, deviceToken, safeGet, safeSet, usePoll } from "@/lib/client";
@@ -109,7 +110,7 @@ export default function PlayerPage() {
   }
 
   if (named === false) return <div className="player-view">
-    <Brand sub={t(`Phòng ${code}`)} />
+    <SiteNav roomContext={t(`Phòng ${code}`)} />
     <form className="card stack guided-field paper" onSubmit={(event) => {
       event.preventDefault();
       const clean = name.trim();
@@ -131,13 +132,13 @@ export default function PlayerPage() {
   if (fatal)
     return (
       <>
-        <Brand sub={t(`Phòng ${code}`)} />
+        <SiteNav roomContext={t(`Phòng ${code}`)} />
         <div className="error">{t(fatal)}</div>
         <p />
         <a className="btn block" href="/">{t("Về trang chủ")}</a>
       </>
     );
-  if (!st) return <><Brand sub={t(`Phòng ${code}`)} /><div className="card stack" role="status">
+  if (!st) return <><SiteNav roomContext={t(`Phòng ${code}`)} /><div className="card stack" role="status">
     {loadError ? <><div className="error">{t(loadError)}</div><button className="btn" onClick={() => void load()}>{t("Thử tải lại")}</button></> : t("Đang vào phòng…")}
   </div></>;
 
@@ -145,7 +146,7 @@ export default function PlayerPage() {
 
   return (
     <div className="player-view">
-      <Brand sub={t(`Phòng ${code}${st.myName ? ` · ${st.myName}` : ""}`)} />
+      <SiteNav roomContext={t(`Phòng ${code}${st.myName ? ` · ${st.myName}` : ""}`)} />
 
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
