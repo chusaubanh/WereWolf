@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "werewolf-ws",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "Room"
+      }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Room"]
+    },
+    {
+      "tag": "v2"
+    }
+  ],
+
+  "vars": {
+    "ALLOWED_ORIGINS": "https://were-wolf-oo.vercel.app"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}

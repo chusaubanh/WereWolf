@@ -9,7 +9,17 @@ import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
 import { RoleGlyph } from "@/components/RoleGlyph";
 import { GuidedHost } from "@/components/GuidedRoom";
+import { GameHud, GameShell } from "@/components/GameHud";
+import { ManualHost } from "@/components/ManualHost";
 import { GUIDED_ROLES, type Guided } from "@/lib/guided";
+import { toHostHudState } from "@/lib/hud";
+import type {
+  ManualNightDraft,
+  ManualNightPreview,
+  ManualOverrideInput,
+  ManualRecordInput,
+  PublicGameState,
+} from "@/lib/manual";
 import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage } from "@/lib/client";
 import {
   GENERAL_RULES,
@@ -74,6 +84,11 @@ export default function HostPage() {
   const [seats, setSeats] = useState<Seats>({});
   const [game, setGame] = useState<Game | null>(null);
   const [guided, setGuided] = useState<{ state: Guided; serverNow: number } | null>(null);
+  const [manualV2, setManualV2] = useState(false);
+  const [manualDraft, setManualDraft] = useState<ManualNightDraft | null>(null);
+  const [publicState, setPublicState] = useState<PublicGameState | null>(null);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [gameRevision, setGameRevision] = useState(0);
   const [realtimeUrl, setRealtimeUrl] = useState<string>();
   const [err, setErr] = useState("");
   const [fatal, setFatal] = useState("");
@@ -118,7 +133,19 @@ export default function HostPage() {
       if (!token) return;
       const id = ++request.current;
       try {
-        const r = await api<{ as: string; room: RoomMeta; seats: Seats; game: Game | null; gameRevision: number; guided?: Guided; serverNow: number; realtimeUrl?: string }>(
+        const r = await api<{
+          as: string;
+          room: RoomMeta;
+          seats: Seats;
+          game: Game | null;
+          gameRevision: number;
+          guided?: Guided;
+          manualV2?: boolean;
+          manualDraft?: ManualNightDraft | null;
+          publicState?: PublicGameState | null;
+          serverNow: number;
+          realtimeUrl?: string;
+        }>(
           "GET",
           token,
           undefined,
@@ -130,11 +157,21 @@ export default function HostPage() {
         setSeats(r.seats);
         setRealtimeUrl(r.realtimeUrl);
         setGuided(r.guided ? { state: r.guided, serverNow: r.serverNow } : null);
-        if (r.guided && r.game) {
+        setManualV2(Boolean(r.manualV2));
+        setGameRevision(r.gameRevision);
+        setPublicState(r.publicState ?? null);
+        if (r.manualV2 && r.game) {
           progress.current = null;
+          setGame(normalize(r.game));
+          setManualDraft(r.manualDraft ?? null);
+          setSaveStatus("saved");
+        } else if (r.guided && r.game) {
+          progress.current = null;
+          setManualDraft(null);
           setGame(r.game);
         } else if (r.room.status === "lobby") {
           progress.current = null;
+          setManualDraft(null);
           setGame(null);
           setSaveStatus("saved");
         } else if (r.game && (reloadGame || progress.current?.gameNo !== r.room.gameNo)) {
@@ -203,6 +240,121 @@ export default function HostPage() {
     if (confirm(t("Kết thúc ván này và quay về sảnh? Người chơi giữ nguyên ghế."))) await act({ action: "reset" });
   }
 
+  async function manualPost<T>(body: Record<string, unknown>): Promise<T | null> {
+    if (!token || !room) return null;
+    setManualBusy(true);
+    setErr("");
+    try {
+      const res = await api<T>("POST", token, {
+        code,
+        gameNo: room.gameNo,
+        gameRevision,
+        ...body,
+      });
+      return res;
+    } catch (e) {
+      setErr((e as Error).message);
+      await load(true);
+      return null;
+    } finally {
+      setManualBusy(false);
+    }
+  }
+
+  async function handleManualRecord(input: ManualRecordInput) {
+    if (!manualDraft) return;
+    const res = await manualPost<{ draft: ManualNightDraft }>({
+      action: "manualRecordAction",
+      draftRevision: manualDraft.revision,
+      input,
+    });
+    if (res?.draft) setManualDraft(res.draft);
+  }
+
+  async function handleManualPreview(): Promise<ManualNightPreview | null> {
+    if (!manualDraft) return null;
+    const res = await manualPost<{ preview: ManualNightPreview; draft: ManualNightDraft }>({
+      action: "manualPreviewNight",
+      draftRevision: manualDraft.revision,
+    });
+    if (res?.draft) setManualDraft(res.draft);
+    return res?.preview ?? null;
+  }
+
+  async function handleManualPublishNight() {
+    if (!manualDraft) return;
+    const opId = crypto.randomUUID?.() ?? String(Date.now());
+    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState }>({
+      action: "manualPublishNight",
+      draftRevision: manualDraft.revision,
+      opId,
+    });
+    if (res?.game) {
+      setGame(normalize(res.game));
+      setGameRevision(res.gameRevision);
+      setPublicState(res.publicState);
+      setManualDraft(null);
+    }
+  }
+
+  async function handleManualPublishDay(seat: number | null) {
+    const opId = crypto.randomUUID?.() ?? String(Date.now());
+    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState }>({
+      action: "manualPublishDay",
+      seat,
+      opId,
+    });
+    if (res?.game) {
+      setGame(normalize(res.game));
+      setGameRevision(res.gameRevision);
+      setPublicState(res.publicState);
+    }
+  }
+
+  async function handleManualResolveHunter(seat: number | null) {
+    const opId = crypto.randomUUID?.() ?? String(Date.now());
+    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState }>({
+      action: "manualResolveHunter",
+      seat,
+      opId,
+    });
+    if (res?.game) {
+      setGame(normalize(res.game));
+      setGameRevision(res.gameRevision);
+      setPublicState(res.publicState);
+    }
+  }
+
+  async function handleManualStartNight() {
+    const opId = crypto.randomUUID?.() ?? String(Date.now());
+    const res = await manualPost<{ game: Game; gameRevision: number; draft: ManualNightDraft; publicState: PublicGameState }>({
+      action: "manualStartNight",
+      opId,
+    });
+    if (res?.game) {
+      setGame(normalize(res.game));
+      setGameRevision(res.gameRevision);
+      setManualDraft(res.draft);
+      setPublicState(res.publicState);
+    }
+  }
+
+  async function handleManualOverride(override: ManualOverrideInput): Promise<boolean> {
+    const opId = crypto.randomUUID?.() ?? String(Date.now());
+    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState | null }>({
+      action: "manualOverride",
+      override,
+      opId,
+    });
+    if (res?.game) {
+      setGame(normalize(res.game));
+      setGameRevision(res.gameRevision);
+      if (res.publicState) setPublicState(res.publicState);
+      return true;
+    }
+    return false;
+  }
+
   if (token === null) return <SiteNav roomContext={t("Sổ tay quản trò")} />;
   if (!token || fatal)
     return (
@@ -219,15 +371,49 @@ export default function HostPage() {
     </div></>
   );
 
+  const hostHud = toHostHudState({
+    status: room.status,
+    gameNo: room.gameNo,
+    seatCount: room.seatCount,
+    seatedCount: Object.keys(seats).length,
+    publicState,
+    game,
+    guidedStage: guided?.state.stage,
+  });
+
+  const connState =
+    saveStatus === "error" || saveStatus === "conflict"
+      ? "error"
+      : manualBusy || saveStatus === "saving"
+      ? "reconnecting"
+      : "connected";
+
+  const syncText =
+    manualBusy
+      ? t("Đang đồng bộ…")
+      : saveStatus === "saving"
+      ? t("Đang lưu ván…")
+      : saveStatus === "conflict"
+      ? t("Xung đột phiên bản")
+      : saveStatus === "error"
+      ? t("Chưa lưu lên máy chủ")
+      : undefined;
+
   return (
-    <>
-      <SiteNav roomContext={t(`Quản trò · Phòng ${code}${room.gameNo ? t(` · Ván ${room.gameNo}`) : ""}`)} />
+    <GameShell hud={hostHud}>
+      <GameHud
+        code={code}
+        role="host"
+        hud={hostHud}
+        connection={connState}
+        syncLabel={syncText}
+      />
       {err && (
         <div className="error notice" role="alert">
           {t(err)}
         </div>
       )}
-      {room.status === "dealt" && !guided && (
+      {room.status === "dealt" && !guided && !manualV2 && (
         <div className="sync-status" role="status">
           {saveStatus === "saving" ? t("Đang lưu ván…") : saveStatus === "saved" ? t("Đã lưu ván") : t("Thay đổi đang lưu trên máy này")}
           {saveStatus === "error" && <button type="button" className="btn ghost sm" onClick={() => void save()}>{t("Thử lưu lại")}</button>}
@@ -243,6 +429,27 @@ export default function HostPage() {
       ) : guided && game && room.roles ? (
         <GuidedHost key={room.gameNo} state={guided.state} serverNow={guided.serverNow} game={game} seats={seats} roles={room.roles}
           next={(turn) => act({ action: "guidedNext", turn })} reset={() => void reset()} />
+      ) : manualV2 && game && room.roles ? (
+        <ManualHost
+          key={room.gameNo}
+          code={room.code}
+          gameNo={room.gameNo}
+          gameRevision={gameRevision}
+          roles={room.roles}
+          seats={seats}
+          game={game}
+          draft={manualDraft}
+          publicState={publicState}
+          busy={manualBusy}
+          onRecord={handleManualRecord}
+          onPreview={handleManualPreview}
+          onPublishNight={handleManualPublishNight}
+          onPublishDay={handleManualPublishDay}
+          onResolveHunter={handleManualResolveHunter}
+          onStartNight={handleManualStartNight}
+          onOverride={handleManualOverride}
+          onReset={() => void reset()}
+        />
       ) : game && room.roles ? (
         <GameView
           key={room.gameNo}
@@ -256,7 +463,7 @@ export default function HostPage() {
       ) : (
         <p className="muted">{t("Đang tải ván…")}</p>
       )}
-    </>
+    </GameShell>
   );
 }
 
@@ -289,7 +496,7 @@ function Lobby({
   const inDeck = ROLE_ORDER.filter((id) => (comp[id] ?? 0) > 0);
   const roleCount = total(comp);
   const [dealing, setDealing] = useState(false);
-  const [guidedMode, setGuidedMode] = useState(true);
+  const [guidedMode, setGuidedMode] = useState(false);
   const [discussionMinutes, setDiscussionMinutes] = useState<3 | 5>(3);
   const supportsGuided = ROLE_ORDER.every((id) => !comp[id] || GUIDED_ROLES.includes(id));
   const useGuided = guidedMode && supportsGuided;
@@ -444,8 +651,32 @@ function Lobby({
         </section>
         <section className="stack deck-section">
           <h3>{t("Cách chơi")}</h3>
-          <label className="row">
-            <input type="checkbox" checked={useGuided} disabled={!supportsGuided} onChange={(event) => setGuidedMode(event.target.checked)} />{t("Người chơi thao tác trên điện thoại") + " "}</label>
+          <div className="chips" role="radiogroup" aria-label={t("Chọn chế độ chơi")}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!useGuided}
+              className={`chip ${!useGuided ? "on" : ""}`}
+              onClick={() => setGuidedMode(false)}
+            >
+              {t("Quản trò điều hành trực tiếp")}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={useGuided}
+              disabled={!supportsGuided}
+              className={`chip ${useGuided ? "on" : ""}`}
+              onClick={() => setGuidedMode(true)}
+            >
+              {t("Thao tác trên điện thoại")}
+            </button>
+          </div>
+          <p className="small muted">
+            {useGuided
+              ? t("Điện thoại tự gọi từng lượt và nhận phiếu bầu.")
+              : t("Người chơi nhận vai trên điện thoại; quản trò gọi lượt, ghi nhận và công bố kết quả.")}
+          </p>
           {!supportsGuided && <p className="small muted">{t("Bộ vai này có vai cần quản trò nhập kết quả.")}</p>}
           {useGuided && <label className="guided-field">{t("Thời gian thảo luận") + " "}<select value={discussionMinutes} onChange={(event) => {
               const minutes = event.target.value === "5" ? 5 : 3;

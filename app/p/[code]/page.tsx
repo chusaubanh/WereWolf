@@ -6,7 +6,10 @@ import { useParams } from "next/navigation";
 import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
 import { GuidedPlayer } from "@/components/GuidedRoom";
+import { GameHud, GameShell } from "@/components/GameHud";
 import type { GuidedView } from "@/lib/guided";
+import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
+import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
 import { api, deviceToken, safeGet, safeSet, usePoll } from "@/lib/client";
 import { ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
 
@@ -19,6 +22,7 @@ interface PlayerState {
   myName: string | null;
   myRole: RoleId | null;
   guided?: GuidedView;
+  publicState?: PublicGameState | null;
   realtimeUrl?: string;
 }
 
@@ -48,7 +52,7 @@ export default function PlayerPage() {
     try {
       const s = await api<PlayerState>("GET", token, undefined, `?code=${code}`);
       if (id !== request.current) return;
-      setSt(s);
+      setSt((prev) => (shouldAcceptPublicSnapshot(prev, s) ? s : prev));
       setLoadError("");
       setFatal("");
     } catch (e) {
@@ -144,10 +148,23 @@ export default function PlayerPage() {
   </div></>;
 
   const dealt = st.status === "dealt";
+  const playerHud = toPlayerHudState({
+    status: st.status,
+    gameNo: st.gameNo,
+    mySeat: st.mySeat,
+    publicState: st.publicState,
+    guided: st.guided,
+  });
 
   return (
-    <div className="player-view">
-      <SiteNav roomContext={t(`Phòng ${code}${st.myName ? ` · ${st.myName}` : ""}`)} />
+    <GameShell hud={playerHud} className="player-view">
+      <GameHud
+        code={code}
+        role="player"
+        hud={playerHud}
+        connection={loadError ? "reconnecting" : "connected"}
+        playerName={st.myName}
+      />
 
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
@@ -158,7 +175,14 @@ export default function PlayerPage() {
             <summary>{t("Xem lại thẻ vai")}</summary>
             <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
           </details>
-        ) : <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+        ) : (
+          <div className="stack" style={st.publicState?.deadSeats.includes(st.mySeat) ? { filter: "saturate(0.5)", opacity: 0.88 } : undefined}>
+            {!st.guided && st.publicState && (
+              <MortalStatusBanner pub={st.publicState} mySeat={st.mySeat} seats={st.seats} />
+            )}
+            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+          </div>
+        )
       )}
 
       {dealt && !st.myRole && !st.guided && (
@@ -189,8 +213,60 @@ export default function PlayerPage() {
           {st.mySeat != null && <button className="btn ghost block" onClick={leave} disabled={busy}>{t("Rời ghế")}</button>}
         </div>
       )}
-    </div>
+    </GameShell>
   );
+}
+
+function MortalStatusBanner({ pub, mySeat, seats }: { pub: PublicGameState; mySeat: number; seats: Record<string, string> }) {
+  const t = useTranslate();
+  const isDead = pub.deadSeats.includes(mySeat);
+  const labelSeat = (s: number) => `${s} (${seats[String(s)] ?? `Ghế ${s}`})`;
+  const phaseText = pub.phase.kind === "night" ? t(`Đêm ${pub.phase.n}`) : t(`Ngày ${pub.phase.n}`);
+  const msg = formatPublicAnnouncement(pub.announcement, labelSeat, t);
+
+  return (
+    <section className="card stack" style={{ gap: 8 }} aria-live="polite">
+      <div className="row between">
+        <span className="tag">{phaseText}</span>
+        <span className="tag" data-status={isDead ? "dead" : "alive"}>
+          {isDead ? t("Đã tử vong") : t("Còn sống")}
+        </span>
+      </div>
+      {pub.phase.kind === "night" && pub.status === "playing" && (
+        <p className="small muted">{t("Đang trong ban đêm. Giữ im lặng và lắng nghe quản trò.")}</p>
+      )}
+      {msg && <p className="small">{msg}</p>}
+    </section>
+  );
+}
+
+function formatPublicAnnouncement(
+  ann: PublicAnnouncement | null,
+  labelSeat: (s: number) => string,
+  t: (text: string) => string,
+): string | null {
+  if (!ann) return null;
+  switch (ann.kind) {
+    case "win":
+      return t(ann.winner);
+    case "day_skip":
+      return t("Biểu quyết: không treo cổ ai.");
+    case "day_hang":
+      if (ann.revealedId === "idiot") return `${labelSeat(ann.seat)} — ${t("Kẻ khờ lật bài, không bị treo.")}`;
+      if (ann.revealedId === "prince") return `${labelSeat(ann.seat)} — ${t("Hoàng tử lật bài, không bị treo.")}`;
+      return `${t("Đã treo cổ")}: ${ann.diedSeats.map(labelSeat).join(", ")}`;
+    case "hunter":
+      if (ann.shotSeat == null) return t("Thợ săn không bắn ai.");
+      return `${t("Thợ săn bắn")}: ${ann.diedSeats.map(labelSeat).join(", ")}`;
+    case "night": {
+      const base = ann.deadSeats.length === 0
+        ? t("Đêm qua bình yên, không ai chết.")
+        : `${t("Đêm qua tử vong")}: ${ann.deadSeats.map(labelSeat).join(", ")}`;
+      if (ann.bearGrowl === true) return `${base} · ${t("🐻 Con gấu GẦM!")}`;
+      if (ann.bearGrowl === false) return `${base} · ${t("🐻 Con gấu im lặng.")}`;
+      return base;
+    }
+  }
 }
 
 function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: number }) {

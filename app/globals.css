@@ -441,3 +441,137 @@ summary:hover { color: var(--moon); }
   color: var(--text);
   font-size: .8rem;
 }
+
+/* SPEC-02: Scoped Game Shell & Blood Moon Day/Night HUD */
+.game-shell {
+  min-height: 100dvh;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  color: var(--text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.game-shell[data-phase="night"] {
+  --bg: #100D0D;
+  --panel: #1C1716;
+  --panel2: #271E1D;
+  --line: #51403B;
+  --text: #E4D8CA;
+  --muted: #B6A9A1;
+  --moon: #F4A497;
+  --moon-dim: #A63838;
+}
+
+.game-shell[data-phase="day"] {
+  --bg: #191914;
+  --panel: #242119;
+  --panel2: #302A1F;
+  --line: #5E503E;
+  --text: #F2E7D8;
+  --muted: #CFC0AB;
+  --moon: #D9BA89;
+  --moon-dim: #B49A70;
+}
+
+.game-shell[data-phase="finished"] {
+  --bg: #171312;
+  --panel: #231C19;
+  --line: #614B3F;
+}
+
+.game-shell[data-life="dead"] .role-panel {
+  filter: saturate(0.55);
+  opacity: 0.9;
+}
+
+.game-hud {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin-bottom: 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.game-hud-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px max(12px, env(safe-area-inset-left)) 10px max(12px, env(safe-area-inset-right));
+}
+
+.game-hud-brand,
+.game-hud-status,
+.game-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.game-hud-code {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 1rem;
+  color: var(--moon);
+}
+
+.game-hud-name {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-life-badge[data-life="alive"] {
+  color: #A4C7AC;
+  border-color: #46634D;
+}
+
+.game-life-badge[data-life="dead"] {
+  color: #D99A90;
+  border-color: #7A443E;
+  background: #2C1917;
+}
+
+.game-phase-badge[data-phase="night"] {
+  border-color: #A63838;
+  color: #F4C4BC;
+}
+
+.game-phase-badge[data-phase="day"] {
+  border-color: #B49A70;
+  color: #EBD4AE;
+}
+
+.game-conn[data-conn="connected"] {
+  color: #A4C7AC;
+}
+
+.game-conn[data-conn="reconnecting"],
+.game-conn[data-conn="error"] {
+  color: #F4A497;
+  border-color: #A63838;
+}
+
+.game-hud-exit {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (max-width: 520px) {
+  .game-hud-exit-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-shell {
+    transition: none;
+  }
+}
