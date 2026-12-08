@@ -35,7 +35,7 @@ try {
   const sound = page.getByRole("button", { name: "Phát tiếng sói tru" });
   await sound.click();
   await page.waitForFunction(() => !document.querySelector(".landing-sound audio").paused);
-  assert.equal(await sound.getAttribute("aria-pressed"), "true");
+  await sound.and(page.locator('[aria-pressed="true"]')).waitFor();
 
   for (const [label, path] of [["Giới thiệu", "/about"], ["Chức năng", "/features"], ["Hướng dẫn", "/how-to-play"], ["Ủng hộ", "/support"]]) {
     const link = page.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: label, exact: true });
