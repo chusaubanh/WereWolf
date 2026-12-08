@@ -1,65 +1,69 @@
 <p align="center">
-  <img src="app/icon.svg" alt="WereWolf Logo" width="84" height="84" />
+  <img src="app/icon.svg" alt="WereWolf logo" width="84" height="84" />
 </p>
 
 <h1 align="center">WereWolf — Table &amp; Phone</h1>
 
+<p align="center"><strong>English</strong> · <a href="README.vi.md">Tiếng Việt</a></p>
+
 <p align="center">
-  <strong>Đêm xuống. Đừng tin ai.</strong><br />
-  Ma Sói cho 3–20 người. Nhận vai trên điện thoại, tranh luận quanh bàn — không cần bài giấy.
+  <strong>Night falls. Trust no one.</strong><br />
+  Play Werewolf around the table with 3–20 people. Get your secret role, take night actions, and vote on your phone.
 </p>
 
 <p align="center">
-  <a href="https://were-wolf-oo.vercel.app/play"><strong>Chơi ngay</strong></a> ·
-  <a href="https://were-wolf-oo.vercel.app/about">Giới thiệu</a> ·
-  <a href="https://were-wolf-oo.vercel.app/features">Thư viện 30 thẻ vai</a> ·
-  <a href="https://were-wolf-oo.vercel.app/how-to-play">Hướng dẫn chơi</a> ·
-  <a href="https://were-wolf-oo.vercel.app/support">Ủng hộ tác giả</a>
+  <a href="https://were-wolf-oo.vercel.app/play"><strong>Play now</strong></a> ·
+  <a href="https://were-wolf-oo.vercel.app/about">About</a> ·
+  <a href="https://were-wolf-oo.vercel.app/features">Role library</a> ·
+  <a href="https://were-wolf-oo.vercel.app/how-to-play">How to play</a> ·
+  <a href="https://were-wolf-oo.vercel.app/support">Support the maker</a>
 </p>
 
 ---
 
-![Trang chủ WereWolf — Table & Phone](screenshots/01-landing-desktop.png)
+![WereWolf home page under a blood moon](screenshots/01-landing-desktop.png)
 
-## Trải nghiệm Ma Sói quanh bàn
+## Werewolf around the table
 
-**WereWolf** dành cho những buổi chơi Ma Sói trực tiếp. Cả bàn tranh luận với nhau, còn điện thoại giữ vai bí mật, nhận lượt ban đêm và gửi phiếu.
+WereWolf is built for in-person games. Everyone debates face to face. Their phones handle secret roles, night turns, and voting.
 
-- **Vào bàn bằng QR hoặc mã 4 ký tự.** Người chơi đặt tên, chọn ghế và chơi ngay trong trình duyệt.
-- **Bấm giữ để xem vai.** Mỗi người chỉ nhận thẻ của mình. Thẻ úp lại khi thả tay hoặc chuyển tab.
-- **30 vai, 5 bộ bài mẫu.** Quản trò có thể tăng giảm số lá từng vai và phối cả phe thứ ba cho bàn 3–20 người chơi.
-- **Quản trò dẫn từng lượt.** Ở chế độ thao tác trên điện thoại, quản trò gọi vai và mở lượt. Cả bàn dùng chung đồng hồ thảo luận và bỏ phiếu. Nguyên nhân bị loại nằm trong nhật ký riêng của quản trò.
-- **Tiếng Việt và tiếng Anh.** Người chơi chọn ngôn ngữ trên thiết bị của mình.
+- **Join by QR code or a four-character room code.** Players enter a name and choose a seat in their browser.
+- **Press and hold to reveal your role.** Each player can see their own card. Release the card or switch tabs to hide it.
+- **30 roles and five preset decks.** The host can adjust the number of each card and include third-faction roles.
+- **Host-led turns.** The host calls each role and opens its turn on players' phones. A shared timer keeps discussion and voting in sync. Only the host sees why a player was eliminated.
+- **English and Vietnamese.** Each player can choose their language on their own device.
 
-## Giao diện ứng dụng
+## Screenshots
 
-### Sảnh chờ &amp; Bảng điều khiển Quản trò
+The screenshots show the Vietnamese interface. Select **English** in the app to switch languages.
 
-| Sảnh chờ mời bạn &amp; chọn bộ bài | Bảng điều khiển Quản trò trong ván |
+### Host lobby and game controls
+
+| Share the room and choose a deck | Run the night phase |
 | :---: | :---: |
-| ![Sảnh chờ Quản trò](screenshots/04-host-lobby-desktop.png) | ![Bảng điều khiển Quản trò](screenshots/07-host-night-phase-desktop.png) |
+| ![Host lobby with a QR code, seats, and deck settings](screenshots/04-host-lobby-desktop.png) | ![Host controls during the first night](screenshots/07-host-night-phase-desktop.png) |
 
-### Trải nghiệm Người chơi trên điện thoại
+### Playing on your phone
 
-| Chọn ghế quanh bàn | Úp thẻ chống nhìn trộm | Bấm giữ để xem vai |
+| Choose a seat | Keep your card face down | Hold to reveal your role |
 | :---: | :---: | :---: |
-| ![Chọn ghế quanh bàn](screenshots/05-player-seat-mobile.png) | ![Thẻ vai trạng thái úp](screenshots/06a-player-role-hidden-mobile.png) | ![Thẻ vai khi lật xem](screenshots/06b-player-role-revealed-mobile.png) |
+| ![Player seat selection](screenshots/05-player-seat-mobile.png) | ![Face-down role card](screenshots/06a-player-role-hidden-mobile.png) | ![Werewolf role card revealed](screenshots/06b-player-role-revealed-mobile.png) |
 
-### Thư viện 30 thẻ vai &amp; Hướng dẫn
+### Role library and guide
 
-| Thư viện thẻ vai (lọc theo phe &amp; tìm kiếm) | Hướng dẫn chơi cho Quản trò &amp; Người chơi |
+| Search and filter the 30 role cards | Learn the flow for hosts and players |
 | :---: | :---: |
-| ![Thư viện 30 thẻ vai](screenshots/08-features-roles-desktop.png) | ![Hướng dẫn chơi](screenshots/09-how-to-play-desktop.png) |
+| ![Searchable role card library](screenshots/08-features-roles-desktop.png) | ![How-to-play guide](screenshots/09-how-to-play-desktop.png) |
 
-## Cách bắt đầu một ván chơi
+## Start a game
 
-1. **Quản trò** truy cập **[were-wolf-oo.vercel.app/play](https://were-wolf-oo.vercel.app/play)** và chọn **Tạo phòng**.
-2. **Người chơi** quét mã QR hoặc nhập mã phòng 4 ký tự, đặt tên hiển thị và chọn ghế trống quanh bàn.
-3. **Quản trò** chọn bộ bài mẫu (hoặc tự chỉnh 30 vai trò) rồi nhấn **Chia vai ngẫu nhiên**.
-4. Cả bàn bắt đầu **Đêm 1**, nhắm mắt lắng nghe quản trò gọi vai và tranh luận vào ban ngày.
+1. The host opens [WereWolf](https://were-wolf-oo.vercel.app/play) and creates a room.
+2. Players scan the QR code or enter the room code, type their names, and choose seats.
+3. The host chooses a preset or builds a custom deck, then deals roles.
+4. The host starts the first night and calls each role. When day breaks, the table debates in person and votes on their phones.
 
-## Ủng hộ &amp; Ghi nhận
+## Support and credits
 
-Nếu **WereWolf** đã góp phần tạo nên một buổi tối vui vẻ cùng bạn bè, bạn có thể ghé trang **[Ủng hộ tác giả](https://were-wolf-oo.vercel.app/support)** để mời tác giả một ly cà phê hoặc gửi góp ý cải thiện.
+If WereWolf has made your game night more fun, you can [buy the maker a coffee or share feedback](https://were-wolf-oo.vercel.app/support).
 
-Tiếng sói tru được biên tập từ bản ghi thuộc phạm vi công cộng của *U.S. Fish and Wildlife Service* ([Bản ghi gốc](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg)).
+The wolf howl was edited from a public-domain recording by the U.S. Fish and Wildlife Service. [Original recording](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg).
