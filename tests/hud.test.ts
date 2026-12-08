@@ -87,3 +87,5 @@ const makePub = (gameNo: number, publicRevision: number, overrides: Partial<Publ
 }
 
 console.log("PASS hud tests: phase mapping, dead overlay, host counts, and monotonic snapshot guard");
+assert.equal(shouldAcceptPublicSnapshot({ gameNo: 1, status: "lobby" }, { gameNo: 1, status: "dealt", publicState: makePub(1, 5) }), false);
+assert.equal(shouldAcceptPublicSnapshot({ gameNo: 1, status: "lobby" }, { gameNo: 2, status: "dealt", publicState: makePub(2, 0) }), true);

@@ -1,5 +1,6 @@
 // Logic ván chơi thuần (không I/O) — chạy trên máy quản trò.
 import { NIGHT_STEPS, ROLES, type NightStep, type RoleId } from "./roles.ts";
+import type { StoryFact } from "./recap.ts";
 
 export type Phase = { kind: "night" | "day"; n: number };
 
@@ -41,6 +42,7 @@ export interface GameState {
   pendingHunter: boolean;
   dayVoteDone: boolean;
   winner: string | null;
+  manualDeferredWinner?: string;
   announce?: string;
 }
 
@@ -194,36 +196,49 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
 }
 
 /** Tính kết quả đêm. notes = sự kiện bí mật cho quản trò (hoá Sói, Già làng…). */
-export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: number[]; notes: string[] } {
-  if (g.phase.kind !== "night" || g.pendingHunter || g.winner) return { g, died: [], notes: [] };
+type NightEffect = Extract<StoryFact, { kind: "nightOutcome" }> | { kind: "resolvedDeath"; seat: number; cause: string };
+
+export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: number[]; notes: string[]; outcomes: NightEffect[] } {
+  if (g.phase.kind !== "night" || g.pendingHunter || g.winner) return { g, died: [], notes: [], outcomes: [] };
   const t = validTonight(g, roles);
   const save = t.save;
   let state: GameState = { ...g, cubRage: false, converted: [...g.converted] };
   const died: number[] = [];
   const notes: string[] = [];
+  const outcomes: NightEffect[] = [];
   const doKill = (s: number, cause: string) => {
     const r = kill(state, roles, s, cause);
     state = r.g;
     died.push(...r.died);
+    for (const seat of r.died) outcomes.push({ kind: "resolvedDeath", seat, cause: state.dead[String(seat)] });
   };
 
   const victims = [t.wolf, t.wolf2].filter((v): v is number => v != null);
   victims.forEach((v, idx) => {
     if (!isAlive(state, v)) return;
-    if (t.guard === v) return notes.push(`Bảo vệ đã chặn Sói cắn ghế ${v}`);
-    if (idx === 0 && save) return notes.push(`Phù thủy đã cứu ghế ${v}`);
+    if (t.guard === v) {
+      outcomes.push({ kind: "nightOutcome", outcome: "guarded", seat: v });
+      return notes.push(`Bảo vệ đã chặn Sói cắn ghế ${v}`);
+    }
+    if (idx === 0 && save) {
+      outcomes.push({ kind: "nightOutcome", outcome: "saved", seat: v });
+      return notes.push(`Phù thủy đã cứu ghế ${v}`);
+    }
     const id = roles[String(v)];
     if (idx === 0 && t.curse && !state.alphaUsed) {
       state.alphaUsed = true;
       if (!state.converted.includes(v)) state.converted.push(v);
+      outcomes.push({ kind: "nightOutcome", outcome: "converted", seat: v });
       return notes.push(`🌑 Ghế ${v} bị Sói nguyền — hoá thành Sói (chạm báo cho họ)`);
     }
     if (id === "cursed" && !state.converted.includes(v)) {
       state.converted.push(v);
+      outcomes.push({ kind: "nightOutcome", outcome: "converted", seat: v });
       return notes.push(`🩸 Bán Sói ở ghế ${v} bị cắn và hoá Sói. Hãy báo riêng cho họ.`);
     }
     if (hasRolePower(state, roles, v, "elder") && !state.elderHit) {
       state.elderHit = true;
+      outcomes.push({ kind: "nightOutcome", outcome: "elder", seat: v });
       return notes.push(`👴 Già làng ghế ${v} chịu được lần cắn đầu`);
     }
     doKill(v, "Bị Sói cắn");
@@ -248,7 +263,7 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
     guardLast: t.guard,
     phase: { kind: "day", n: g.phase.n },
   };
-  return { g: state, died, notes };
+  return { g: state, died, notes, outcomes };
 }
 
 /** Treo cổ, có xét Kẻ khờ / Hoàng tử / Kẻ chán đời. */
@@ -263,9 +278,11 @@ export function hang(g: GameState, roles: Roles, s: number): { g: GameState; die
     };
   }
   const r = kill(g, roles, s, "Bị treo cổ");
-  if (id === "tanner") return { ...r, winner: "🥀 Kẻ chán đời thắng (bị treo cổ)!" };
+  if (id === "tanner") return { ...r, winner: TANNER_WIN };
   return r;
 }
+
+export const TANNER_WIN = "🥀 Kẻ chán đời thắng (bị treo cổ)!";
 
 export function startNight(g: GameState): GameState {
   if (g.phase.kind !== "day" || !g.dayVoteDone || g.pendingHunter || g.winner) return g;

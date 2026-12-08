@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>Night falls. Trust no one.</strong><br />
-  Play Werewolf around the table with 3–20 people. Get your secret role, take night actions, and vote on your phone.
+  Play Werewolf around the table with 3–20 people. Keep your role secret on your phone.
 </p>
 
 <p align="center">
@@ -25,12 +25,14 @@
 
 ## Werewolf around the table
 
-WereWolf is built for in-person games. Everyone debates face to face. Their phones handle secret roles, night turns, and voting.
+WereWolf is built for in-person games. Everyone debates face to face and uses a phone to read their secret role.
 
 - **Join by QR code or a four-character room code.** Players enter a name and choose a seat in their browser.
 - **Press and hold to reveal your role.** Each player can see their own card. Release the card or switch tabs to hide it.
-- **30 roles and five preset decks.** The host can adjust the number of each card and include third-faction roles.
-- **Host-led turns.** The host calls each role and opens its turn on players' phones. A shared timer keeps discussion and voting in sync. Only the host sees why a player was eliminated.
+- **30 roles and five preset decks.** Preview a preset or build a deck role by role. The lobby checks the card count and game mode against the seated players before dealing.
+- **Manual play.** Vote around the table. The host records the decision or counts votes, previews the outcome in private, and publishes who was eliminated.
+- **See how it ended.** When the host publishes the end of a Manual game, seated players see every role card and the recorded story. Start another game with the same room and seats.
+- **Guided play.** Supported roles take their turns on their phones. Timers synchronize discussion and voting.
 - **English and Vietnamese.** Each player can choose their language on their own device.
 
 ## Screenshots
@@ -60,7 +62,7 @@ The screenshots show the Vietnamese interface. Select **English** in the app to 
 1. The host opens [WereWolf](https://were-wolf-oo.vercel.app/play) and creates a room.
 2. Players scan the QR code or enter the room code, type their names, and choose seats.
 3. The host chooses a preset or builds a custom deck, then deals roles.
-4. The host starts the first night and calls each role. When day breaks, the table debates in person and votes on their phones.
+4. The host calls each role at night. When day breaks, the table debates and votes in person in Manual mode or votes on their phones in Guided mode.
 
 ## Support and credits
 

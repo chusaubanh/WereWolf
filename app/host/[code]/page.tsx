@@ -7,12 +7,16 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, ClipboardList, Copy, Moon, Sun, UsersRound } from "lucide-react";
 import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
-import { RoleGlyph } from "@/components/RoleGlyph";
 import { GuidedHost } from "@/components/GuidedRoom";
 import { GameHud, GameShell } from "@/components/GameHud";
 import { ManualHost } from "@/components/ManualHost";
-import { GUIDED_ROLES, type Guided } from "@/lib/guided";
+import { FinishedGame } from "@/components/FinishedGame";
+import { DeckBuilder } from "@/components/DeckBuilder";
+import type { Guided } from "@/lib/guided";
 import { toHostHudState } from "@/lib/hud";
+import type { DayDecision, DayDraft, DayReview } from "@/lib/manual-day";
+import type { FinishedGameSnapshot } from "@/lib/recap";
+import type { LobbyDeck } from "@/lib/deck";
 import type {
   ManualNightDraft,
   ManualNightPreview,
@@ -25,16 +29,9 @@ import {
   GENERAL_RULES,
   MAX_PLAYERS,
   NIGHT_STEPS,
-  PRESETS,
   ROLE_ORDER,
   ROLES,
   TEAM_LABEL,
-  TEAM_SHORT,
-  changeDeckRole,
-  resizeDeck,
-  total,
-  validate,
-  type Composition,
   type NightStep,
   type RoleId,
   type Team,
@@ -69,6 +66,7 @@ interface RoomMeta {
   roles: Roles | null;
   gameNo: number;
   createdAt: number;
+  lobbyDeck?: LobbyDeck;
 }
 type Seats = Record<string, string>;
 type Game = GameState;
@@ -86,7 +84,10 @@ export default function HostPage() {
   const [guided, setGuided] = useState<{ state: Guided; serverNow: number } | null>(null);
   const [manualV2, setManualV2] = useState(false);
   const [manualDraft, setManualDraft] = useState<ManualNightDraft | null>(null);
+  const [dayDraft, setDayDraft] = useState<DayDraft | null>(null);
   const [publicState, setPublicState] = useState<PublicGameState | null>(null);
+  const [finished, setFinished] = useState<FinishedGameSnapshot | null>(null);
+  const [finishReview, setFinishReview] = useState<FinishedGameSnapshot | null>(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [gameRevision, setGameRevision] = useState(0);
   const [realtimeUrl, setRealtimeUrl] = useState<string>();
@@ -142,7 +143,10 @@ export default function HostPage() {
           guided?: Guided;
           manualV2?: boolean;
           manualDraft?: ManualNightDraft | null;
+          dayDraft?: DayDraft;
           publicState?: PublicGameState | null;
+          finished?: FinishedGameSnapshot;
+          finishReview?: FinishedGameSnapshot;
           serverNow: number;
           realtimeUrl?: string;
         }>(
@@ -159,7 +163,10 @@ export default function HostPage() {
         setGuided(r.guided ? { state: r.guided, serverNow: r.serverNow } : null);
         setManualV2(Boolean(r.manualV2));
         setGameRevision(r.gameRevision);
+        setDayDraft(r.dayDraft ?? null);
         setPublicState(r.publicState ?? null);
+        setFinished(r.finished?.gameNo === r.room.gameNo ? r.finished : null);
+        setFinishReview(r.finishReview?.gameNo === r.room.gameNo ? r.finishReview : null);
         if (r.manualV2 && r.game) {
           progress.current = null;
           setGame(normalize(r.game));
@@ -236,21 +243,46 @@ export default function HostPage() {
     }
   }
 
+  async function deckRequest<T>(body: Record<string, unknown>, retry = false): Promise<T> {
+    const payload = { code, gameNo: room?.gameNo, ...body };
+    const send = () => api<T>("POST", token ?? "", payload);
+    try {
+      const result = await send().catch(async (error: unknown) => {
+        if (!retry || (error instanceof ApiError && error.status < 500)) throw error;
+        await load();
+        return send();
+      });
+      if (body.action === "deal" || body.action === "updateDeck") await load();
+      return result;
+    } catch (error) {
+      await load();
+      throw error;
+    }
+  }
+
   async function reset() {
     if (confirm(t("Kết thúc ván này và quay về sảnh? Người chơi giữ nguyên ghế."))) await act({ action: "reset" });
   }
 
-  async function manualPost<T>(body: Record<string, unknown>): Promise<T | null> {
+  async function rematch() {
+    if (!confirm(t("Về sảnh chơi ván mới? Tổng kết ván này sẽ đóng. Mọi người giữ nguyên ghế và mã phòng."))) return;
+    const result = await manualPost<{ ok: boolean }>({ action: "rematch", opId: `rematch-${gameRevision}` }, true);
+    if (result) await load(true);
+  }
+
+  async function manualPost<T>(body: Record<string, unknown>, retryPublication = false): Promise<T | null> {
     if (!token || !room) return null;
     setManualBusy(true);
     setErr("");
+    const payload = { code, gameNo: room.gameNo, gameRevision, ...body };
+    const send = () => api<T>("POST", token, payload);
     try {
-      const res = await api<T>("POST", token, {
-        code,
-        gameNo: room.gameNo,
-        gameRevision,
-        ...body,
+      const res = await send().catch(async (error: unknown) => {
+        if (!retryPublication || (error instanceof ApiError && error.status < 500)) throw error;
+        await load(true);
+        return send();
       });
+      ++request.current;
       return res;
     } catch (e) {
       setErr((e as Error).message);
@@ -294,34 +326,46 @@ export default function HostPage() {
       setGameRevision(res.gameRevision);
       setPublicState(res.publicState);
       setManualDraft(null);
+      if (res.game.winner) await load(true);
     }
   }
 
-  async function handleManualPublishDay(seat: number | null) {
-    const opId = crypto.randomUUID?.() ?? String(Date.now());
-    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState }>({
-      action: "manualPublishDay",
-      seat,
-      opId,
+  async function handleSaveDay(decision: DayDecision, revision: number) {
+    const res = await manualPost<{ draft: DayDraft }>({
+      action: "manualSaveDay",
+      draftRevision: revision,
+      decision,
     });
+    if (res) setDayDraft(res.draft);
+    return res?.draft ?? null;
+  }
+
+  async function handleDayPreview(input: { draftRevision: number } | { seat: number | null }) {
+    const res = await manualPost<{ review: DayReview }>({
+      action: "seat" in input ? "manualPreviewHunter" : "manualPreviewDay",
+      ...input,
+    });
+    return res?.review ?? null;
+  }
+
+  async function handleDayPublish(kind: "day" | "hunter" | "finish", review?: DayReview) {
+    const action = { day: "manualPublishDay", hunter: "manualResolveHunter", finish: "manualPublishFinish" }[kind];
+    const res = await manualPost<{ game: Game; gameRevision: number; dayDraft: DayDraft | null; publicState: PublicGameState; finished?: FinishedGameSnapshot }>({
+      action,
+      opId: review?.reference ?? `finish-${gameRevision}`,
+      ...(review && { reference: review.reference, seat: review.seat, draftRevision: review.draftRevision }),
+    }, true);
     if (res?.game) {
       setGame(normalize(res.game));
       setGameRevision(res.gameRevision);
       setPublicState(res.publicState);
-    }
-  }
-
-  async function handleManualResolveHunter(seat: number | null) {
-    const opId = crypto.randomUUID?.() ?? String(Date.now());
-    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState }>({
-      action: "manualResolveHunter",
-      seat,
-      opId,
-    });
-    if (res?.game) {
-      setGame(normalize(res.game));
-      setGameRevision(res.gameRevision);
-      setPublicState(res.publicState);
+      setDayDraft(res.dayDraft);
+      if (res.finished) {
+        setFinished(res.finished);
+        setFinishReview(null);
+      } else if (res.game.winner) {
+        await load(true);
+      }
     }
   }
 
@@ -350,6 +394,7 @@ export default function HostPage() {
       setGame(normalize(res.game));
       setGameRevision(res.gameRevision);
       if (res.publicState) setPublicState(res.publicState);
+      if (res.game.winner) await load(true);
       return true;
     }
     return false;
@@ -425,27 +470,35 @@ export default function HostPage() {
         </div>
       )}
       {room.status === "lobby" ? (
-        <Lobby room={room} seats={seats} act={act} />
+        <Lobby room={room} seats={seats} act={act} deckRequest={deckRequest} />
       ) : guided && game && room.roles ? (
         <GuidedHost key={room.gameNo} state={guided.state} serverNow={guided.serverNow} game={game} seats={seats} roles={room.roles}
           next={(turn) => act({ action: "guidedNext", turn })} reset={() => void reset()} />
+      ) : manualV2 && finished?.gameNo === room.gameNo && publicState?.status === "finished" ? (
+        <FinishedGame key={`finished-${room.gameNo}`} snapshot={finished}>
+          <button type="button" className="btn primary" disabled={manualBusy} onClick={() => void rematch()}>{t("Chơi ván mới")}</button>
+        </FinishedGame>
+      ) : manualV2 && game?.winner && !game.pendingHunter && finishReview?.gameNo === room.gameNo ? (
+        <FinishedGame key={`review-${room.gameNo}`} snapshot={finishReview} preview>
+          <button type="button" className="btn danger" disabled={manualBusy} onClick={() => void handleDayPublish("finish")}>{t("Công bố kết quả & mở toàn bộ bài")}</button>
+        </FinishedGame>
       ) : manualV2 && game && room.roles ? (
         <ManualHost
           key={room.gameNo}
-          code={room.code}
-          gameNo={room.gameNo}
           gameRevision={gameRevision}
           roles={room.roles}
           seats={seats}
           game={game}
           draft={manualDraft}
+          dayDraft={dayDraft}
           publicState={publicState}
           busy={manualBusy}
           onRecord={handleManualRecord}
           onPreview={handleManualPreview}
           onPublishNight={handleManualPublishNight}
-          onPublishDay={handleManualPublishDay}
-          onResolveHunter={handleManualResolveHunter}
+          onSaveDay={handleSaveDay}
+          onDayPreview={handleDayPreview}
+          onDayPublish={handleDayPublish}
           onStartNight={handleManualStartNight}
           onOverride={handleManualOverride}
           onReset={() => void reset()}
@@ -468,61 +521,28 @@ export default function HostPage() {
 }
 
 /* ------------------------------------------------------------------ */
-type DeckDraft = { composition: Composition; size: number };
-const DECK_TEAMS: Team[] = ["village", "wolf", "solo"];
-
 function Lobby({
   room,
   seats,
   act,
+  deckRequest,
 }: {
   room: RoomMeta;
   seats: Seats;
   act: (b: Record<string, unknown>) => Promise<boolean>;
+  deckRequest: <T>(b: Record<string, unknown>, retry?: boolean) => Promise<T>;
 }) {
   const t = useTranslate();
   const [qr, setQr] = useState("");
   const [url, setUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
-  const seated = Object.keys(seats).length;
-  const [presetId, setPresetId] = useState(PRESETS[0].id);
-  const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
-  const [draft, setDraft] = useState<DeckDraft | null>(null);
-  const [team, setTeam] = useState<Team>("wolf");
-  const draftKey = `masoi:deck:${room.code}:${room.createdAt}`;
-  const deckSize = seated || room.seatCount;
-  const comp = draft ? resizeDeck(draft.composition, draft.size, deckSize) : preset.make(deckSize);
-  const { errors, warnings } = validate(comp, deckSize);
-  const inDeck = ROLE_ORDER.filter((id) => (comp[id] ?? 0) > 0);
-  const roleCount = total(comp);
-  const [dealing, setDealing] = useState(false);
-  const [guidedMode, setGuidedMode] = useState(false);
-  const [discussionMinutes, setDiscussionMinutes] = useState<3 | 5>(3);
-  const supportsGuided = ROLE_ORDER.every((id) => !comp[id] || GUIDED_ROLES.includes(id));
-  const useGuided = guidedMode && supportsGuided;
+  const seated = room.lobbyDeck?.eligibleSeats ?? 0;
 
   useEffect(() => {
-    const saved = safeGet("masoi:preset");
-    if (saved && PRESETS.some((p) => p.id === saved)) setPresetId(saved);
-    if (safeGet("masoi:discussionMinutes") === "5") setDiscussionMinutes(5);
-    const u = `${location.origin}/p/${room.code}`;
-    setUrl(u);
-    QRCode.toDataURL(u, { margin: 4, width: 360 }).then(setQr).catch(() => {});
+    const link = `${location.origin}/p/${room.code}`;
+    setUrl(link);
+    QRCode.toDataURL(link, { margin: 4, width: 360 }).then(setQr).catch(() => {});
   }, [room.code]);
-
-  useEffect(() => {
-    try {
-      const saved = safeGet(draftKey);
-      setDraft(saved ? JSON.parse(saved) as DeckDraft | null : null);
-    } catch {
-      setDraft(null);
-    }
-  }, [draftKey]);
-
-  const saveDraft = (next: DeckDraft | null) => {
-    setDraft(next);
-    safeSet(draftKey, JSON.stringify(next));
-  };
 
   return (
     <div className="lobby-layout">
@@ -573,159 +593,9 @@ function Lobby({
         />
       </section>
 
-      <section className="card stack lobby-deck">
-        <div className="stack deck-intro">
-          <h2>{t("Chọn bộ bài")}</h2>
-          <div className="chips">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                className={`chip ${p.id === presetId && !draft ? "on" : ""}`}
-                aria-pressed={p.id === presetId && !draft}
-                onClick={() => {
-                  setPresetId(p.id);
-                  safeSet("masoi:preset", p.id);
-                  saveDraft(null);
-                }}
-              >
-                {t(p.name)}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`chip ${draft ? "on" : ""}`}
-              aria-pressed={!!draft}
-              onClick={() => {
-                if (draft) return;
-                setTeam("wolf");
-                saveDraft({ composition: comp, size: deckSize });
-              }}
-            >
-              {t("Tự chỉnh vai")}
-            </button>
-          </div>
-          <p className="small muted deck-description">
-            {draft ? t("Dùng + và − để chỉnh số lá. Khi bộ đã đủ, thêm vai đặc biệt sẽ thay một Dân làng nếu còn.") : t(preset.desc)}
-          </p>
-        </div>
-        <section className="stack deck-section">
-          <div className="row between">
-            <h3>{seated ? t(`Bộ vai cho ${seated} người`) : t(`Bộ vai dự kiến cho ${deckSize} ghế`)}</h3>
-            <b className="small deck-count" role="status" aria-label={t("Tổng vai")}>{roleCount} / {deckSize}</b>
-          </div>
-          {draft ? (
-            <Tabs.Root className="stack deck-editor" value={team} onValueChange={(value) => setTeam(value as Team)}>
-              <Tabs.List className="chips" aria-label={t("Chọn phe để chỉnh vai")}>
-                {DECK_TEAMS.map((group) => {
-                  const count = inDeck.filter((id) => ROLES[id].team === group).reduce((sum, id) => sum + (comp[id] ?? 0), 0);
-                  return (
-                    <Tabs.Trigger key={group} value={group} className={`chip ${team === group ? "on" : ""}`}>
-                      {t(TEAM_LABEL[group])} <span className="deck-team-count">{count}</span>
-                    </Tabs.Trigger>
-                  );
-                })}
-              </Tabs.List>
-              {DECK_TEAMS.map((group) => (
-                <Tabs.Content key={group} value={group}>
-                  <ul className="deck-roles">
-                    {ROLE_ORDER.filter((id) => ROLES[id].team === group).map((id) => (
-                      <RoleCountRow
-                        key={id}
-                        id={id}
-                        n={comp[id] ?? 0}
-                        onChange={(delta) => saveDraft({ composition: changeDeckRole(comp, deckSize, id, delta), size: deckSize })}
-                      />
-                    ))}
-                  </ul>
-                </Tabs.Content>
-              ))}
-            </Tabs.Root>
-          ) : (
-            <ul className="deck-roles">
-              {inDeck.map((id) => <RoleCountRow key={id} id={id} n={comp[id] ?? 0} />)}
-            </ul>
-          )}
-          {seated === 0 && <div className="error">{t("Cần ít nhất 3 người đã ngồi ghế.")}</div>}
-          {errors.map((e) => <div key={e} className="error">{t(e)}</div>)}
-          {seated > 0 && warnings.map((w) => <div key={w} className="warn">{t(w)}</div>)}
-        </section>
-        <section className="stack deck-section">
-          <h3>{t("Cách chơi")}</h3>
-          <div className="chips" role="radiogroup" aria-label={t("Chọn chế độ chơi")}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!useGuided}
-              className={`chip ${!useGuided ? "on" : ""}`}
-              onClick={() => setGuidedMode(false)}
-            >
-              {t("Quản trò điều hành trực tiếp")}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={useGuided}
-              disabled={!supportsGuided}
-              className={`chip ${useGuided ? "on" : ""}`}
-              onClick={() => setGuidedMode(true)}
-            >
-              {t("Thao tác trên điện thoại")}
-            </button>
-          </div>
-          <p className="small muted">
-            {useGuided
-              ? t("Điện thoại tự gọi từng lượt và nhận phiếu bầu.")
-              : t("Người chơi nhận vai trên điện thoại; quản trò gọi lượt, ghi nhận và công bố kết quả.")}
-          </p>
-          {!supportsGuided && <p className="small muted">{t("Bộ vai này có vai cần quản trò nhập kết quả.")}</p>}
-          {useGuided && <label className="guided-field">{t("Thời gian thảo luận") + " "}<select value={discussionMinutes} onChange={(event) => {
-              const minutes = event.target.value === "5" ? 5 : 3;
-              setDiscussionMinutes(minutes);
-              safeSet("masoi:discussionMinutes", String(minutes));
-            }}>
-              <option value={3}>{t("3 phút")}</option>
-              <option value={5}>{t("5 phút")}</option>
-            </select>
-          </label>}
-          <button
-            className="btn primary block"
-            disabled={seated < 3 || errors.length > 0 || dealing}
-            onClick={async () => {
-              if (!confirm(t(`Chia vai cho ${seated} người? Sau khi chia sẽ khoá phòng.`))) return;
-              setDealing(true);
-              await act({ action: "deal", composition: comp, mode: useGuided ? "guided" : "manual", discussionMinutes });
-              setDealing(false);
-            }}
-          >
-            {dealing ? t("Đang chia…") : t("Chia vai ngẫu nhiên")}
-          </button>
-        </section>
-      </section>
+      {room.lobbyDeck && <DeckBuilder key={`${room.code}:${room.gameNo}`} server={room.lobbyDeck} seatCount={room.seatCount} request={deckRequest}
+        legacyKey={`masoi:deck:${room.code}:${room.createdAt}`} gameNo={room.gameNo} />}
     </div>
-  );
-}
-
-function RoleCountRow({ id, n, onChange }: { id: RoleId; n: number; onChange?: (delta: -1 | 1) => void }) {
-  const t = useTranslate();
-  const role = ROLES[id];
-  const name = t(role.name);
-  return (
-    <li>
-      <div className="deck-role-copy" data-team={role.team}>
-        <RoleGlyph id={id} />
-        <div className="deck-role-label"><b>{name}</b>
-          {!onChange && <span className={`tag ${role.team}`}>{t(TEAM_SHORT[role.team])}</span>}
-        </div>
-        {onChange && <p className="small muted">{t(role.short)}</p>}
-      </div>
-      {onChange ? (
-        <div className="stepper" role="group" aria-label={name}>
-          <button type="button" onClick={() => onChange(-1)} aria-label={t(`Giảm vai ${name}`)} disabled={n <= 0}>−</button>
-          <span>{n}</span>
-          <button type="button" onClick={() => onChange(1)} aria-label={t(`Thêm vai ${name}`)} disabled={n >= role.max}>+</button>
-        </div>
-      ) : <b className="deck-count">×{n}</b>}
-    </li>
   );
 }
 

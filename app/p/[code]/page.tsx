@@ -7,6 +7,8 @@ import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
 import { GuidedPlayer } from "@/components/GuidedRoom";
 import { GameHud, GameShell } from "@/components/GameHud";
+import { FinishedGame } from "@/components/FinishedGame";
+import type { FinishedGameSnapshot } from "@/lib/recap";
 import type { GuidedView } from "@/lib/guided";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
@@ -23,6 +25,7 @@ interface PlayerState {
   myRole: RoleId | null;
   guided?: GuidedView;
   publicState?: PublicGameState | null;
+  finished?: FinishedGameSnapshot;
   realtimeUrl?: string;
 }
 
@@ -77,7 +80,7 @@ export default function PlayerPage() {
     setErr("");
     safeSet("masoi:name", name.trim());
     try {
-      await api("POST", token, { action: "seat", code, seat, name });
+      await api("POST", token, { action: "seat", code, gameNo: st?.gameNo, seat, name });
       await load();
     } catch (e) {
       setErr((e as Error).message);
@@ -91,7 +94,7 @@ export default function PlayerPage() {
     setBusy(true);
     setErr("");
     try {
-      await api("POST", token, { action: "leave", code });
+      await api("POST", token, { action: "leave", code, gameNo: st?.gameNo });
       await load();
     } catch (e) {
       setErr((e as Error).message);
@@ -148,6 +151,9 @@ export default function PlayerPage() {
   </div></>;
 
   const dealt = st.status === "dealt";
+  const ended = dealt && st.publicState?.status === "finished";
+  const recap = ended && st.publicState && st.finished?.gameNo === st.gameNo
+    && st.finished.publicRevision === st.publicState.publicRevision ? st.finished : null;
   const playerHud = toPlayerHudState({
     status: st.status,
     gameNo: st.gameNo,
@@ -169,7 +175,14 @@ export default function PlayerPage() {
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
       {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
-      {dealt && st.myRole && st.mySeat != null && (
+      {recap && <FinishedGame key={recap.gameNo} snapshot={recap} />}
+      {ended && !recap && (
+        <section className="card stack">
+          <h1>{t("Ván chơi kết thúc")}</h1>
+          {st.mySeat !== null && <button type="button" className="btn" onClick={() => void load()}>{t("Thử tải lại")}</button>}
+        </section>
+      )}
+      {!ended && dealt && st.myRole && st.mySeat != null && (
         st.guided && st.guided.stage !== "ready" ? (
           <details className="card">
             <summary>{t("Xem lại thẻ vai")}</summary>
@@ -185,7 +198,7 @@ export default function PlayerPage() {
         )
       )}
 
-      {dealt && !st.myRole && !st.guided && (
+      {!ended && dealt && !st.myRole && !st.guided && (
         <div className="card center">
           <h1>{t("Ván đang diễn ra")}</h1>
           <p className="muted">{t("Bạn chưa có ghế trong ván này. Chờ quản trò mở ván mới nhé.")}</p>
@@ -249,15 +262,8 @@ function formatPublicAnnouncement(
   switch (ann.kind) {
     case "win":
       return t(ann.winner);
-    case "day_skip":
-      return t("Biểu quyết: không treo cổ ai.");
-    case "day_hang":
-      if (ann.revealedId === "idiot") return `${labelSeat(ann.seat)} — ${t("Kẻ khờ lật bài, không bị treo.")}`;
-      if (ann.revealedId === "prince") return `${labelSeat(ann.seat)} — ${t("Hoàng tử lật bài, không bị treo.")}`;
-      return `${t("Đã treo cổ")}: ${ann.diedSeats.map(labelSeat).join(", ")}`;
-    case "hunter":
-      if (ann.shotSeat == null) return t("Thợ săn không bắn ai.");
-      return `${t("Thợ săn bắn")}: ${ann.diedSeats.map(labelSeat).join(", ")}`;
+    case "deaths":
+      return `${t("Đã tử vong")}: ${ann.deadSeats.map(labelSeat).join(", ")}`;
     case "night": {
       const base = ann.deadSeats.length === 0
         ? t("Đêm qua bình yên, không ai chết.")

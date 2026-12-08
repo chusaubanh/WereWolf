@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useTranslate } from "@/components/Language";
 import { GUIDED_ROLES } from "@/lib/guided";
+import { searchable } from "@/lib/translate";
 import { PRESETS, ROLES, ROLE_ORDER, TEAM_LABEL, type RoleId, type Team } from "@/lib/roles";
 
 function PlayActions() {
@@ -57,7 +58,7 @@ export function AboutPage() {
         <h2 id="deck-editor">{t("Tự chỉnh bộ vai")}</h2>
         <div className="info-reading">
           <p>{t(`Có ${ROLE_ORDER.length} vai và ${PRESETS.length} bộ mẫu. Quản trò có thể tăng giảm Sói, thêm phe thứ ba và kiểm tra tổng số lá trước khi chia.`)}</p>
-          <p>{t("Khi có người vào hoặc rời bàn, app điều chỉnh số Dân làng và giữ các vai đặc biệt đã chọn.")}</p>
+          <p>{t("Khi có người vào hoặc rời bàn, sảnh báo số lá thiếu hoặc thừa để quản trò điều chỉnh.")}</p>
           <ul className="info-presets">{PRESETS.map(preset => <li key={preset.id}>{t(preset.name)}</li>)}</ul>
         </div>
         <img className="info-screenshot" src="/guide/deck-editor.webp" width={765} height={803} loading="lazy" alt={t("Màn hình tự chỉnh bộ vai của quản trò")} />
@@ -88,7 +89,6 @@ export function AboutPage() {
 const featuredRoles: RoleId[] = ["wolfchief", "cursed", "seer", "guard"];
 const roleCatalog = [...featuredRoles, ...ROLE_ORDER.filter(id => !featuredRoles.includes(id))];
 const factions: (Team | "all")[] = ["all", "village", "wolf", "solo"];
-const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
 
 export function RolesPage() {
   const t = useTranslate();
@@ -172,8 +172,16 @@ export function HowToPlayPage() {
         <div className="info-reading">
           <h3>{t("Quản trò")}</h3>
           <p>{t("Tạo phòng, đặt số ghế và gửi QR hoặc mã phòng. Khi mọi người đã ngồi, chọn bộ mẫu hoặc tự chỉnh vai rồi chia bài.")}</p>
+          <p>{t("Khi số ghế có người thay đổi, chỉnh số lá cho khớp và xem lại cảnh báo trước khi xác nhận chia bài.")}</p>
           <h3>{t("Người chơi")}</h3>
           <p>{t("Đặt tên, nhập mã 4 ký tự hoặc quét QR và chọn ghế tương ứng với chỗ ngồi. Sau khi chia bài, bấm giữ thẻ để xem vai riêng.")}</p>
+        </div>
+      </section>
+      <section className="info-section" aria-labelledby="table-vote">
+        <h2 id="table-vote">{t("Bỏ phiếu quanh bàn")}</h2>
+        <div className="info-reading">
+          <p>{t("Trong chế độ quản trò, cả bàn tranh luận và bỏ phiếu trực tiếp. Quản trò có thể ghi quyết định của cả bàn hoặc nhập số phiếu từng ghế.")}</p>
+          <p>{t("Quản trò xem trước kết quả trên máy riêng rồi công bố ai bị loại. Điện thoại người chơi chỉ nhận kết quả đã công bố.")}</p>
         </div>
       </section>
       <section className="info-section info-round" aria-labelledby="round-title">
@@ -193,6 +201,9 @@ export function HowToPlayPage() {
       </section>
       <section className="info-section info-faq" aria-labelledby="faq-title">
         <h2 id="faq-title">{t("Câu hỏi thường gặp")}</h2>
+        <details><summary>{t("Khi nào cả bàn được xem các lá bài?")}</summary>
+          <p>{t("Khi quản trò công bố kết thúc ván Manual, người có ghế sẽ thấy toàn bộ vai và diễn biến đã ghi nhận. Quản trò có thể mở ván mới với cùng mã phòng và ghế.")}</p>
+        </details>
         <details><summary>{t("Phòng dùng vai phe thứ ba thì chơi thế nào?")}</summary>
           <p>{t("Người chơi nhận thẻ như bình thường. Quản trò dẫn lượt và nhập kết quả trên máy của mình.")}</p>
         </details>

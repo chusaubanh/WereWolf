@@ -25,12 +25,14 @@
 
 ## Trải nghiệm Ma Sói quanh bàn
 
-**WereWolf** dành cho những buổi chơi Ma Sói trực tiếp. Cả bàn tranh luận với nhau, còn điện thoại giữ vai bí mật, nhận lượt ban đêm và gửi phiếu.
+**WereWolf** dành cho những buổi chơi Ma Sói trực tiếp. Cả bàn tranh luận với nhau và mỗi người xem vai bí mật trên điện thoại.
 
 - **Vào bàn bằng QR hoặc mã 4 ký tự.** Người chơi đặt tên, chọn ghế và chơi ngay trong trình duyệt.
 - **Bấm giữ để xem vai.** Mỗi người chỉ nhận thẻ của mình. Thẻ úp lại khi thả tay hoặc chuyển tab.
-- **30 vai, 5 bộ bài mẫu.** Quản trò có thể tăng giảm số lá từng vai và phối cả phe thứ ba cho bàn 3–20 người chơi.
-- **Quản trò dẫn từng lượt.** Ở chế độ thao tác trên điện thoại, quản trò gọi vai và mở lượt. Cả bàn dùng chung đồng hồ thảo luận và bỏ phiếu. Nguyên nhân bị loại nằm trong nhật ký riêng của quản trò.
+- **30 vai, 5 bộ bài mẫu.** Quản trò xem trước bộ mẫu hoặc tự chỉnh từng vai. Sảnh kiểm tra số lá, danh sách ghế và chế độ chơi trước khi chia.
+- **Chế độ quản trò.** Cả bàn bỏ phiếu trực tiếp. Quản trò ghi quyết định hoặc đếm phiếu, xem trước riêng rồi công bố ai bị loại.
+- **Lật bài và xem lại ván đấu.** Khi quản trò công bố kết thúc, người chơi trong ván được xem toàn bộ lá bài và diễn biến đã ghi nhận. Có thể chơi tiếp với cùng mã phòng và ghế.
+- **Chế độ thao tác trên điện thoại.** Các vai được hỗ trợ thực hiện lượt trên máy. Cả bàn dùng chung đồng hồ thảo luận và bỏ phiếu.
 - **Tiếng Việt và tiếng Anh.** Người chơi chọn ngôn ngữ trên thiết bị của mình.
 
 ## Giao diện ứng dụng

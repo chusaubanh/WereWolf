@@ -20,14 +20,13 @@ import {
   type Tonight,
 } from "./game.ts";
 import { NIGHT_STEPS, ROLES, type NightStep, type RoleId } from "./roles.ts";
+import { deathFact, type NightAction, type StoryFact } from "./recap.ts";
 
 export type ManualStepStatus = "pending" | "recorded" | "skipped" | "unavailable";
 
 export type PublicAnnouncement =
   | { kind: "night"; deadSeats: number[]; bearGrowl?: boolean }
-  | { kind: "day_hang"; seat: number; diedSeats: number[]; revealedId?: "idiot" | "prince"; winner?: string }
-  | { kind: "day_skip" }
-  | { kind: "hunter"; shotSeat: number | null; diedSeats: number[]; winner?: string }
+  | { kind: "deaths"; deadSeats: number[] }
   | { kind: "win"; winner: string };
 
 export interface PublicGameState {
@@ -398,7 +397,7 @@ export function commitManualNight(
   draft: ManualNightDraft,
   seatNames: Record<string, string>,
   prevPublicRevision: number,
-): { game?: GameState; publicState?: PublicGameState; preview?: ManualNightPreview; error?: string } {
+): { game?: GameState; publicState?: PublicGameState; preview?: ManualNightPreview; facts?: StoryFact[]; error?: string } {
   if (game.phase.kind !== "night" || game.pendingHunter || game.winner) {
     return { error: "Không thể công bố trời sáng lúc này." };
   }
@@ -448,20 +447,37 @@ export function commitManualNight(
 
   next = { ...next, phase: r.g.phase, tonight: emptyTonight(), announce };
   const winner = checkWinner(next, roles);
-  if (winner) {
-    next = addLog({ ...next, winner }, winner, "win");
-  }
+  if (winner) next = { ...next, winner };
 
   const publicState = toPublicGameState(next, draft.gameNo, prevPublicRevision + 1, {
     kind: "night",
     deadSeats: r.died,
     ...(preview.bearGrowl !== null ? { bearGrowl: preview.bearGrowl } : {}),
   });
-  if (winner) {
-    publicState.announcement = { kind: "win", winner };
+  const facts: StoryFact[] = [];
+  const action = (id: NightAction, targets: (number | null)[]) => {
+    const seats = targets.filter((seat): seat is number => seat !== null);
+    if (seats.length) facts.push({ kind: "nightAction", action: id, seats });
+  };
+  if (draft.lovers) facts.push({ kind: "lovers", seats: draft.lovers });
+  const powers = ["seer", "wolfseer", "sorcerer", "fox", "medium", "serialkiller", "whitewolf", "piper"] as const;
+  for (const { id } of NIGHT_STEPS) {
+    if (id === "guard") action("guard", [tt.guard]);
+    if (id === "wolf") {
+      action("bite", [tt.wolf, tt.wolf2]);
+      if (tt.curse) action("curse", [tt.wolf]);
+    }
+    if (id === "witch") {
+      if (tt.save) action("save", [tt.wolf]);
+      action("poison", [tt.poison]);
+    }
+    const power = powers.find((key) => key === id);
+    if (power && p[power]) action(power, p[power]);
   }
-
-  return { game: next, publicState, preview };
+  facts.push(...r.outcomes.map((effect) => effect.kind === "resolvedDeath" ? deathFact(effect.seat, effect.cause) : effect));
+  if (preview.bearGrowl !== null) facts.push({ kind: "bear", growl: preview.bearGrowl });
+  facts.push({ kind: "morning", deaths: r.died.length });
+  return { game: next, publicState, preview, facts };
 }
 
 export function commitManualDay(
@@ -471,39 +487,30 @@ export function commitManualDay(
   seatNames: Record<string, string>,
   gameNo: number,
   prevPublicRevision: number,
+  record = true,
 ): { game?: GameState; publicState?: PublicGameState; error?: string } {
   if (game.phase.kind !== "day" || game.dayVoteDone || game.pendingHunter || game.winner) {
     return { error: "Không thể ghi nhận biểu quyết ban ngày lúc này." };
   }
-  if (seat === null) {
-    const next = addLog({ ...game, dayVoteDone: true }, "🗳️ Không treo cổ ai.");
-    return {
-      game: next,
-      publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, { kind: "day_skip" }),
-    };
-  }
-  if (!Object.hasOwn(roles, String(seat)) || !isAlive(game, seat)) {
+  if (seat !== null && (!Object.hasOwn(roles, String(seat)) || !isAlive(game, seat))) {
     return { error: "Chỉ có thể treo cổ người chơi còn sống." };
   }
-  const r = hang(game, roles, seat);
-  let next = addLog({ ...r.g, dayVoteDone: true }, `🗳️ Treo cổ ${formatSeat(seat, seatNames)}`);
-  if (r.note) next = addLog(next, r.note);
-  for (const s of r.died) {
-    next = addLog(next, `💀 ${formatSeat(s, seatNames)} chết (${next.dead[String(s)] ?? ""})`, "death");
+  const r = seat === null ? { g: game, died: [] } : hang(game, roles, seat);
+  let next = { ...r.g, dayVoteDone: true };
+  if (record) {
+    next = addLog(next, seat === null ? "🗳️ Không treo cổ ai." : `🗳️ Treo cổ ${formatSeat(seat, seatNames)}`);
+    if (r.note) next = addLog(next, r.note);
+    for (const s of r.died) {
+      next = addLog(next, `💀 ${formatSeat(s, seatNames)} chết (${next.dead[String(s)] ?? ""})`, "death");
+    }
   }
   const winner = r.winner ?? checkWinner(next, roles);
-  if (winner) {
-    next = addLog({ ...next, winner }, winner, "win");
-  }
-  const id = roles[String(seat)];
-  const revealedId = r.died.length === 0 && (id === "idiot" || id === "prince") ? id : undefined;
-  const announcement: PublicAnnouncement = winner
-    ? { kind: "win", winner }
-    : { kind: "day_hang", seat, diedSeats: r.died, ...(revealedId ? { revealedId } : {}) };
+  if (next.pendingHunter && r.winner) next = { ...next, manualDeferredWinner: r.winner };
+  if (!next.pendingHunter && winner) next = { ...next, winner };
 
   return {
     game: next,
-    publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, announcement),
+    publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, r.died.length ? { kind: "deaths", deadSeats: r.died } : null),
   };
 }
 
@@ -514,9 +521,10 @@ export function commitManualHunter(
   seatNames: Record<string, string>,
   gameNo: number,
   prevPublicRevision: number,
+  record = true,
 ): { game?: GameState; publicState?: PublicGameState; error?: string } {
   if (!game.pendingHunter) return { error: "Không có lượt Thợ săn đang chờ." };
-  let next: GameState = { ...game, pendingHunter: false };
+  let next: GameState = { ...game, pendingHunter: false, winner: null };
   let diedSeats: number[] = [];
   if (seat != null) {
     if (!Object.hasOwn(roles, String(seat)) || !isAlive(game, seat)) {
@@ -525,24 +533,26 @@ export function commitManualHunter(
     const r = kill(next, roles, seat, "Bị Thợ săn bắn");
     next = r.g;
     diedSeats = r.died;
-    next = addLog(next, `🔫 Thợ săn bắn ${formatSeat(seat, seatNames)}`);
-    for (const s of r.died) {
-      next = addLog(next, `💀 ${formatSeat(s, seatNames)} chết (${next.dead[String(s)] ?? ""})`, "death");
+    if (record) {
+      next = addLog(next, `🔫 Thợ săn bắn ${formatSeat(seat, seatNames)}`);
+      for (const s of r.died) {
+        next = addLog(next, `💀 ${formatSeat(s, seatNames)} chết (${next.dead[String(s)] ?? ""})`, "death");
+      }
     }
-  } else {
+  } else if (record) {
     next = addLog(next, "🔫 Thợ săn không bắn ai.");
   }
-  const winner = checkWinner(next, roles);
-  if (winner) {
-    next = addLog({ ...next, winner }, winner, "win");
+  const winner = next.manualDeferredWinner ?? game.winner ?? checkWinner(next, roles);
+  delete next.manualDeferredWinner;
+  if (next.pendingHunter && (game.manualDeferredWinner ?? game.winner)) {
+    next.manualDeferredWinner = game.manualDeferredWinner ?? game.winner ?? undefined;
+  } else if (!next.pendingHunter) {
+    next.winner = winner;
   }
-  const announcement: PublicAnnouncement = winner
-    ? { kind: "win", winner }
-    : { kind: "hunter", shotSeat: seat, diedSeats };
 
   return {
     game: next,
-    publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, announcement),
+    publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, diedSeats.length ? { kind: "deaths", deadSeats: diedSeats } : null),
   };
 }
 
@@ -580,8 +590,7 @@ export function applyManualOverride(
 
   switch (input.kind) {
     case "note": {
-      next = addLog(next, `🛠️ [Ghi chú quản trò] ${reason}`, "note");
-      break;
+      return { game: addLog(next, `🛠️ [Ghi chú quản trò] ${reason}`, "note") };
     }
     case "kill": {
       if (input.seat == null || !Object.hasOwn(roles, String(input.seat)) || !isAlive(next, input.seat)) {
@@ -626,15 +635,11 @@ export function applyManualOverride(
 
   const winner = checkWinner(next, roles);
   next.winner = winner;
-  if (winner) {
-    next = addLog(next, winner, "win");
-    publicChanged = true;
-  }
 
   return {
     game: next,
     publicState: publicChanged
-      ? toPublicGameState(next, gameNo, prevPublicRevision + 1, winner ? { kind: "win", winner } : null)
+      ? toPublicGameState(next, gameNo, prevPublicRevision + 1, null)
       : undefined,
   };
 }
@@ -653,10 +658,10 @@ export function toPublicGameState(
     gameNo,
     publicRevision,
     phase: { kind: game.phase.kind, n: game.phase.n },
-    status: game.winner ? "finished" : "playing",
+    status: announcement?.kind === "win" && !game.pendingHunter ? "finished" : "playing",
     deadSeats,
     announcement,
-    pendingHunter: Boolean(game.pendingHunter),
+    pendingHunter: false,
   };
 }
 

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { BookOpen, Eye, Moon, RotateCcw, ScrollText, ShieldAlert, Sun, Users } from "lucide-react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useTranslate } from "@/components/Language";
+import { ManualDay } from "@/components/ManualDay";
+import type { DayDecision, DayDraft, DayReview } from "@/lib/manual-day";
 import {
   aliveNeighbors,
   canSecondWolfBite,
@@ -30,20 +32,20 @@ import { GENERAL_RULES, ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
 type Seats = Record<string, string>;
 
 interface ManualHostProps {
-  code: string;
-  gameNo: number;
   gameRevision: number;
   roles: Roles;
   seats: Seats;
   game: GameState;
   draft: ManualNightDraft | null;
+  dayDraft: DayDraft | null;
   publicState: PublicGameState | null;
   busy: boolean;
   onRecord: (input: ManualRecordInput) => Promise<void>;
   onPreview: () => Promise<ManualNightPreview | null>;
   onPublishNight: () => Promise<void>;
-  onPublishDay: (seat: number | null) => Promise<void>;
-  onResolveHunter: (seat: number | null) => Promise<void>;
+  onSaveDay: (decision: DayDecision, revision: number) => Promise<DayDraft | null>;
+  onDayPreview: (input: { draftRevision: number } | { seat: number | null }) => Promise<DayReview | null>;
+  onDayPublish: (kind: "day" | "hunter" | "finish", review?: DayReview) => Promise<void>;
   onStartNight: () => Promise<void>;
   onOverride: (override: ManualOverrideInput) => Promise<boolean>;
   onReset: () => void;
@@ -57,18 +59,20 @@ const STEP_STATUS_LABEL: Record<string, string> = {
 };
 
 export function ManualHost({
-  code,
-  gameNo,
+  gameRevision,
   roles,
   seats,
   game,
   draft,
+  dayDraft,
+  publicState,
   busy,
   onRecord,
   onPreview,
   onPublishNight,
-  onPublishDay,
-  onResolveHunter,
+  onSaveDay,
+  onDayPreview,
+  onDayPublish,
   onStartNight,
   onOverride,
   onReset,
@@ -77,9 +81,6 @@ export function ManualHost({
   const [tab, setTab] = useState<"play" | "seats" | "log" | "rules">("play");
   const [preview, setPreview] = useState<ManualNightPreview | null>(null);
   const [reviewing, setReviewing] = useState(false);
-
-  const [hangPick, setHangPick] = useState<number | null>(null);
-  const [hunterPick, setHunterPick] = useState<number | null>(null);
 
   // Override state
   const [ovKind, setOvKind] = useState<ManualOverrideInput["kind"]>("note");
@@ -92,7 +93,13 @@ export function ManualHost({
   const seatNums = Object.keys(roles).map(Number).sort((a, b) => a - b);
   const alive = seatNums.filter((s) => isAlive(game, s));
   const dead = seatNums.filter((s) => !isAlive(game, s));
+  const canChangeGame = !game.winner && !game.pendingHunter && game.phase.kind === "night";
+  const overrideKind = canChangeGame ? ovKind : "note";
   const nm = (s: number | null | undefined) => (s == null ? t("không chọn") : `${s} (${seats[String(s)] ?? `Ghế ${s}`})`);
+  const dayControls = (hunter: boolean) => (
+    <ManualDay key={`${game.phase.n}:${hunter}`} game={game} roles={roles} name={nm} draft={hunter ? null : dayDraft}
+      gameRevision={gameRevision} busy={busy} save={onSaveDay} preview={onDayPreview} publish={onDayPublish} />
+  );
 
   const activePreview =
     reviewing && preview && draft && preview.draftRevision === draft.revision && preview.night === draft.night
@@ -133,79 +140,39 @@ export function ManualHost({
 
   return (
     <div className="stack">
-      <div className="card row between">
-        <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-          <span className="tag">{t(`Phòng ${code}`)}</span>
-          <span className="tag">{t(`Ván ${gameNo}`)}</span>
-          <span className="tag">
-            {game.phase.kind === "night" ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-            {" " + t(phaseLabel(game.phase))}
-          </span>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="tag">{alive.length} {t("sống")} · {dead.length} {t("chết")}</span>
-          <button type="button" className="btn ghost sm" onClick={onReset} disabled={busy}>
+      <Tabs.Root value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="stack manual-host-tabs">
+        <div className="manual-host-menu">
+          <Tabs.List className="chips" aria-label={t("Bảng điều khiển quản trò")}>
+            <Tabs.Trigger value="play" className={`chip ${tab === "play" ? "on" : ""}`}>
+              {game.phase.kind === "night" ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+              {" " + t("Điều hành")}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="seats" className={`chip ${tab === "seats" ? "on" : ""}`}>
+              <Users size={15} aria-hidden="true" /> {t("Bàn chơi & Vai")}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="log" className={`chip ${tab === "log" ? "on" : ""}`}>
+              <ScrollText size={15} aria-hidden="true" /> {t("Nhật ký")} ({game.log.length})
+            </Tabs.Trigger>
+            <Tabs.Trigger value="rules" className={`chip ${tab === "rules" ? "on" : ""}`}>
+              <BookOpen size={15} aria-hidden="true" /> {t("Luật")}
+            </Tabs.Trigger>
+          </Tabs.List>
+          {publicState?.status !== "finished" && <button type="button" className="btn ghost" onClick={onReset} disabled={busy}>
             <RotateCcw size={15} aria-hidden="true" /> {t("Ván mới")}
-          </button>
+          </button>}
         </div>
-      </div>
-
-      <Tabs.Root value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="stack">
-        <Tabs.List className="chips" aria-label={t("Bảng điều khiển quản trò")}>
-          <Tabs.Trigger value="play" className={`chip ${tab === "play" ? "on" : ""}`}>
-            {game.phase.kind === "night" ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
-            {" " + t("Điều hành")}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="seats" className={`chip ${tab === "seats" ? "on" : ""}`}>
-            <Users size={15} aria-hidden="true" /> {t("Bàn chơi & Vai")}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="log" className={`chip ${tab === "log" ? "on" : ""}`}>
-            <ScrollText size={15} aria-hidden="true" /> {t("Nhật ký")} ({game.log.length})
-          </Tabs.Trigger>
-          <Tabs.Trigger value="rules" className={`chip ${tab === "rules" ? "on" : ""}`}>
-            <BookOpen size={15} aria-hidden="true" /> {t("Luật")}
-          </Tabs.Trigger>
-        </Tabs.List>
 
         <Tabs.Content value="play" className="stack">
-          {game.winner ? (
+          {game.winner && !game.pendingHunter ? (
             <div className="card stack">
               <h1 className="phase">{t(game.winner)}</h1>
-              <p className="muted small">{t("Ván đấu đã kết thúc. Điện thoại người chơi đã nhận thông báo công khai.")}</p>
-              <button type="button" className="btn primary block" onClick={onReset} disabled={busy}>
-                {t("Quay về sảnh — Ván mới")}
-              </button>
+              <p className="muted small" role="status">{t("Đang tải tổng kết ván…")}</p>
             </div>
           ) : game.pendingHunter ? (
             <div className="card stack">
               <h2>🔫 {t("Thợ săn trả thù")}</h2>
               <p className="small muted">{t("Thợ săn vừa chết và có quyền bắn 1 người trước khi công bố bước tiếp theo.")}</p>
-              <SeatSelect label={t("Chọn mục tiêu bắn")} seats={alive} nm={nm} value={hunterPick} onChange={setHunterPick} />
-              <div className="row" style={{ gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={busy || hunterPick == null}
-                  onClick={async () => {
-                    if (hunterPick == null) return;
-                    await onResolveHunter(hunterPick);
-                    setHunterPick(null);
-                  }}
-                >
-                  {t("Xác nhận bắn")}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={busy}
-                  onClick={async () => {
-                    await onResolveHunter(null);
-                    setHunterPick(null);
-                  }}
-                >
-                  {t("Không bắn ai")}
-                </button>
-              </div>
+              {dayControls(true)}
             </div>
           ) : game.phase.kind === "night" && draft ? (
             activePreview ? (
@@ -555,37 +522,7 @@ export function ManualHost({
 
               {game.announce && <div className="warn">{game.announce}</div>}
 
-              {!game.dayVoteDone ? (
-                <div className="stack">
-                  <p className="small muted">{t("Cả bàn thảo luận và bỏ phiếu trực tiếp. Quản trò ghi nhận kết quả biểu quyết:")}</p>
-                  <SeatSelect label={t("Người bị treo cổ")} seats={alive} nm={nm} value={hangPick} onChange={setHangPick} />
-                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      disabled={busy || hangPick == null}
-                      onClick={async () => {
-                        if (hangPick == null) return;
-                        await onPublishDay(hangPick);
-                        setHangPick(null);
-                      }}
-                    >
-                      {t("Công bố treo cổ")}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      disabled={busy}
-                      onClick={async () => {
-                        await onPublishDay(null);
-                        setHangPick(null);
-                      }}
-                    >
-                      {t("Không treo cổ ai")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
+              {!game.dayVoteDone ? dayControls(false) : (
                 <div className="stack">
                   <p className="small muted">{t("Đã chốt biểu quyết ban ngày.")}</p>
                   <button type="button" className="btn primary block" disabled={busy} onClick={() => void onStartNight()}>
@@ -634,19 +571,19 @@ export function ManualHost({
             <h3><ShieldAlert size={16} aria-hidden="true" /> {t("Điều chỉnh thủ công (Override)")}</h3>
             <p className="small muted">{t("Mọi điều chỉnh đều yêu cầu lý do, ghi nhật ký riêng và tự tính lại hệ quả luật.")}</p>
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <select value={ovKind} onChange={(e) => setOvKind(e.target.value as ManualOverrideInput["kind"])}>
+              <select value={overrideKind} onChange={(e) => setOvKind(e.target.value as ManualOverrideInput["kind"])}>
                 <option value="note">{t("Ghi chú nhật ký")}</option>
-                <option value="kill">{t("Loại người chơi")}</option>
-                <option value="revive">{t("Hồi sinh người chơi")}</option>
-                <option value="setLovers">{t("Đặt lại cặp đôi")}</option>
+                {canChangeGame && <option value="kill">{t("Loại người chơi")}</option>}
+                {canChangeGame && <option value="revive">{t("Hồi sinh người chơi")}</option>}
+                {canChangeGame && <option value="setLovers">{t("Đặt lại cặp đôi")}</option>}
               </select>
-              {ovKind === "kill" && (
+              {overrideKind === "kill" && (
                 <SeatSelect label={t("Ghế")} seats={alive} nm={nm} value={ovSeat} onChange={setOvSeat} />
               )}
-              {ovKind === "revive" && (
+              {overrideKind === "revive" && (
                 <SeatSelect label={t("Ghế")} seats={dead} nm={nm} value={ovSeat} onChange={setOvSeat} />
               )}
-              {ovKind === "setLovers" && (
+              {overrideKind === "setLovers" && (
                 <>
                   <SeatSelect label={t("Ghế A")} seats={seatNums} nm={nm} value={ovLoverA} onChange={setOvLoverA} />
                   <SeatSelect label={t("Ghế B")} seats={seatNums.filter((s) => s !== ovLoverA)} nm={nm} value={ovLoverB} onChange={setOvLoverB} />
@@ -667,9 +604,9 @@ export function ManualHost({
               onClick={async () => {
                 setOvMsg("");
                 const ok = await onOverride({
-                  kind: ovKind,
+                  kind: overrideKind,
                   seat: ovSeat ?? undefined,
-                  lovers: ovKind === "setLovers" ? (ovLoverA != null && ovLoverB != null ? [ovLoverA, ovLoverB] : null) : undefined,
+                  lovers: overrideKind === "setLovers" ? (ovLoverA != null && ovLoverB != null ? [ovLoverA, ovLoverB] : null) : undefined,
                   reason: ovReason,
                 });
                 if (ok) {

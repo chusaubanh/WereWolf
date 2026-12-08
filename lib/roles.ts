@@ -139,6 +139,7 @@ export const TEAM_SHORT: Record<Team, string> = { village: "Dân", wolf: "Sói",
 export type Composition = Partial<Record<RoleId, number>>;
 
 export const MIN_PLAYERS = 5;
+export const MIN_ROOM_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
 
 export function total(c: Composition): number {
@@ -242,26 +243,47 @@ export const PRESETS: Preset[] = [
 /** Bộ vai mặc định (Cổ điển). */
 export const suggestRoles = (n: number) => PRESETS[0].make(n);
 
-/** Trả về lỗi (chặn chia) và cảnh báo (vẫn cho chia). */
-export function validate(c: Composition, n: number): { errors: string[]; warnings: string[] } {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+export interface DeckIssue {
+  code: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  roleIds?: RoleId[];
+}
+
+export function compositionIssues(c: Composition, n: number): DeckIssue[] {
+  const issues: DeckIssue[] = [];
+  const error = (code: string, message: string, roleIds?: RoleId[]) => issues.push({ code, severity: "error", message, roleIds });
+  const warning = (code: string, message: string, roleIds?: RoleId[]) => issues.push({ code, severity: "warning", message, roleIds });
+  if (Object.keys(c).some((id) => !Object.hasOwn(ROLES, id))) error("unknown_role", "Bộ bài có vai không hợp lệ.");
+  if (Object.values(c).some((count) => !Number.isSafeInteger(count) || (count ?? 0) < 0)) {
+    error("invalid_count", "Số lá của mỗi vai phải là số nguyên không âm.");
+    return issues;
+  }
   const t = total(c);
   const wolves = wolvesIn(c);
-  if (n < 3) errors.push("Cần ít nhất 3 người đã ngồi ghế.");
-  if (t !== n) errors.push(`Tổng số vai (${t}) phải bằng số người đã ngồi (${n}).`);
-  if (wolves < 1) errors.push("Phải có ít nhất 1 Sói (thức dậy cắn người).");
-  if (n > 0 && wolves * 2 >= n) errors.push("Số Sói phải ít hơn một nửa số người.");
+  if (n < MIN_ROOM_PLAYERS) error("roster_min", "Cần ít nhất 3 người đã ngồi ghế.");
+  if (n > MAX_PLAYERS) error("roster_max", `Số ghế phải từ ${MIN_ROOM_PLAYERS} đến ${MAX_PLAYERS}.`);
+  if (t !== n) error("count_mismatch", `Tổng số vai (${t}) phải bằng số người đã ngồi (${n}).`);
+  if (wolves < 1) error("wolf_required", "Phải có ít nhất 1 Sói (thức dậy cắn người).");
+  if (n > 0 && wolves * 2 >= n) error("wolf_parity", "Số Sói phải ít hơn một nửa số người.");
   for (const id of ROLE_ORDER) {
     const v = c[id] ?? 0;
-    if (v > ROLES[id].max) errors.push(`${ROLES[id].name} tối đa ${ROLES[id].max} lá.`);
+    if (v > ROLES[id].max) error("copy_limit", `${ROLES[id].name} tối đa ${ROLES[id].max} lá.`, [id]);
   }
-  if (n < MIN_PLAYERS) warnings.push(`Luật chuẩn cần từ ${MIN_PLAYERS} người trở lên.`);
-  if (n > 0 && wolfTeamIn(c) > Math.ceil(n / 3)) warnings.push("Phe Sói nhiều hơn 1/3 số người — phe Sói đang lợi thế.");
-  if ((c.mason ?? 0) === 1) warnings.push("Hội kín nên có từ 2 người trở lên.");
-  if ((c.apprentice ?? 0) && !(c.seer ?? 0)) warnings.push("Có Tiên tri tập sự nhưng không có Tiên tri.");
-  if ((c.witch ?? 0) + (c.guard ?? 0) + (c.seer ?? 0) === 0) warnings.push("Không có vai thông tin/bảo vệ nào — phe Dân rất khó.");
-  return { errors, warnings };
+  if (n < MIN_PLAYERS) warning("small_table", `Luật chuẩn cần từ ${MIN_PLAYERS} người trở lên.`);
+  if (n > 0 && wolfTeamIn(c) > Math.ceil(n / 3)) warning("wolf_strength", "Phe Sói nhiều hơn 1/3 số người — phe Sói đang lợi thế.");
+  if ((c.mason ?? 0) === 1) warning("mason_alone", "Hội kín nên có từ 2 người trở lên.", ["mason"]);
+  if ((c.apprentice ?? 0) && !(c.seer ?? 0)) warning("apprentice_without_seer", "Có Tiên tri tập sự nhưng không có Tiên tri.", ["apprentice", "seer"]);
+  if ((c.witch ?? 0) + (c.guard ?? 0) + (c.seer ?? 0) === 0) warning("no_support", "Không có vai thông tin/bảo vệ nào — phe Dân rất khó.", ["witch", "guard", "seer"]);
+  return issues;
+}
+
+export function validate(c: Composition, n: number): { errors: string[]; warnings: string[] } {
+  const issues = compositionIssues(c, n);
+  return {
+    errors: issues.filter((issue) => issue.severity === "error").map((issue) => issue.message),
+    warnings: issues.filter((issue) => issue.severity === "warning").map((issue) => issue.message),
+  };
 }
 
 /** Biến bộ vai thành danh sách rồi xáo trộn bằng Fisher–Yates. */

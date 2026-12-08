@@ -113,12 +113,13 @@ export function toHostHudState(params: {
 
 /** Monotonic guard preventing stale out-of-order responses from rolling back public state. */
 export function shouldAcceptPublicSnapshot(
-  current: { gameNo: number; publicState?: PublicGameState | null } | null,
-  incoming: { gameNo: number; publicState?: PublicGameState | null },
+  current: { gameNo: number; status?: "lobby" | "dealt"; publicState?: PublicGameState | null } | null,
+  incoming: { gameNo: number; status?: "lobby" | "dealt"; publicState?: PublicGameState | null },
 ): boolean {
   if (!current) return true;
   if (incoming.gameNo > current.gameNo) return true;
   if (incoming.gameNo < current.gameNo) return false;
+  if (current.gameNo > 0 && current.status === "lobby" && incoming.status === "dealt") return false;
   const curRev = current.publicState?.publicRevision ?? -1;
   const incRev = incoming.publicState?.publicRevision ?? -1;
   if (curRev >= 0 && incRev >= 0 && incRev < curRev) return false;

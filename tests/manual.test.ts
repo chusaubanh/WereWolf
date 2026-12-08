@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { newGame, type Roles } from "../lib/game.ts";
+import { dayVoters, parseDayDecision, resolveDayDecision, reviewDayAction } from "../lib/manual-day.ts";
+import { buildRecap, recordStory, type CommittedStory } from "../lib/recap.ts";
 import {
   applyManualOverride,
   commitManualDay,
@@ -15,6 +17,39 @@ import {
 
 const names = (roles: Roles) =>
   Object.fromEntries(Object.keys(roles).map((s) => [s, `Người ${s}`]));
+
+{
+  const roles: Roles = { 1: "wolf", 2: "guard", 3: "witch", 4: "cursed", 5: "villager" };
+  const game = newGame();
+  const draft = initManualNightDraft(game, roles, 1);
+  draft.tonight = { ...draft.tonight, wolf: 4, guard: 4, save: true };
+  draft.notes.wolf = "PRIVATE FREE FORM";
+  const protectedNight = commitManualNight(game, roles, draft, names(roles), 0);
+  assert.ok(protectedNight.facts);
+  assert.ok(protectedNight.facts.some((f) => f.kind === "nightAction" && f.action === "save"));
+  assert.deepEqual(protectedNight.facts.filter((f) => f.kind === "nightOutcome"), [{ kind: "nightOutcome", outcome: "guarded", seat: 4 }]);
+  draft.tonight.guard = null;
+  const savedNight = commitManualNight(game, roles, draft, names(roles), 0);
+  assert.deepEqual(savedNight.facts?.filter((f) => f.kind === "nightOutcome"), [{ kind: "nightOutcome", outcome: "saved", seat: 4 }]);
+  draft.tonight.save = false;
+  const conversion = commitManualNight(game, roles, draft, names(roles), 0);
+  assert.ok(conversion.game && conversion.facts);
+  assert.deepEqual(conversion.facts.filter((f) => f.kind === "nightOutcome"), [{ kind: "nightOutcome", outcome: "converted", seat: 4 }]);
+  const start: CommittedStory = { beats: [], partial: false };
+  const story = recordStory(start, game.phase, conversion.facts);
+  const version = { gameNo: 1, publicRevision: 3, publishedAt: 120 };
+  const recap = buildRecap(conversion.game, roles, names(roles), story, "🐺 Phe Ma Sói thắng!", version);
+  const player = recap.roster.find((p) => p.seat === 4);
+  assert.equal(player?.initialRoleId, "cursed");
+  assert.equal(player?.initialFactionId, "village");
+  assert.equal(player?.finalRoleId, "wolf");
+  assert.equal(player?.finalFactionId, "wolf");
+  assert.deepEqual(recap.winner.seats, [1, 4]);
+  assert.deepEqual(recap.events.map((event) => event.id), recap.events.map((_, i) => `1:${i + 1}`));
+  assert.doesNotMatch(JSON.stringify(recap), /PRIVATE FREE FORM/);
+  assert.equal(recap.coverage, "complete");
+  assert.equal(buildRecap(game, roles, names(roles), undefined, recap.winner.label, version).coverage, "partial");
+}
 
 // A01: Sói cắn A, Bảo vệ bảo vệ A -> A sống, không thông báo cắn
 {
@@ -138,7 +173,7 @@ const names = (roles: Roles) =>
   assert.ok(nightCommit.game && nightCommit.publicState);
   assert.equal(nightCommit.game.pendingHunter, true);
   assert.equal(nightCommit.game.winner, null, "Winner must wait for Hunter shot");
-  assert.equal(nightCommit.publicState.pendingHunter, true);
+  assert.equal(nightCommit.publicState.pendingHunter, false);
 
   // Day vote blocked while pendingHunter is true
   const blockedDay = commitManualDay(nightCommit.game, roles, 3, seatNames, 1, nightCommit.publicState.publicRevision);
@@ -148,8 +183,9 @@ const names = (roles: Roles) =>
   const hunterDone = commitManualHunter(nightCommit.game, roles, 1, seatNames, 1, nightCommit.publicState.publicRevision);
   assert.ok(hunterDone.game && hunterDone.publicState);
   assert.equal(hunterDone.game.pendingHunter, false);
-  assert.equal(hunterDone.publicState.status, "finished");
-  assert.equal(hunterDone.publicState.announcement?.kind, "win");
+  assert.equal(hunterDone.game.winner, "🧑‍🌾 Phe Dân làng thắng!");
+  assert.equal(hunterDone.publicState.status, "playing");
+  assert.deepEqual(hunterDone.publicState.announcement, { kind: "deaths", deadSeats: [1] });
 
   // Idiot & Tanner hang rules
   const dayGame = { ...newGame(), phase: { kind: "day" as const, n: 1 } };
@@ -160,7 +196,52 @@ const names = (roles: Roles) =>
 
   const tannerHang = commitManualDay(dayGame, roles, 4, seatNames, 1, 0);
   assert.ok(tannerHang.game && tannerHang.publicState);
-  assert.equal(tannerHang.publicState.status, "finished");
+  assert.equal(tannerHang.publicState.status, "playing");
+  assert.match(tannerHang.game.winner ?? "", /Kẻ chán đời thắng/);
+}
+
+{
+  const game = { ...newGame(), phase: { kind: "day" as const, n: 2 }, revealed: [3], dead: { 5: "test" } };
+  const roles: Roles = { 1: "wolf", 2: "villager", 3: "idiot", 4: "prince", 5: "hunter" };
+  assert.deepEqual(dayVoters(game, roles), [1, 2, 4]);
+  const tally = (votes: Record<string, number>, abstentions: number | null = null, complete = true) =>
+    ({ kind: "tally" as const, votes, abstentions, complete });
+  for (const invalid of [tally({ 2: -1 }), tally({ 2: 1.5 }), tally({ 2: 3 }, 1), tally({ 5: 1 }), tally({ "02": 1 }), tally({ 2: Infinity })]) {
+    assert.equal(parseDayDecision(game, roles, invalid), null);
+  }
+  assert.equal(parseDayDecision(game, roles, { kind: "direct", seat: 5 }), null);
+  assert.deepEqual(parseDayDecision(game, roles, tally({ 2: 0 })), tally({ 2: 0 }));
+  assert.deepEqual(resolveDayDecision(game, roles, tally({ 2: 2 }, 1)), { seat: 2 });
+  assert.match(JSON.stringify(resolveDayDecision(game, roles, tally({ 2: 1, 4: 1 }))), /Hòa phiếu.*2, 4/);
+  assert.ok("error" in resolveDayDecision(game, roles, tally({ 2: 0 })));
+  assert.ok("error" in resolveDayDecision(game, roles, tally({ 2: 2 }, 0, false)));
+  assert.ok("error" in resolveDayDecision(game, { ...roles, 4: "mayor" }, tally({ 2: 2 })));
+  const original = structuredClone(game);
+  const prince = reviewDayAction("day", game, roles, 4, names(roles), 1, 10);
+  assert.deepEqual(prince.review?.revealed, [4]);
+  assert.deepEqual(prince.review?.deaths, []);
+  assert.deepEqual(prince.game?.log, game.log);
+  const skip = reviewDayAction("day", game, roles, null, names(roles), 1, 10);
+  assert.deepEqual(skip.review?.deaths, []);
+  assert.ok(skip.game?.dayVoteDone);
+  assert.deepEqual(game, original, "Preview does not change committed state");
+}
+
+{
+  const roles: Roles = { 1: "tanner", 2: "hunter", 3: "wolf", 4: "villager", 5: "seer" };
+  const game = { ...newGame(), phase: { kind: "day" as const, n: 1 }, lovers: [1, 2] as [number, number] };
+  const day = reviewDayAction("day", game, roles, 1, names(roles), 1, 0);
+  assert.ok(day.game?.pendingHunter && day.review);
+  assert.deepEqual(day.review.deaths.sort(), [1, 2]);
+  assert.equal(day.review.causes["2"], "Chết theo người yêu");
+  assert.equal(day.game.winner, null);
+  assert.equal(day.review.winner, null);
+  assert.ok(startManualNextNight(day.game, roles, 1, 1).error);
+  const hunter = reviewDayAction("hunter", day.game, roles, 3, names(roles), 1, 1);
+  assert.deepEqual(hunter.review?.deaths, [3]);
+  assert.match(hunter.game?.winner ?? "", /Kẻ chán đời thắng/, "The Tanner retains precedence even if the Hunter eliminates the last wolf");
+  assert.equal(hunter.publicState?.status, "playing");
+  assert.deepEqual(hunter.publicState?.announcement, { kind: "deaths", deadSeats: [3] });
 }
 
 // Start next night & A16: Override requires reason and preserves invariants (lovers + hunter)

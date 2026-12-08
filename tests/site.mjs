@@ -59,9 +59,9 @@ try {
   await page.waitForURL(/\/host\/[A-Z0-9]{4}$/);
   await page.getByRole("heading", { name: "Sảnh chờ", exact: true }).waitFor();
   const code = new URL(page.url()).pathname.split("/").at(-1);
-  assert.match(await page.locator(".landing-nav-context").innerText(), new RegExp(code));
-  const hostNav = page.getByRole("navigation", { name: "Điều hướng trang chủ" });
-  await hostNav.getByRole("button", { name: "English", exact: true }).waitFor();
+  const hostHud = page.locator(".game-hud");
+  assert.equal(await hostHud.locator(".game-hud-code").innerText(), code);
+  await hostHud.getByRole("button", { name: "English", exact: true }).waitFor();
   await page.getByRole("img", { name: `QR vào phòng ${code}`, exact: true }).waitFor();
   const invitation = await page.getByRole("textbox", { name: "Link vào phòng" }).inputValue();
   assert.equal(new URL(invitation).pathname, `/p/${code}`);
@@ -104,7 +104,13 @@ try {
   await guest.waitForURL(new URL(invitation).href);
   await guest.locator(".seat-grid button").first().click();
   await guest.getByRole("button", { name: "Leave seat", exact: true }).waitFor();
-  assert.match(await guest.locator(".landing-nav-context").innerText(), new RegExp(`${code}.*Minh`));
+  const playerHud = guest.locator(".game-hud");
+  assert.equal(await playerHud.locator(".game-hud-code").innerText(), code);
+  assert.equal(await playerHud.locator(".game-hud-name").innerText(), "Minh");
+  await playerHud.getByRole("button", { name: "Tiếng Việt", exact: true }).waitFor();
+  await verifyLayout(guest, 390);
+  await playerHud.getByRole("button", { name: "Exit to home", exact: true }).click();
+  await guest.waitForURL(new URL("/", base).href);
   await menu.click();
   await mobileNav.getByRole("link", { name: "Overview", exact: true }).waitFor();
   await mobileNav.getByRole("button", { name: "Tiếng Việt", exact: true }).waitFor();

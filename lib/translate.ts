@@ -1,4 +1,5 @@
 import { ENGLISH } from "./english.ts";
+export const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
 
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const templates = Object.entries(ENGLISH)
