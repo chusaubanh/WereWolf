@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Download, MessageSquare, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, MessageSquare } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
 import "../landing.css";
 import { useTranslate } from "@/components/Language";
@@ -27,11 +27,8 @@ export default function SupportPage() {
           </a>
         </aside>
         <div className="support-actions">
-          <a className="btn" href="https://github.com/chusaubanh/WereWolf">
-            <Star size={18} aria-hidden="true" />{t("Thả sao trên GitHub")}<ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-          <a className="btn" href="https://github.com/chusaubanh/WereWolf/issues">
-            <MessageSquare size={18} aria-hidden="true" />{t("Gửi góp ý")}<ArrowUpRight size={16} aria-hidden="true" />
+          <a className="btn" href="https://www.facebook.com/phuong.do.1309/">
+            <MessageSquare size={18} aria-hidden="true" />{t("Góp ý qua Facebook")}<ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
       </section>
