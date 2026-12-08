@@ -38,25 +38,31 @@
 .landing-header {
   position: relative;
   padding: env(safe-area-inset-top) var(--landing-edge) 0;
-  border-bottom: 1px solid #dcb58b39;
-  background: #100e0b90;
+  border-bottom: 1px solid #dcb58b52;
+  background: linear-gradient(180deg, rgba(14, 11, 9, 0.94) 0%, rgba(16, 14, 11, 0.72) 100%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
 }
 
 .landing-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(14px, 2.4vw, 38px);
-  min-height: 86px;
+  gap: clamp(18px, 3vw, 48px);
+  min-height: 92px;
 }
-.landing-nav-start, .landing-nav-end { display: flex; align-items: center; gap: clamp(12px, 2.1vw, 32px); }
+.landing-nav-start, .landing-nav-end { display: flex; align-items: center; gap: clamp(16px, 2.5vw, 36px); }
 .landing-nav-start { justify-content: flex-end; }
 .landing .brand {
   justify-self: center;
-  font: 800 clamp(1.27rem, 1.8vw, 1.76rem) var(--heading);
-  letter-spacing: -.035em;
+  padding: 6px;
 }
-.landing .brand-mark { width: 46px; height: 46px; }
+.landing .brand-mark {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65));
+  transition: transform 200ms ease;
+}
+.landing .brand:hover .brand-mark { transform: scale(1.06); }
 .landing-nav-link {
   display: inline-flex;
   align-items: center;
@@ -64,8 +70,10 @@
   min-height: 44px;
   padding: 0;
   color: var(--landing-ink);
-  font-size: .9rem;
-  font-weight: 600;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
   text-decoration: none;
   text-underline-offset: 6px;
   white-space: nowrap;
@@ -100,15 +108,23 @@
 
 .landing-intro h1 {
   margin: 0;
-  font: 800 clamp(1.9rem, 5.2vw, 5rem) / 1.05 var(--heading);
+  font: 800 clamp(2.6rem, 6.4vw, 5.6rem) / 1 var(--heading);
   letter-spacing: -.045em;
   text-wrap: balance;
   text-shadow: 0 4px 32px #130e08af;
 }
 
+.landing-tagline {
+  margin: 12px auto 0;
+  font: 700 clamp(1.2rem, 2.1vw, 1.75rem) / 1.2 var(--heading);
+  letter-spacing: -.02em;
+  color: var(--action);
+  text-shadow: 0 2px 18px #100c08cc;
+}
+
 .landing-description {
   max-width: 47ch;
-  margin: 14px auto 0;
+  margin: 10px auto 0;
   color: var(--landing-ink);
   text-shadow: 0 1px 12px #100c08;
   text-wrap: balance;
@@ -241,13 +257,12 @@
 }
 
 @media (max-width: 460px) {
-  .landing .brand { font-size: 1rem; gap: 6px; }
-  .landing .brand-mark { width: 29px; height: 29px; }
+  .landing .brand { gap: 6px; }
+  .landing .brand-mark { width: 46px; height: 46px; }
 }
 
 @media (max-width: 360px) {
-  .landing .brand { font-size: .85rem; }
-  .landing .brand-mark { width: 27px; height: 27px; }
+  .landing .brand-mark { width: 42px; height: 42px; }
   .landing-actions .btn { padding-inline: 10px; }
 }
 

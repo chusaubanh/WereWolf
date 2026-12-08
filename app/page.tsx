@@ -16,7 +16,8 @@ export default function Home() {
         <SiteNav sound />
         <div className="container landing-content">
           <div className="landing-intro" data-enter>
-            <h1 id="landing-title">{t("Đêm xuống. Đừng tin ai.")}</h1>
+            <h1 id="landing-title">WereWolf</h1>
+            <p className="landing-tagline">{t("Đêm xuống. Đừng tin ai.")}</p>
             <p className="landing-description">{t("Ma Sói cho 3–20 người. Nhận vai trên điện thoại, tranh luận quanh bàn.")}</p>
           </div>
           <div className="landing-bottom">

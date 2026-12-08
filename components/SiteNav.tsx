@@ -23,7 +23,7 @@ export function SiteNav({ sound = false }: { sound?: boolean }) {
     <header className="landing-header">
       <nav className="landing-nav" aria-label={t("Điều hướng trang chủ")}>
         <div className="landing-nav-start">{renderLinks(firstLinks)}</div>
-        <BrandLink title="WereWolf" />
+        <BrandLink logoOnly />
         <div className="landing-nav-end">{renderLinks(lastLinks)}</div>
       </nav>
       {sound && <div className="landing-sound"><WolfHowl /></div>}

@@ -47,12 +47,12 @@ export function SeatTable({
   );
 }
 
-export function BrandLink({ title, href = "/" }: { title?: string; href?: string }) {
+export function BrandLink({ title, href = "/", logoOnly = false }: { title?: string; href?: string; logoOnly?: boolean }) {
   const t = useTranslate();
   return (
     <Link href={href} className="brand" aria-label={t("Ma Sói, trang chủ")}>
-      <img className="brand-mark" src="/icon.svg" width={35} height={35} alt="" />
-      <span>{title ?? t("Ma Sói")}</span>
+      <img className="brand-mark" src="/icon.svg" width={logoOnly ? 58 : 35} height={logoOnly ? 58 : 35} alt="" />
+      {!logoOnly && <span>{title ?? t("Ma Sói")}</span>}
     </Link>
   );
 }
