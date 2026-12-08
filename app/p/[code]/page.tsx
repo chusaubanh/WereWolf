@@ -19,6 +19,7 @@ interface PlayerState {
   myName: string | null;
   myRole: RoleId | null;
   guided?: GuidedView;
+  realtimeUrl?: string;
 }
 
 export default function PlayerPage() {
@@ -64,7 +65,7 @@ export default function PlayerPage() {
 
   const interval = !token || !named || fatal ? null
     : st?.guided && st.guided.stage !== "finished" ? 1500 : st?.status === "dealt" ? 15000 : 2000;
-  usePoll(load, interval, st?.guided);
+  usePoll(load, interval, st?.guided, interval == null ? undefined : st?.realtimeUrl);
 
   async function pick(seat: number) {
     if (!name.trim()) return setErr("Nhập tên trước rồi chọn ghế nhé.");

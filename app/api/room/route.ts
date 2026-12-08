@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
       const raw = await store.read(key);
       if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const candidate = await loadRoom(raw, key);
-      if (!advanceClock(candidate, Date.now()) || await store.compareAndSet(key, raw, JSON.stringify(candidate))) {
+      if (!advanceClock(candidate, Date.now()) || await store.compareAndSet(key, raw, JSON.stringify(candidate), true)) {
         current = candidate;
         break;
       }
@@ -73,10 +73,11 @@ export async function GET(req: NextRequest) {
     const serverNow = Date.now();
     const token = req.headers.get("x-token") ?? "";
     const names = Object.fromEntries(Object.entries(seats).map(([id, seat]) => [id, seat.name]));
+    const realtimeUrl = store.realtimeUrl?.(key);
 
     if (token === hostToken) {
       const withGame = req.nextUrl.searchParams.get("game") === "1";
-      return json({ as: "host", room, seats: names, game: withGame ? game : undefined, gameRevision, guided: withGame ? guided : undefined, serverNow });
+      return json({ as: "host", room, seats: names, game: withGame ? game : undefined, gameRevision, guided: withGame ? guided : undefined, serverNow, realtimeUrl });
     }
 
     const mine = Object.entries(seats).find(([, seat]) => token && seat.token === token);
@@ -89,12 +90,13 @@ export async function GET(req: NextRequest) {
       seats: names,
       mySeat,
       myName: mine?.[1].name ?? null,
+      realtimeUrl,
       guided: guided && game && room.roles ? guidedPublic(guided, game, room.roles, mySeat, names, serverNow) : undefined,
       myRole: room.status === "dealt" && mine ? game?.converted?.includes(Number(mine[0])) ? "wolf" : room.roles?.[mine[0]] ?? null : null,
     });
   } catch (error) {
     console.error(error);
-    return fail("Không tải được phòng. Kiểm tra kết nối hoặc cấu hình Redis.", 500);
+    return fail("Không tải được phòng. Kiểm tra kết nối rồi thử lại.", 500);
   }
 }
 
@@ -127,15 +129,16 @@ export async function POST(req: NextRequest) {
       if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
       const now = Date.now();
-      advanceClock(room, now);
+      const clockAdvanced = advanceClock(room, now);
       const result = mutate(room, body, token, now);
       if (result instanceof NextResponse) return result;
-      if (await store.compareAndSet(key, raw, JSON.stringify(room))) return json({ ok: true, ...result });
+      const notify = clockAdvanced || ["seat", "leave", "config", "deal", "reset", "guidedNext"].includes(String(body.action));
+      if (await store.compareAndSet(key, raw, JSON.stringify(room), notify)) return json({ ok: true, ...result });
     }
     return fail("Phòng vừa thay đổi. Vui lòng thử lại.", 409);
   } catch (error) {
     console.error(error);
-    return fail("Không lưu được thay đổi. Kiểm tra kết nối hoặc cấu hình Redis.", 500);
+    return fail("Không lưu được thay đổi. Kiểm tra kết nối rồi thử lại.", 500);
   }
 }
 

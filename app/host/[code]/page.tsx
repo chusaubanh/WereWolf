@@ -74,6 +74,7 @@ export default function HostPage() {
   const [seats, setSeats] = useState<Seats>({});
   const [game, setGame] = useState<Game | null>(null);
   const [guided, setGuided] = useState<{ state: Guided; serverNow: number } | null>(null);
+  const [realtimeUrl, setRealtimeUrl] = useState<string>();
   const [err, setErr] = useState("");
   const [fatal, setFatal] = useState("");
   const progress = useRef<Progress | null>(null);
@@ -117,7 +118,7 @@ export default function HostPage() {
       if (!token) return;
       const id = ++request.current;
       try {
-        const r = await api<{ as: string; room: RoomMeta; seats: Seats; game: Game | null; gameRevision: number; guided?: Guided; serverNow: number }>(
+        const r = await api<{ as: string; room: RoomMeta; seats: Seats; game: Game | null; gameRevision: number; guided?: Guided; serverNow: number; realtimeUrl?: string }>(
           "GET",
           token,
           undefined,
@@ -127,6 +128,7 @@ export default function HostPage() {
         if (r.as !== "host") return setFatal("Máy này không phải máy quản trò của phòng " + code + ".");
         setRoom(r.room);
         setSeats(r.seats);
+        setRealtimeUrl(r.realtimeUrl);
         setGuided(r.guided ? { state: r.guided, serverNow: r.serverNow } : null);
         if (r.guided && r.game) {
           progress.current = null;
@@ -170,7 +172,7 @@ export default function HostPage() {
   const pollMs = !token || fatal ? null : guided && guided.state.stage !== "finished" ? 1500 : room?.status === "lobby" ? 2000 : null;
   usePoll(load, pollMs, guided ? {
     stage: guided.state.stage, deadline: guided.state.deadline, serverNow: guided.serverNow,
-  } : undefined);
+  } : undefined, token && !fatal ? realtimeUrl : undefined, guided?.state.stage === "task" || guided?.state.stage === "vote");
 
   const update: Update = useCallback((fn) => {
     const current = progress.current;

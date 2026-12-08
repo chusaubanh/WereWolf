@@ -1,6 +1,6 @@
 "use client";
 // Tiện ích phía trình duyệt: token thiết bị, gọi API, polling.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function safeGet(key: string): string | null {
   try {
@@ -74,15 +74,67 @@ export async function api<T = unknown>(method: "GET" | "POST", token: string, bo
 type PollPhase = { stage: string; deadline: number | null; serverNow: number };
 
 /** Timed phases without player actions can run their clocks locally until the next server deadline. */
-export function usePoll(fn: () => void | Promise<void>, intervalMs: number | null, phase?: PollPhase) {
+export function usePoll(
+  fn: () => void | Promise<void>,
+  intervalMs: number | null,
+  phase?: PollPhase,
+  realtimeUrl?: string,
+  keepPolling = false,
+) {
   const ref = useRef(fn);
   ref.current = fn;
-  const quiet = phase?.stage === "settle" || phase?.stage === "announce" || phase?.stage === "discussion";
+  const [liveUrl, setLiveUrl] = useState<string | null>(null);
+  const live = Boolean(realtimeUrl && liveUrl === realtimeUrl);
+  const pollInterval = live && !keepPolling && intervalMs != null ? Math.max(intervalMs, 15_000) : intervalMs;
+  const quiet = phase && (live || phase.stage === "settle" || phase.stage === "announce" || phase.stage === "discussion");
   const remaining = quiet && phase.deadline != null ? phase.deadline - phase.serverNow : null;
 
   useEffect(() => {
-    if (intervalMs == null) return;
-    const activeInterval = intervalMs;
+    if (!realtimeUrl) return;
+    let socket: WebSocket | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    let disposed = false;
+
+    function connect() {
+      if (disposed || !realtimeUrl) return;
+      const connection = new WebSocket(realtimeUrl);
+      socket = connection;
+      connection.addEventListener("message", (event) => {
+        if (disposed || socket !== connection || typeof event.data !== "string") return;
+        try {
+          const message = JSON.parse(event.data);
+          if (message.type === "ready") {
+            attempts = 0;
+            setLiveUrl(realtimeUrl);
+          }
+          if ((message.type === "ready" || message.type === "changed") && !document.hidden) void ref.current();
+        } catch {}
+      });
+      connection.addEventListener("close", () => {
+        if (disposed || socket !== connection) return;
+        setLiveUrl(null);
+        if (!document.hidden) void ref.current();
+        const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempts++, 5));
+        retry = setTimeout(connect, delay);
+      });
+    }
+
+    connect();
+    const keepalive = setInterval(() => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
+    }, 30_000);
+    return () => {
+      disposed = true;
+      clearInterval(keepalive);
+      clearTimeout(retry);
+      socket?.close();
+    };
+  }, [realtimeUrl]);
+
+  useEffect(() => {
+    if (pollInterval == null) return;
+    const activeInterval = pollInterval;
     const due = remaining == null ? null : performance.now() + Math.max(0, remaining) + 150;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
@@ -123,5 +175,5 @@ export function usePoll(fn: () => void | Promise<void>, intervalMs: number | nul
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [intervalMs, remaining]);
+  }, [pollInterval, remaining]);
 }
