@@ -1,7 +1,9 @@
 // Thư viện vai, bộ bài (preset) và kịch bản đêm. Sửa file này để đổi luật.
 // Lời mô tả được viết lại bằng tiếng Việt theo cơ chế phổ biến của các bộ Ma Sói, không chép chữ trên thẻ của bộ nào.
+import { ULTIMATE_NIGHT_STEPS, ULTIMATE_ROLES, type UltimateRoleId } from "./ultimate-roles.ts";
 
 export type Team = "village" | "wolf" | "solo";
+export type GameFaction = Team | "cupid" | "vampire";
 
 export type RoleId =
   // Phe Dân
@@ -11,7 +13,7 @@ export type RoleId =
   // Phe Sói
   | "wolf" | "wolfchief" | "alphawolf" | "wolfcub" | "wolfseer" | "minion" | "sorcerer"
   // Phe thứ ba
-  | "whitewolf" | "tanner" | "serialkiller" | "piper";
+  | "whitewolf" | "tanner" | "serialkiller" | "piper" | UltimateRoleId;
 
 export interface Role {
   id: RoleId;
@@ -33,6 +35,12 @@ const R = (r: Omit<Role, "seerSees" | "max" | "isWolf"> & Partial<Pick<Role, "se
   ...r,
 });
 
+const ultimateRoles = Object.fromEntries(ULTIMATE_ROLES.map(([id, team, name, , icon, short]) => [
+  id, R({ id, team, name, icon, short, rules: [short], isWolf: id === "lonewolf" || id === "dreamwolf",
+    max: id === "vampire" ? 4 : 1,
+    auto: !["ghost", "pacifist", "ultimateidiot", "spellcaster", "oldhag", "insomniac"].includes(id) }),
+])) as Record<UltimateRoleId, Role>;
+
 export const ROLES: Record<RoleId, Role> = {
   // ---------------- Phe Dân ----------------
   villager: R({ id: "villager", name: "Dân làng", icon: "🧑‍🌾", team: "village", max: 20, auto: true,
@@ -52,7 +60,7 @@ export const ROLES: Record<RoleId, Role> = {
     rules: ["Chết vì bất kỳ lý do nào cũng được bắn ngay 1 người.", "Người bị bắn chết ngay, không cứu được."] }),
   cupid: R({ id: "cupid", name: "Thần tình yêu", icon: "💘", team: "village", auto: true,
     short: "Đêm đầu ghép đôi 2 người. Một người chết thì người kia chết theo.",
-    rules: ["Chỉ thức đêm đầu, chọn 2 người (có thể chọn mình).", "Quản trò chạm 2 người được ghép để họ mở mắt nhìn nhau.", "Một người chết thì người kia chết theo ngay.", "Cặp đôi khác phe thắng riêng khi chỉ còn 2 người họ sống."] }),
+    rules: ["Chỉ thức đêm đầu, chọn 2 người (có thể chọn mình).", "Hai người được ghép giữ kỹ năng gốc, thấy lá bài của nhau và cùng Cupid lập phe thứ ba (Cupid và cặp đôi).", "Phe thứ ba (Cupid và cặp đôi) thắng khi cả cặp còn sống và tất cả người ngoài phe đã bị loại, kể cả khi Cupid đã chết.", "Một người chết thì người kia chết theo ngay. Cupid trở thành Dân làng."] }),
   elder: R({ id: "elder", name: "Già làng", icon: "👴", team: "village", auto: true,
     short: "Chịu được 1 lần bị Sói cắn. Lần thứ hai mới chết.",
     rules: ["Lần đầu bị Sói cắn vẫn sống (quản trò không công bố).", "Bị treo cổ, bị độc hoặc bị giết bởi phe thứ ba thì chết ngay."] }),
@@ -129,11 +137,15 @@ export const ROLES: Record<RoleId, Role> = {
   piper: R({ id: "piper", name: "Người thổi sáo", icon: "🎶", team: "solo", auto: true,
     short: "Mỗi đêm bỏ bùa 2 người. Thắng khi mọi người còn sống đều bị bùa.",
     rules: ["Quản trò chạm những người bị bùa để họ mở mắt nhận nhau.", "Bỏ bùa không giết ai."] }),
+  ...ultimateRoles,
 };
 
 export const ROLE_ORDER = Object.keys(ROLES) as RoleId[];
 
 export const TEAM_LABEL: Record<Team, string> = { village: "Phe Dân làng", wolf: "Phe Ma Sói", solo: "Phe thứ ba" };
+export const FACTION_LABEL: Record<GameFaction, string> = { ...TEAM_LABEL, cupid: "Phe thứ ba (Cupid và cặp đôi)", vampire: "Phe Ma cà rồng" };
+export const isUltimateRole = (id: string): id is UltimateRoleId => Object.hasOwn(ultimateRoles, id);
+export const roleArt = (id: RoleId) => `/roles/${id}.webp`;
 export const TEAM_SHORT: Record<Team, string> = { village: "Dân", wolf: "Sói", solo: "Riêng" };
 
 export type Composition = Partial<Record<RoleId, number>>;
@@ -265,6 +277,8 @@ export function compositionIssues(c: Composition, n: number): DeckIssue[] {
   if (n > MAX_PLAYERS) error("roster_max", `Số ghế phải từ ${MIN_ROOM_PLAYERS} đến ${MAX_PLAYERS}.`);
   if (t !== n) error("count_mismatch", `Tổng số vai (${t}) phải bằng số người đã ngồi (${n}).`);
   if (wolves < 1) error("wolf_required", "Phải có ít nhất 1 Sói (thức dậy cắn người).");
+  if (c.dreamwolf && wolves === c.dreamwolf) error("dreamwolf_pack", "Sói chiêm bao cần ít nhất một Sói khác trong bộ bài.", ["dreamwolf"]);
+  if (c.beholder && !c.seer) error("beholder_seer", "Kẻ chứng kiến cần có Tiên tri trong bộ bài.", ["beholder"]);
   if (n > 0 && wolves * 2 >= n) error("wolf_parity", "Số Sói phải ít hơn một nửa số người.");
   for (const id of ROLE_ORDER) {
     const v = c[id] ?? 0;
@@ -309,6 +323,8 @@ export type NightAction =
   | "fox"
   | "medium"
   | "witch"
+  | "ultimateTarget"
+  | "ultimateConfirm"
   | "kill" // giết không chặn được (Sát nhân, Sói trắng)
   | "charm"; // bỏ bùa 2 người
 
@@ -318,16 +334,24 @@ export interface NightStep {
   action: NightAction;
   firstNightOnly?: boolean;
   evenNightsOnly?: boolean;
+  afterFirstNight?: boolean;
+  oncePerGame?: boolean;
   call: string;
   reminder?: string;
 }
 
 const WOLF_PACK: RoleId[] = ROLE_ORDER.filter((id) => ROLES[id].isWolf);
+const ultimateSteps: NightStep[] = ULTIMATE_NIGHT_STEPS.map(([id, input, timing]) => ({
+  id, roles: [id], action: input === "target" ? "ultimateTarget" : "ultimateConfirm",
+  firstNightOnly: timing === "first", afterFirstNight: timing === "afterFirst", oncePerGame: timing === "once",
+  call: ROLES[id].short,
+}));
 
 export const NIGHT_STEPS: NightStep[] = [
   { id: "cupid", roles: ["cupid"], action: "cupid", firstNightOnly: true,
     call: "Thần tình yêu hãy thức dậy. Hãy chỉ 2 người bạn muốn ghép đôi… Thần tình yêu đi ngủ. Tôi sẽ chạm vào 2 người được ghép — hãy mở mắt nhìn nhau rồi nhắm lại.",
     reminder: "Một người trong cặp chết thì người kia chết theo." },
+  ...ultimateSteps.filter((step) => step.firstNightOnly || step.id === "priest"),
   { id: "wolfmeet", roles: WOLF_PACK, action: "none", firstNightOnly: true,
     call: "Ma Sói hãy thức dậy và nhận mặt nhau… Ma Sói đi ngủ." },
   { id: "minion", roles: ["minion"], action: "none", firstNightOnly: true,
@@ -363,6 +387,8 @@ export const NIGHT_STEPS: NightStep[] = [
     reminder: "Bảo vệ không chặn được nhát dao này." },
   { id: "piper", roles: ["piper"], action: "charm",
     call: "Người thổi sáo hãy thức dậy. Hãy chọn 2 người để bỏ bùa… Người thổi sáo đi ngủ. Tôi sẽ chạm những người bị bùa — hãy mở mắt nhận nhau rồi nhắm lại." },
+  ...ultimateSteps.filter((step) => !step.firstNightOnly && step.id !== "priest" && step.id !== "insomniac"),
+  ...ultimateSteps.filter((step) => step.id === "insomniac"),
 ];
 
 export const GENERAL_RULES: { title: string; items: string[] }[] = [
@@ -372,7 +398,8 @@ export const GENERAL_RULES: { title: string; items: string[] }[] = [
       "Phe Dân thắng khi không còn Sói và không còn kẻ giết người của phe thứ ba.",
       "Phe Sói thắng khi số Sói còn sống bằng hoặc nhiều hơn số người còn lại (và Sát nhân đã chết).",
       "Phe thứ ba: mỗi vai có điều kiện thắng riêng (xem mô tả vai).",
-      "Cặp đôi khác phe thắng riêng khi chỉ còn 2 người họ sống.",
+      "Hai người được ghép giữ kỹ năng gốc, thấy lá bài của nhau và cùng Cupid lập phe thứ ba (Cupid và cặp đôi).",
+      "Phe thứ ba (Cupid và cặp đôi) thắng khi cả cặp còn sống và tất cả người ngoài phe đã bị loại, kể cả khi Cupid đã chết.",
     ],
   },
   {

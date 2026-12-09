@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, Heart, Moon, Skull, Sun, Trophy } from "lucide-react";
 import { useTranslate } from "@/components/Language";
-import { ROLES, TEAM_LABEL } from "@/lib/roles";
+import { FACTION_LABEL, roleArt, ROLES } from "@/lib/roles";
 import type { FinishedGameSnapshot, NightAction, StoryFact } from "@/lib/recap";
 
 const nightCopy: Record<NightAction, string> = {
@@ -45,6 +45,8 @@ export function FinishedGame({ snapshot, preview = false, children }: {
       case "setup": return t(`Quản trò đã chia vai cho ${fact.players} người.`);
       case "victory": return t(fact.label);
       case "nightAction": return t(nightCopy[fact.action].replace("{0}", () => names(fact.seats)));
+      case "ultimateAction": return `${t(ROLES[fact.role].name)} · ${names(fact.seats)}`;
+      case "ghostClue": return `${t("Manh mối của Hồn ma")} · ${fact.letter}`;
       case "nightOutcome": {
         const copy = {
           guarded: "Bảo vệ chặn được cú cắn nhắm vào {0}.",
@@ -70,6 +72,7 @@ export function FinishedGame({ snapshot, preview = false, children }: {
       <header className="card epilogue-banner stack" data-faction={winner.faction ?? "neutral"}>
         <p className="epilogue-label"><Trophy size={17} aria-hidden="true" /> {t(preview ? "Xem trước kết quả cuối ván" : "Ván chơi kết thúc")}</p>
         <h1>{t(winner.label)}</h1>
+        {snapshot.ruleset && <p>{t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
         {preview && winner.reason && <p>{t(winner.reason)}</p>}
         {winner.seats.length > 0 && <p className="epilogue-winners">{names(winner.seats)}</p>}
         <p className="small muted">{t(`${stats.players} người chơi · ${stats.eliminated} người bị loại`)}</p>
@@ -86,12 +89,16 @@ export function FinishedGame({ snapshot, preview = false, children }: {
           <ul className="epilogue-cards">
             {roster.map((player) => (
               <li className="card epilogue-role" key={player.seat}>
-                <img src={`/roles/${player.finalRoleId}.webp`} width={510} height={340} loading="lazy" alt="" />
+                {player.hand ? <div className="recap-hand">{player.hand.map((id, index) =>
+                  <figure key={index}><img src={roleArt(id)} width={510} height={340} loading="lazy" alt="" />
+                    <figcaption>{t(ROLES[id].name)}</figcaption></figure>
+                )}</div> : <img src={roleArt(player.finalRoleId)} width={510} height={340} loading="lazy" alt="" />}
                 <div className="epilogue-role-body">
                   <span className="small muted">{name(player.seat)}</span>
-                  <h3>{t(ROLES[player.finalRoleId].name)}</h3>
-                  <p className="small">{t(TEAM_LABEL[player.finalFactionId])}</p>
-                  {player.initialRoleId !== player.finalRoleId && <p className="small muted">{t("Vai ban đầu")}: {t(ROLES[player.initialRoleId].name)} · {t(TEAM_LABEL[player.initialFactionId])}</p>}
+                  {!player.hand && <h3>{t(ROLES[player.finalRoleId].name)}</h3>}
+                  <p className="small">{t(FACTION_LABEL[player.finalFactionId])}</p>
+                  {(player.initialRoleId !== player.finalRoleId || player.initialFactionId !== player.finalFactionId) &&
+                    <p className="small muted">{t("Vai ban đầu")}: {t(ROLES[player.initialRoleId].name)} · {t(FACTION_LABEL[player.initialFactionId])}</p>}
                   <div className="epilogue-tags">
                     <span className="tag">{player.status === "alive" ? <Heart size={13} aria-hidden="true" /> : <Skull size={13} aria-hidden="true" />} {t(player.status === "alive" ? "Còn sống" : "Đã tử vong")}</span>
                     {winner.seats.includes(player.seat) && <span className="tag"><Trophy size={13} aria-hidden="true" /> {t("Thắng")}</span>}

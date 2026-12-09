@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Download, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, Gamepad2, MessageSquare } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
 import "../landing.css";
+import "../home.css";
 import { useTranslate } from "@/components/Language";
 import "./support.css";
 
@@ -11,7 +12,7 @@ export default function SupportPage() {
   const t = useTranslate();
 
   return (
-    <div className="landing">
+    <div className="landing site-home">
       <SiteNav />
       <section className="support-page" aria-labelledby="support-title">
         <div className="support-copy">
@@ -30,6 +31,7 @@ export default function SupportPage() {
           <a className="btn" href="https://www.facebook.com/phuong.do.1309/">
             <MessageSquare size={18} aria-hidden="true" />{t("Góp ý qua Facebook")}<ArrowUpRight size={16} aria-hidden="true" />
           </a>
+          <Link className="btn primary" href="/play"><Gamepad2 size={18} aria-hidden="true" />{t("Quay lại chơi")}</Link>
         </div>
       </section>
       <SiteFooter />

@@ -13,7 +13,10 @@ import type { GuidedView } from "@/lib/guided";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
 import { api, deviceToken, safeGet, safeSet, usePoll } from "@/lib/client";
-import { ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
+import { FACTION_LABEL, roleArt, ROLES, type GameFaction, type RoleId } from "@/lib/roles";
+import { DECK_COLLECTIONS } from "@/lib/deck-collections";
+import type { PublicLobbySettings } from "@/lib/deck";
+import { doubleFaceFaction, type DoubleFaceHand, type DoubleFaceRuleset } from "@/lib/double-face";
 
 interface PlayerState {
   status: "lobby" | "dealt";
@@ -23,10 +26,20 @@ interface PlayerState {
   mySeat: number | null;
   myName: string | null;
   myRole: RoleId | null;
+  myFaction?: "cupid";
+  partner?: { seat: number; role: RoleId };
+  ghostClue?: string;
+  banished?: true;
+  silenced?: true;
   guided?: GuidedView;
   publicState?: PublicGameState | null;
   finished?: FinishedGameSnapshot;
   realtimeUrl?: string;
+  lobbySettings?: PublicLobbySettings;
+  myHand?: DoubleFaceHand;
+  publicRoles?: Record<string, RoleId>;
+  partnerAbilities?: { seat: number; roles: RoleId[] };
+  ruleset?: DoubleFaceRuleset;
 }
 
 export default function PlayerPage() {
@@ -40,6 +53,7 @@ export default function PlayerPage() {
   const [fatal, setFatal] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [moving, setMoving] = useState(false);
   const request = useRef(0);
 
   useEffect(() => {
@@ -82,6 +96,7 @@ export default function PlayerPage() {
     try {
       await api("POST", token, { action: "seat", code, gameNo: st?.gameNo, seat, name });
       await load();
+      setMoving(false);
     } catch (e) {
       setErr((e as Error).message);
       await load();
@@ -175,6 +190,9 @@ export default function PlayerPage() {
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
       {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
+      {!ended && st.ghostClue && <div className="notice card">{t("Manh mối của Hồn ma")} · <strong>{st.ghostClue}</strong></div>}
+      {!ended && st.banished && <div className="notice warn">{t("Bạn tạm rời làng trong ngày này.")}</div>}
+      {!ended && st.silenced && <div className="notice warn">{t("Hôm nay bạn không được nói nhưng vẫn có quyền bỏ phiếu.")}</div>}
       {recap && <FinishedGame key={recap.gameNo} snapshot={recap} />}
       {ended && !recap && (
         <section className="card stack">
@@ -186,26 +204,69 @@ export default function PlayerPage() {
         st.guided && st.guided.stage !== "ready" ? (
           <details className="card">
             <summary>{t("Xem lại thẻ vai")}</summary>
-            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}-${st.myFaction}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} faction={st.myFaction} />
           </details>
         ) : (
           <div className="stack" style={st.publicState?.deadSeats.includes(st.mySeat) ? { filter: "saturate(0.5)", opacity: 0.88 } : undefined}>
             {!st.guided && st.publicState && (
               <MortalStatusBanner pub={st.publicState} mySeat={st.mySeat} seats={st.seats} />
             )}
-            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} />
+            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}-${st.myFaction}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} faction={st.myFaction} />
           </div>
         )
       )}
 
-      {!ended && dealt && !st.myRole && !st.guided && (
+      {!ended && st.partner && (
+        <RoleCard
+          key={`${code}-${st.gameNo}-partner-${st.partner.seat}-${st.partner.role}`}
+          role={st.partner.role}
+          seat={st.partner.seat}
+          gameNo={st.gameNo}
+          faction="cupid"
+          partnerName={st.seats[String(st.partner.seat)] ?? ""}
+        />
+      )}
+      {!ended && dealt && st.myHand && st.mySeat !== null && (
+        <div className="stack">
+          {st.publicState && <MortalStatusBanner pub={st.publicState} mySeat={st.mySeat} seats={st.seats} />}
+          <DoubleFaceCards key={st.gameNo} hand={st.myHand} seat={st.mySeat} gameNo={st.gameNo} ruleset={st.ruleset!}
+            faction={st.myFaction ?? doubleFaceFaction(st.myHand)} />
+          {st.publicRoles && <details className="card">
+            <summary>{t("Vai công khai trên bàn")}</summary>
+            <ul className="deck-preset-breakdown">{Object.entries(st.publicRoles).map(([seat, role]) =>
+              <li key={seat}>{st.seats[seat] ?? `#${seat}`} · {t(ROLES[role].name)}</li>
+            )}</ul>
+          </details>}
+          {st.partnerAbilities?.roles.map((role) => <RoleCard key={role} role={role} seat={st.partnerAbilities!.seat}
+            gameNo={st.gameNo} faction="cupid" partnerName={st.seats[st.partnerAbilities!.seat] ?? ""} />)}
+          {st.partnerAbilities?.roles.length === 0 && <p className="card small">{t("Người ghép cặp không có lá chức năng.")}</p>}
+        </div>
+      )}
+
+      {!ended && dealt && !st.myRole && !st.myHand && !st.guided && (
         <div className="card center">
           <h1>{t("Ván đang diễn ra")}</h1>
           <p className="muted">{t("Bạn chưa có ghế trong ván này. Chờ quản trò mở ván mới nhé.")}</p>
         </div>
       )}
 
-      {!dealt && (
+      {!dealt && st.mySeat !== null && !moving && (
+        <section className="player-waiting stack">
+          <LobbySettings settings={st.lobbySettings?.config ?? null} name={st.myName ?? name} seat={st.mySeat} />
+          <div className="card stack">
+            <h2>{t("Bàn chơi")}</h2>
+            <p className="muted small">{Object.keys(st.seats).length}/{st.seatCount} {t("ghế đã có người")}</p>
+            <SeatTable count={st.seatCount}
+              view={(seat) => ({ label: st.seats[seat], taken: Boolean(st.seats[seat]), mine: st.mySeat === seat })} />
+            {err && <p className="error" role="alert">{t(err)}</p>}
+            <div className="deck-buttons">
+              <button className="btn" disabled={busy} onClick={() => setMoving(true)}>{t("Đổi ghế")}</button>
+              <button className="btn ghost" disabled={busy} onClick={leave}>{t("Rời ghế")}</button>
+            </div>
+          </div>
+        </section>
+      )}
+      {!dealt && (st.mySeat === null || moving) && (
         <div className="card stack player-lobby">
           <h1>{t("Chọn ghế quanh bàn")}</h1>
           <label htmlFor="nm">{t("Tên của bạn")}</label>
@@ -223,11 +284,53 @@ export default function PlayerPage() {
             disabled={(seat) => busy || (Boolean(st.seats[String(seat)]) && st.mySeat !== seat)}
             center={<><b>{Object.keys(st.seats).length}/{st.seatCount}</b><span>{t("người đã ngồi")}</span></>}
           />
-          {st.mySeat != null && <button className="btn ghost block" onClick={leave} disabled={busy}>{t("Rời ghế")}</button>}
+          {st.mySeat != null && <button className="btn ghost block" onClick={() => setMoving(false)} disabled={busy}>{t("Quay lại sảnh chờ")}</button>}
         </div>
       )}
     </GameShell>
   );
+}
+
+function LobbySettings({ settings, name, seat }: { settings: PublicLobbySettings["config"]; name: string; seat: number }) {
+  const t = useTranslate();
+  const collection = settings && DECK_COLLECTIONS[settings.deckId];
+  return <section className="lobby-settings stack" aria-live="polite">
+    <div className="waiting-hero">
+      <img alt="" src={collection?.artwork ?? "/forest-moon.webp"} width={1200} height={675} />
+      <div className="stack">
+        <p className="small">{t("Ghế")} {seat} · {name}</p>
+        <h1>{t("Sảnh chờ chia bài")}</h1>
+        <p>{t(settings ? "Đang chờ Quản trò chia bài." : "Quản trò đang thiết lập bộ bài.")}</p>
+      </div>
+    </div>
+    <div className="lobby-settings-title">
+      {collection && <img src={collection.artwork} alt="" width={48} height={48} />}
+      <h2>{t(collection?.name ?? "Bộ bài")}</h2>
+    </div>
+    {collection && settings && <>
+      <p className="small">{t(collection.cardsPerPlayer === 2 ? "2 lá/người" : "1 lá/người")} · {t(
+        settings.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : settings.ruleset === "double-secret-roles" ? "Hai lá bí mật" : "Quản trò điều hành trực tiếp",
+      )}</p>
+      <ul className="deck-preset-breakdown">
+        {collection.roles.filter((id) => settings.plannedRoleCounts[id]).map((id) =>
+          <li key={id}>{t(ROLES[id].name)} ×{settings.plannedRoleCounts[id]}</li>)}
+      </ul>
+    </>}
+  </section>;
+}
+
+function DoubleFaceCards({ hand, seat, gameNo, ruleset, faction }: {
+  hand: DoubleFaceHand; seat: number; gameNo: number; ruleset: DoubleFaceRuleset; faction: GameFaction;
+}) {
+  const t = useTranslate();
+  const [card, setCard] = useState(0);
+  const labels = ruleset === "double-public-role" ? ["Lá chức năng", "Lá phe"] : ["Lá thứ nhất", "Lá thứ hai"];
+  return <section className="stack mortal-hand">
+    <div className="chips" role="group" aria-label={t("Hai lá của bạn")}>
+      {labels.map((label, index) => <button key={label} type="button" className="chip" aria-pressed={card === index} onClick={() => setCard(index)}>{t(label)}</button>)}
+    </div>
+    <RoleCard key={card} role={hand[card]} seat={seat} gameNo={gameNo} faction={faction} />
+  </section>;
 }
 
 function MortalStatusBanner({ pub, mySeat, seats }: { pub: PublicGameState; mySeat: number; seats: Record<string, string> }) {
@@ -275,12 +378,22 @@ function formatPublicAnnouncement(
   }
 }
 
-function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: number }) {
+function RoleCard({ role, seat, gameNo, faction, partnerName }: {
+  role: RoleId;
+  seat: number;
+  gameNo: number;
+  faction?: GameFaction;
+  partnerName?: string;
+}) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
   const r = ROLES[role];
-  const art = `/roles/${role}.webp`;
+  const team = faction ?? r.team;
+  const isPartner = partnerName !== undefined;
+  const holdLabel = t(isPartner ? "Bấm giữ để xem vai của người ghép cặp" : "Bấm giữ để xem vai");
+  const roleLabel = t(isPartner ? "Vai của người ghép cặp: {0}. {1}. {2}" : "Vai của bạn: {0}. {1}. {2}");
+  const art = roleArt(role);
   useEffect(() => {
     const portrait = new window.Image();
     portrait.src = art;
@@ -288,9 +401,11 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
   useEffect(() => {
     const hide = () => setOpen(false);
     window.addEventListener("blur", hide);
+    window.addEventListener("pagehide", hide);
     document.addEventListener("visibilitychange", hide);
     return () => {
       window.removeEventListener("blur", hide);
+      window.removeEventListener("pagehide", hide);
       document.removeEventListener("visibilitychange", hide);
     };
   }, []);
@@ -302,9 +417,9 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
 
   return (
     <section className="card center role-panel">
-      <h1>{t("Thẻ vai của bạn")}</h1>
-      <p className="muted small">{t("Ghế") + " "}{seat}{" " + t("· Ván") + " "}{gameNo}</p>
-      <button type="button" className="rolecard" data-face={open ? "front" : "back"} data-team={open ? r.team : undefined}
+      {isPartner ? <h2>{t("Thẻ vai của người ghép cặp")}</h2> : <h1>{t("Thẻ vai của bạn")}</h1>}
+      {!isPartner && <p className="muted small">{t("Ghế") + " "}{seat}{" " + t("· Ván") + " "}{gameNo}</p>}
+      <button type="button" className="rolecard" data-face={open ? "front" : "back"} data-team={open ? team : undefined}
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -327,13 +442,14 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
           }
         }}
         onBlur={hide}
-        aria-label={open ? t(`Vai của bạn: ${t(r.name)}. ${t(TEAM_LABEL[r.team])}. ${t(r.short)}`) : t("Bấm giữ để xem vai")}
+        aria-label={open ? roleLabel.replace("{0}", () => t(r.name)).replace("{1}", () => t(FACTION_LABEL[team])).replace("{2}", () => t(r.short)) : holdLabel}
       >
         {open ? (
           <span className="role-face">
             <img className="role-art" src={art} width={510} height={340} alt="" draggable={false} />
             <span className="role-caption">
-              <span className={`role-team team ${r.team}`}>{t(TEAM_LABEL[r.team])}</span>
+              <span className={`role-team team ${team}`}>{t(FACTION_LABEL[team])}</span>
+              {isPartner && <span className="role-rule">{t("Ghế")} {seat}{partnerName ? ` · ${partnerName}` : ""}</span>}
               <span className="role-title">{t(r.name)}</span>
               <span className="role-rule">{t(r.short)}</span>
             </span>
@@ -342,7 +458,7 @@ function RoleCard({ role, seat, gameNo }: { role: RoleId; seat: number; gameNo: 
           <span className="role-face">
             <img className="role-art" src="/roles/back.webp" width={510} height={340} alt="" draggable={false} />
             <span className="role-caption">
-              <strong className="role-title">{t("Bấm giữ để xem vai")}</strong>
+              <strong className="role-title">{holdLabel}</strong>
               <span className="role-rule muted">{t("Thả tay để úp thẻ")}</span>
             </span>
           </span>

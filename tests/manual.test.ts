@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { newGame, type Roles } from "../lib/game.ts";
-import { dayVoters, parseDayDecision, resolveDayDecision, reviewDayAction } from "../lib/manual-day.ts";
+import { canSecondWolfBite, checkWinner, CULT_WIN, CUPID_WIN, emptyTonight, kill, LONE_WOLF_WIN, newGame, nightHolders, resolveNight, startNight, VAMPIRE_WIN, type GameState, type Roles } from "../lib/game.ts";
+import { dayCandidates, dayVoters, parseDayDecision, resolveDayDecision, reviewDayAction } from "../lib/manual-day.ts";
 import { buildRecap, recordStory, type CommittedStory } from "../lib/recap.ts";
 import {
   applyManualOverride,
@@ -13,10 +13,137 @@ import {
   resolvePlayerRole,
   startManualNextNight,
   toPublicGameState,
+  ultimateNightResult,
+  type ManualRecordInput,
 } from "../lib/manual.ts";
+import { NIGHT_STEPS } from "../lib/roles.ts";
 
 const names = (roles: Roles) =>
   Object.fromEntries(Object.keys(roles).map((s) => [s, `Người ${s}`]));
+
+function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecordInput, "mode">[]) {
+  let draft = initManualNightDraft(game, roles, 1);
+  for (const input of inputs) {
+    const result = recordManualAction(game, roles, draft, { mode: "record", ...input });
+    assert.ok(result.draft, result.error);
+    draft = result.draft;
+  }
+  return draft;
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "wolfcub", 3: "diseased", 4: "villager", 5: "villager", 6: "villager", 7: "villager" };
+  const night = resolveNight({ ...newGame(), tonight: { ...emptyTonight(), wolf: 3 } }, roles).g;
+  assert.equal(night.ultimate?.noWolfBiteNight, 2);
+  const day = commitManualDay(night, roles, 2, names(roles), 1, 0).game!;
+  const next = startNight(day, roles);
+  assert.equal(next.cubRage, true);
+  assert.equal(canSecondWolfBite(next, roles), false);
+  assert.deepEqual(resolveNight({ ...next, tonight: { ...emptyTonight(), wolf: 4, wolf2: 5 } }, roles).died, []);
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "vampire", 3: "troublemaker", 4: "martyr", 5: "tanner", 6: "hunter", 7: "villager" };
+  const game = newGame();
+  const draft = recordNight(game, roles, { stepId: "troublemaker" }, { stepId: "vampire", target: 6 });
+  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  assert.equal(day.ultimate?.vampireTarget, 6);
+  const first = commitManualDay(day, roles, 5, names(roles), 1, 1, true, true).game!;
+  assert.equal(first.dead[4], "Hy sinh thay người bị xử");
+  assert.equal(first.dead[5], undefined);
+  assert.equal(first.dayVoteDone, false);
+  assert.equal(first.winner, null);
+  assert.equal(first.dead[6], undefined);
+  const second = commitManualDay(first, roles, null, names(roles), 1, 2).game!;
+  assert.equal(second.dead[6], "Bị Ma cà rồng cắn");
+  assert.deepEqual(second.pendingHunterSeats, [6]);
+  assert.equal(commitManualHunter(second, roles, null, names(roles), 1, 3).game?.pendingHunter, false);
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "seer", 3: "auraseer", 4: "mysticseer", 5: "beholder", 6: "pi", 7: "insomniac", 8: "villager" };
+  const game = newGame();
+  const draft = recordNight(game, roles, { stepId: "seer", target: 1 }, { stepId: "auraseer", target: 2 },
+    { stepId: "mysticseer", target: 1 }, { stepId: "beholder" }, { stepId: "pi", target: 8 }, { stepId: "wolf", target: 4 });
+  assert.equal(ultimateNightResult(game, roles, draft, "auraseer"), "Có vai đặc biệt.");
+  assert.equal(ultimateNightResult(game, roles, draft, "mysticseer"), "wolf");
+  assert.equal(ultimateNightResult(game, roles, draft, "beholder"), 2);
+  assert.equal(ultimateNightResult(game, roles, draft, "pi"), "Có ít nhất một Sói.");
+  assert.equal(ultimateNightResult(game, roles, draft, "insomniac"), "Có ít nhất một hàng xóm đã thức.");
+  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  assert.deepEqual(day.ultimate?.used, ["pi"]);
+  const nextNight = startNight({ ...day, dayVoteDone: true }, roles);
+  assert.ok(recordManualAction(nextNight, roles, initManualNightDraft(nextNight, roles, 1), { stepId: "pi", mode: "record", target: 8 }).error);
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "dreamwolf", 3: "oldman", 4: "ghost", 5: "toughguy", 6: "priest", 7: "oldhag", 8: "spellcaster", 9: "villager" };
+  const game = newGame();
+  const wolf = NIGHT_STEPS.find((step) => step.id === "wolf")!;
+  assert.deepEqual(nightHolders(game, roles, wolf), [1]);
+  assert.deepEqual(nightHolders(kill(game, roles, 1, "Bị treo cổ").g, roles, wolf), [1, 2]);
+  const draft = recordNight(game, roles, { stepId: "wolf", target: 5 }, { stepId: "priest", target: 9 },
+    { stepId: "oldhag", target: 8 }, { stepId: "spellcaster", target: 7 });
+  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  assert.equal(day.dead[4], "Hồn ma rời làng");
+  assert.equal(day.dead[5], undefined);
+  assert.equal(day.ultimate?.delayedBites?.[5], 2);
+  assert.equal(day.ultimate?.silenced, 7);
+  assert.equal(dayCandidates(day, roles).includes(8), false);
+  const night = startNight({ ...day, dayVoteDone: true }, roles);
+  const secondDraft = recordNight(night, roles, { stepId: "wolf", target: 9 }, { stepId: "ghost", note: "Á" });
+  const second = commitManualNight(night, roles, secondDraft, names(roles), 1).game!;
+  assert.equal(second.dead[5], "Vết cắn phát tác");
+  assert.equal(second.dead[9], undefined);
+  assert.equal(second.ultimate?.blessing, undefined);
+  assert.equal(second.ultimate?.ghostClue, "Á");
+  assert.equal(resolveNight(startNight({ ...second, dayVoteDone: true }, roles), roles).g.dead[3], "Ông lão qua đời");
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "drunk", 3: "doppelganger", 4: "seer", 5: "hoodlum", 6: "cultleader", 7: "pacifist", 8: "ultimateidiot" };
+  const game: GameState = { ...newGame(), ultimate: { reserve: "guard" } };
+  assert.equal(resolvePlayerRole(roles, game, 2), "villager");
+  const draft = recordNight(game, roles, { stepId: "wolf", target: 4 }, { stepId: "doppelganger", target: 4 },
+    { stepId: "hoodlum", target: 4, target2: 1 }, { stepId: "cultleader", target: 7 });
+  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  assert.deepEqual(day.ultimate?.hoodlum?.targets, [4, 1]);
+  assert.equal(resolvePlayerRole(roles, day, 3), "seer");
+  assert.ok("error" in resolveDayDecision(day, roles, { kind: "tally", votes: { 1: 2 }, abstentions: null, complete: true }));
+  const second = startNight({ ...day, dayVoteDone: true }, roles);
+  assert.equal(resolvePlayerRole(roles, second, 3), "seer");
+  assert.equal(resolvePlayerRole(roles, second, 2), "villager");
+  const third = startNight({ ...second, phase: { kind: "day", n: 2 }, dayVoteDone: true }, roles);
+  assert.equal(resolvePlayerRole(roles, third, 2), "guard");
+  const cult = { ...day, dead: { 1: "Bị treo cổ", 2: "Bị treo cổ", 3: "Bị treo cổ", 4: "Bị Sói cắn", 5: "Bị treo cổ", 8: "Bị treo cổ" } };
+  assert.equal(checkWinner(cult, roles), CULT_WIN);
+  const hoodlum = { ...day, dead: { ...cult.dead } };
+  delete (hoodlum.dead as Record<number, string>)[5];
+  assert.ok(buildRecap(hoodlum, roles, names(roles), undefined, "🧑‍🌾 Phe Dân làng thắng!", { gameNo: 1, publicRevision: 1 }).winner.seats.includes(5));
+  assert.equal(checkWinner({ ...newGame(), dead: { 2: "Bị treo cổ" } }, { 1: "lonewolf", 2: "villager" }), LONE_WOLF_WIN);
+  assert.equal(checkWinner({ ...newGame(), dead: { 2: "Bị treo cổ" } }, { 1: "vampire", 2: "villager" }), VAMPIRE_WIN);
+}
+
+{
+  const roles: Roles = { 1: "wolf", 2: "seer", 3: "villager", 4: "cupid", 5: "villager" };
+  const game: GameState = { ...newGame(), cupidFaction: true, lovers: [2, 3] };
+  const version = { gameNo: 1, publicRevision: 3 };
+  const noWolves = kill(kill(game, roles, 4, "Bị Sói cắn").g, roles, 1, "Bị treo cổ").g;
+  assert.equal(checkWinner(noWolves, roles), null, "Cupid's team can still contest the village");
+  const final = kill(noWolves, roles, 5, "Bị treo cổ").g;
+  assert.equal(checkWinner(final, roles), CUPID_WIN);
+  const recap = buildRecap(final, roles, names(roles), undefined, CUPID_WIN, version);
+  assert.equal(recap.winner.faction, "cupid");
+  assert.deepEqual(recap.winner.seats, [2, 3, 4], "Cupid wins with the partners even after death");
+  assert.equal(recap.roster[1].finalRoleId, "seer", "Cupid affiliation preserves the original ability");
+  const broken = kill(game, roles, 2, "Bị Sói cắn");
+  assert.deepEqual(broken.died, [2, 3]);
+  assert.equal(resolvePlayerRole(roles, broken.g, 4), "villager");
+  const village = kill(broken.g, roles, 1, "Bị treo cổ").g;
+  const label = checkWinner(village, roles);
+  assert.equal(label, "🧑‍🌾 Phe Dân làng thắng!");
+  assert.deepEqual(buildRecap(village, roles, names(roles), undefined, label, version).winner.seats, [4, 5]);
+}
 
 {
   const roles: Roles = { 1: "wolf", 2: "guard", 3: "witch", 4: "cursed", 5: "villager" };

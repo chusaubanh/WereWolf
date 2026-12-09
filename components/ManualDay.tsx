@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { useTranslate } from "@/components/Language";
-import type { GameState, Roles } from "@/lib/game";
-import { dayCandidates, dayVoters, resolveDayDecision, type DayDecision, type DayDraft, type DayReview } from "@/lib/manual-day";
+import { ConsoleTargets } from "@/components/NightConsole";
+import { effectiveRole, hasRolePower, isAlive, isBanished, type GameState, type Roles } from "@/lib/game";
+import { martyrSeat } from "@/lib/manual";
+import { dayCandidates, dayVoters, resolveDayDecision, scapegoatForDay, type DayDecision, type DayDraft, type DayReview } from "@/lib/manual-day";
 import { ROLES } from "@/lib/roles";
 
 interface Props {
   game: GameState;
   roles: Roles;
   name: (seat: number) => string;
+  seatName: (seat: number) => string;
   draft: DayDraft | null;
   gameRevision: number;
   busy: boolean;
@@ -23,7 +26,7 @@ export function ManualDay(props: Props) {
   return <DayForm key={version} {...props} reload={() => setVersion((v) => v + 1)} />;
 }
 
-function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, publish, reload }: Props & { reload: () => void }) {
+function DayForm({ game, roles, name, seatName, draft, gameRevision, busy, save, preview, publish, reload }: Props & { reload: () => void }) {
   const t = useTranslate();
   const initial = draft?.decision;
   const [mode, setMode] = useState<DayDecision["kind"]>(initial?.kind ?? "direct");
@@ -31,11 +34,18 @@ function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, 
   const [votes, setVotes] = useState<Record<string, number>>(initial?.kind === "tally" ? initial.votes : {});
   const [abstentions, setAbstentions] = useState<number | null>(initial?.kind === "tally" ? initial.abstentions : null);
   const [complete, setComplete] = useState(initial?.kind === "tally" && initial.complete);
+  const [nextVoters, setNextVoters] = useState<number[]>(initial?.kind === "tally" ? initial.nextVoters ?? [] : []);
+  const [sacrifice, setSacrifice] = useState(initial?.sacrifice === true);
   const [review, setReview] = useState<DayReview | null>(null);
   const [revision, setRevision] = useState(draft?.revision ?? 0);
   const hunter = game.pendingHunter;
   const candidates = dayCandidates(game, roles);
   const voters = dayVoters(game, roles);
+  const martyr = hunter ? undefined : martyrSeat(game, roles);
+  const scapegoat = hunter ? undefined : scapegoatForDay(game, roles);
+  const highest = Math.max(0, ...Object.values(votes));
+  const selectingVoters = scapegoat !== undefined && complete && highest > 0
+    && Object.values(votes).filter((count) => count === highest).length > 1;
   const total = Object.values(votes).reduce((sum, count) => sum + count, abstentions ?? 0);
   const tallyValid = total <= voters.length && Object.values(votes).every((n) => Number.isInteger(n) && n >= 0)
     && (abstentions === null || (Number.isInteger(abstentions) && abstentions >= 0));
@@ -50,13 +60,18 @@ function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, 
     setVotes({});
     setAbstentions(null);
     setComplete(false);
+    setNextVoters([]);
+    setSacrifice(false);
     setMode(next);
   }
 
   function decision(): DayDecision | null {
     if (!valid) return null;
-    if (mode === "tally") return { kind: mode, votes, abstentions, complete };
-    return seat === undefined ? null : { kind: mode, seat };
+    const martyrChoice = sacrifice && martyr !== undefined ? { sacrifice: true as const } : {};
+    if (mode === "tally") return { kind: mode, votes, abstentions, complete, ...martyrChoice,
+      ...(selectingVoters && { nextVoters: [...nextVoters].sort((a, b) => a - b) }),
+    };
+    return seat === undefined ? null : { kind: mode, seat, ...martyrChoice };
   }
 
   const formDecision = decision();
@@ -94,6 +109,7 @@ function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, 
         {!hunter && <p className="small muted">
           {mode === "direct" ? t("Chọn trực tiếp") : `${t("Đếm phiếu")} · ${total}/${voters.length}`}
         </p>}
+        {selectingVoters && <p>{t("Ghế được bỏ phiếu ngày sau")} · {nextVoters.map(name).join(", ")}</p>}
         <ul className="manual-day-effects">
           {activeReview.deaths.length ? activeReview.deaths.map((n) => (
             <li key={n}>{t("Dự kiến tử vong")}: {name(n)} · {t(activeReview.causes[String(n)])}</li>
@@ -113,34 +129,35 @@ function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, 
   return (
     <section className="stack manual-day">
       <p className="small muted">{t(hunter ? "Ghi nhận lựa chọn của Thợ săn tại bàn." : "Cả bàn thảo luận và bỏ phiếu trực tiếp. Quản trò ghi nhận kết quả tại đây.")}</p>
+      {hunter && game.pendingHunterSeats?.[0] !== undefined && <p>{name(game.pendingHunterSeats[0])}</p>}
+      {!hunter && voters.filter((n) => hasRolePower(game, roles, n, "pacifist") || hasRolePower(game, roles, n, "ultimateidiot")).map((n) => {
+        const role = hasRolePower(game, roles, n, "pacifist") ? ROLES.pacifist : ROLES.ultimateidiot;
+        return <p className="small muted" key={n}>{name(n)} · {t(role.short)}</p>;
+      })}
+      {!hunter && game.doubleFace?.restrictedVote?.day === game.phase.n &&
+        <p>{t("Ghế được bỏ phiếu hôm nay")} · {voters.map(name).join(", ")}</p>}
       {!hunter && <div className="manual-day-actions" role="group" aria-label={t("Cách ghi nhận biểu quyết")}>
         <button type="button" className={`btn ${mode === "direct" ? "on" : "ghost"}`} aria-pressed={mode === "direct"} disabled={busy} onClick={() => changeMode("direct")}>{t("Chọn trực tiếp")}</button>
         <button type="button" className={`btn ${mode === "tally" ? "on" : "ghost"}`} aria-pressed={mode === "tally"} disabled={busy} onClick={() => changeMode("tally")}>{t("Đếm phiếu")}</button>
       </div>}
       {hunter || mode === "direct" ? (
-        <label className="stack">
-          <span>{t(hunter ? "Chọn mục tiêu bắn" : "Quyết định tại bàn")}</span>
-          <select disabled={busy} value={seat === undefined ? "" : seat ?? "none"} onChange={(event) => {
-            const value = event.currentTarget.value;
-            setSeat(value === "" ? undefined : value === "none" ? null : Number(value));
-          }}>
-            <option value="">{t("Chưa chọn")}</option>
-            <option value="none">{t(hunter ? "Không bắn ai" : "Không treo ai")}</option>
-            {Object.keys(roles).map(Number).map((n) => (
-              <option key={n} value={n} disabled={!candidates.includes(n)}>
-                {name(n)} · {t(ROLES[game.converted.includes(n) ? "wolf" : roles[String(n)]].name)}
-                {!candidates.includes(n) && ` · ${t("Đã tử vong")}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        <section className="stack">
+          <h3>{t(hunter ? "Chọn mục tiêu bắn" : "Quyết định tại bàn")}</h3>
+          <ConsoleTargets label={t(hunter ? "Chọn mục tiêu bắn" : "Quyết định tại bàn")} disabled={busy}
+            names={seatName} isDead={(n) => !isAlive(game, n)} selected={seat != null ? [seat] : []}
+            seats={Object.keys(roles).map(Number).map((n) => ({ seat: n,
+              reason: candidates.includes(n) ? null : isBanished(game, n) ? "Tạm rời làng" : "Đã tử vong" }))}
+            onTarget={(target) => { setSeat(target); setSacrifice(false); }} />
+          <button type="button" className="btn ghost" disabled={busy} aria-pressed={seat === null}
+            onClick={() => { setSeat(null); setSacrifice(false); }}>{t(hunter ? "Không bắn ai" : "Không treo ai")}</button>
+        </section>
       ) : (
         <div className="stack">
           <div className="row between small">
             <strong>{t("Phiếu đã ghi")} · {total}/{voters.length}</strong>
             <span>{t("Người có quyền bỏ phiếu")} · {voters.length}</span>
           </div>
-          {candidates.map((n) => <VoteInput key={n} title={name(n)} details={t(ROLES[game.converted.includes(n) ? "wolf" : roles[String(n)]].name)} disabled={busy} value={votes[String(n)]} max={voters.length} change={(value) => {
+          {candidates.map((n) => <VoteInput key={n} title={name(n)} details={t(ROLES[effectiveRole(game, roles, n) ?? roles[String(n)]].name)} disabled={busy} value={votes[String(n)]} max={voters.length} change={(value) => {
             const next = { ...votes };
             if (value === undefined) delete next[String(n)];
             else next[String(n)] = value;
@@ -150,9 +167,21 @@ function DayForm({ game, roles, name, draft, gameRevision, busy, save, preview, 
           <VoteInput title={t("Phiếu trắng hoặc không bỏ phiếu")} disabled={busy} value={abstentions ?? undefined} max={voters.length} change={(value) => { setAbstentions(value ?? null); setComplete(false); }} />
           {!tallyValid && <p className="warn" role="status">{t("Kiểm tra ghế, số phiếu nguyên và tổng phiếu trước khi lưu.")}</p>}
           <label className="manual-tally-confirm"><input type="checkbox" disabled={busy} checked={complete} onChange={(e) => setComplete(e.currentTarget.checked)} /> {t("Đã đếm xong tại bàn")}</label>
+          {selectingVoters && <fieldset className="stack">
+            <legend>{t("Ghế được bỏ phiếu ngày sau")}</legend>
+            <p>{name(scapegoat)} · {t("Kẻ thế tội bị loại do hòa phiếu")}</p>
+            {candidates.filter((n) => n !== scapegoat).map((n) =>
+              <label key={n}><input type="checkbox" disabled={busy} checked={nextVoters.includes(n)}
+                onChange={(event) => setNextVoters(event.currentTarget.checked ? [...nextVoters, n] : nextVoters.filter((s) => s !== n))} /> {name(n)}</label>
+            )}
+          </fieldset>}
           {tallyError && <p className="warn" role="status">{t(tallyError)}</p>}
         </div>
       )}
+      {martyr !== undefined && (mode === "tally" || (seat != null && seat !== martyr)) && <label className="manual-tally-confirm">
+        <input type="checkbox" disabled={busy} checked={sacrifice} onChange={(event) => setSacrifice(event.currentTarget.checked)} />
+        {t("Kẻ tử vì đạo chọn chết thay")} · {name(martyr)}
+      </label>}
       <div className="manual-day-actions">
         {!hunter && <button type="button" className="btn ghost" disabled={busy || !valid || !edited} onClick={async () => {
           if (formDecision) {

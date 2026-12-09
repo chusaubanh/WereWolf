@@ -1,5 +1,7 @@
 import { checkWinner, newGame, type Roles } from "./game.ts";
 import { GUIDED_ROLES } from "./guided.ts";
+import { DECK_COLLECTIONS, inferDeckId, type DeckId, type RulesetId } from "./deck-collections.ts";
+import { doubleFaceComposition } from "./double-face.ts";
 import {
   compositionIssues, MAX_PLAYERS, NIGHT_STEPS, PRESETS, ROLE_ORDER, ROLES, total,
   type Composition, type DeckIssue, type RoleId,
@@ -12,11 +14,51 @@ export interface DeckConfig {
   presetId?: string;
 }
 
+export interface MatchConfig extends DeckConfig {
+  schemaVersion: 2;
+  deckId: DeckId;
+  ruleset: RulesetId;
+  rulesVersion: 1;
+  mode: "manual";
+}
+
 export interface LobbyDeck {
   deckRevision: number;
   rosterRevision: number;
-  config: DeckConfig | null;
+  config: MatchConfig | null;
   eligibleSeats: number;
+  migratedGuided?: true;
+}
+
+export type PublicLobbySettings = Pick<LobbyDeck, "deckRevision" | "rosterRevision" | "eligibleSeats"> & {
+  config: Pick<MatchConfig, "deckId" | "ruleset" | "rulesVersion" | "discussionMinutes"> & {
+    plannedRoleCounts: Composition;
+  } | null;
+};
+
+export function makeMatchConfig(deckId: DeckId, config: DeckConfig, selection?: RulesetId): MatchConfig {
+  const { ruleset, rulesVersion } = DECK_COLLECTIONS[deckId];
+  return { ...config, schemaVersion: 2, deckId, ruleset: selection ?? ruleset, rulesVersion, mode: "manual" };
+}
+
+export function readMatchConfig(value: unknown, migrateGuided = false): MatchConfig | null {
+  const config = readDeckConfig(value);
+  if (!config || !object(value)) return null;
+  if (config.mode === "guided" && (!migrateGuided || value.schemaVersion !== undefined)) return null;
+  if (["schemaVersion", "deckId", "ruleset", "rulesVersion"].every((field) => !Object.hasOwn(value, field))) {
+    const deckId = inferDeckId(config.composition);
+    const { presetId, ...base } = config;
+    return makeMatchConfig(deckId, {
+      ...base, ...(presetId && DECK_COLLECTIONS[deckId].presets.includes(presetId) ? { presetId } : {}),
+    });
+  }
+  const { deckId, schemaVersion, ruleset, rulesVersion } = value;
+  if (schemaVersion !== 2 || (deckId !== "classic" && deckId !== "expanded" && deckId !== "double-face")) return null;
+  const collection = DECK_COLLECTIONS[deckId];
+  if (!collection.rulesets.includes(ruleset as RulesetId) || rulesVersion !== collection.rulesVersion
+    || (config.presetId && !collection.presets.includes(config.presetId))
+    || Object.keys(config.composition).some((id) => !collection.roles.includes(id as RoleId))) return null;
+  return makeMatchConfig(deckId, config, ruleset as RulesetId);
 }
 
 export interface DeckReview {
@@ -48,6 +90,15 @@ export const supportsGuided = (id: RoleId) => GUIDED_ROLES.includes(id);
 export function validateDeck(config: DeckConfig, expectedCards: number) {
   const counts = config.composition;
   const actualCards = total(counts);
+  if ("deckId" in config && config.deckId === "double-face") {
+    const expected = doubleFaceComposition(expectedCards);
+    const issues: DeckIssue[] = [];
+    if (!total(expected)) issues.push({ code: "double_seats", severity: "error", message: "Ma Sói Hai Mặt cần từ 7 đến 9 người đã ngồi." });
+    else if (ROLE_ORDER.some((id) => (counts[id] ?? 0) !== (expected[id] ?? 0))) {
+      issues.push({ code: "double_pool", severity: "error", message: "Dùng bộ lá chức năng chuẩn cho số ghế đang chơi." });
+    }
+    return { expectedCards, actualCards, issues };
+  }
   const issues = compositionIssues(counts, expectedCards);
   const selected = ROLE_ORDER.filter((id) => (counts[id] ?? 0) > 0);
   if (config.mode === "guided") {

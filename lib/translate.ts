@@ -12,7 +12,8 @@ const templates = Object.entries(ENGLISH)
       key === "☠️ {0} ({1}) — {2}" ? [1, 2] :
       key === "Tiên tri soi ghế {0}: {1}." ? [1] :
       key === "{0} tối đa {1} lá." ? [0] :
-      key === "Chưa lưu lên máy chủ: {0}" ? [0] : [];
+      key === "Chưa lưu lên máy chủ: {0}" ? [0] :
+      key === "💀 {0} chết ({1})" ? [1] : [];
     return { translatedSlots, pattern: new RegExp(`^${pattern}$`, "u"), translation, slots: parts.filter((_, i) => i % 2).map((s) => Number(s.slice(1, -1))) };
   });
 

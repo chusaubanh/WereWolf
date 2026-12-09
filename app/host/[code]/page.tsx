@@ -21,9 +21,10 @@ import type {
   ManualNightDraft,
   ManualNightPreview,
   ManualOverrideInput,
-  ManualRecordInput,
+  OverrideReview,
   PublicGameState,
 } from "@/lib/manual";
+import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
 import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage } from "@/lib/client";
 import {
   GENERAL_RULES,
@@ -84,6 +85,10 @@ export default function HostPage() {
   const [guided, setGuided] = useState<{ state: Guided; serverNow: number } | null>(null);
   const [manualV2, setManualV2] = useState(false);
   const [manualDraft, setManualDraft] = useState<ManualNightDraft | null>(null);
+  const [nightConsole, setNightConsole] = useState<ConsoleProjection | null>(null);
+  const [nightReview, setNightReview] = useState<ManualNightPreview | null>(null);
+  const [retryConsole, setRetryConsole] = useState<Parameters<typeof sendConsole>[0] | null>(null);
+  const manualInFlight = useRef(false);
   const [dayDraft, setDayDraft] = useState<DayDraft | null>(null);
   const [publicState, setPublicState] = useState<PublicGameState | null>(null);
   const [finished, setFinished] = useState<FinishedGameSnapshot | null>(null);
@@ -143,6 +148,8 @@ export default function HostPage() {
           guided?: Guided;
           manualV2?: boolean;
           manualDraft?: ManualNightDraft | null;
+          nightConsole?: ConsoleProjection;
+          nightReview?: ManualNightPreview;
           dayDraft?: DayDraft;
           publicState?: PublicGameState | null;
           finished?: FinishedGameSnapshot;
@@ -162,6 +169,8 @@ export default function HostPage() {
         setRealtimeUrl(r.realtimeUrl);
         setGuided(r.guided ? { state: r.guided, serverNow: r.serverNow } : null);
         setManualV2(Boolean(r.manualV2));
+        setNightConsole(r.nightConsole ?? null);
+        setNightReview(r.nightReview ?? null);
         setGameRevision(r.gameRevision);
         setDayDraft(r.dayDraft ?? null);
         setPublicState(r.publicState ?? null);
@@ -213,7 +222,7 @@ export default function HostPage() {
     void load();
   }, [load]);
 
-  const pollMs = !token || fatal ? null : guided && guided.state.stage !== "finished" ? 1500 : room?.status === "lobby" ? 2000 : null;
+  const pollMs = !token || fatal ? null : guided && guided.state.stage !== "finished" ? 1500 : room?.status === "lobby" || manualV2 ? 2500 : null;
   usePoll(load, pollMs, guided ? {
     stage: guided.state.stage, deadline: guided.state.deadline, serverNow: guided.serverNow,
   } : undefined, token && !fatal ? realtimeUrl : undefined, guided?.state.stage === "task" || guided?.state.stage === "vote");
@@ -271,7 +280,8 @@ export default function HostPage() {
   }
 
   async function manualPost<T>(body: Record<string, unknown>, retryPublication = false): Promise<T | null> {
-    if (!token || !room) return null;
+    if (!token || !room || manualInFlight.current) return null;
+    manualInFlight.current = true;
     setManualBusy(true);
     setErr("");
     const payload = { code, gameNo: room.gameNo, gameRevision, ...body };
@@ -289,25 +299,53 @@ export default function HostPage() {
       await load(true);
       return null;
     } finally {
+      manualInFlight.current = false;
       setManualBusy(false);
     }
   }
 
-  async function handleManualRecord(input: ManualRecordInput) {
-    if (!manualDraft) return;
-    const res = await manualPost<{ draft: ManualNightDraft }>({
-      action: "manualRecordAction",
-      draftRevision: manualDraft.revision,
-      input,
-    });
-    if (res?.draft) setManualDraft(res.draft);
+  async function sendConsole(payload: { gameNo: number; gameRevision: number; draftRevision: number; opId: string; command: ConsoleCommand }) {
+    if (!token || manualInFlight.current) return false;
+    manualInFlight.current = true;
+    setManualBusy(true);
+    setErr("");
+    const send = () => api<{ draft: ManualNightDraft; console: ConsoleProjection }>("POST", token, { code, action: "manualConsole", ...payload });
+    try {
+      const res = await send().catch(async (error: unknown) => {
+        if (error instanceof ApiError && error.status < 500) throw error;
+        await load(true);
+        return send();
+      });
+      ++request.current;
+      setManualDraft(res.draft);
+      setNightConsole(res.console);
+      setNightReview(null);
+      setRetryConsole(null);
+      return true;
+    } catch (error) {
+      const uncertain = !(error instanceof ApiError) || error.status >= 500;
+      setRetryConsole(uncertain ? payload : null);
+      setErr((error as Error).message);
+      await load(true);
+      return false;
+    } finally {
+      manualInFlight.current = false;
+      setManualBusy(false);
+    }
   }
 
-  async function handleManualPreview(): Promise<ManualNightPreview | null> {
+  async function handleManualRecord(command: ConsoleCommand) {
+    if (!manualDraft || !room || retryConsole) return false;
+    return sendConsole({ gameNo: room.gameNo, gameRevision, draftRevision: manualDraft.revision,
+      opId: crypto.randomUUID?.() ?? String(Date.now()), command });
+  }
+
+  async function handleManualPreview(allowIncomplete: boolean): Promise<ManualNightPreview | null> {
     if (!manualDraft) return null;
     const res = await manualPost<{ preview: ManualNightPreview; draft: ManualNightDraft }>({
       action: "manualPreviewNight",
       draftRevision: manualDraft.revision,
+      allowIncomplete,
     });
     if (res?.draft) setManualDraft(res.draft);
     return res?.preview ?? null;
@@ -320,12 +358,14 @@ export default function HostPage() {
       action: "manualPublishNight",
       draftRevision: manualDraft.revision,
       opId,
-    });
+    }, true);
     if (res?.game) {
       setGame(normalize(res.game));
       setGameRevision(res.gameRevision);
       setPublicState(res.publicState);
       setManualDraft(null);
+      setNightConsole(null);
+      setNightReview(null);
       if (res.game.winner) await load(true);
     }
   }
@@ -380,21 +420,29 @@ export default function HostPage() {
       setGameRevision(res.gameRevision);
       setManualDraft(res.draft);
       setPublicState(res.publicState);
+      await load(true);
     }
   }
 
-  async function handleManualOverride(override: ManualOverrideInput): Promise<boolean> {
+  async function handlePreviewOverride(override: ManualOverrideInput) {
+    const result = await manualPost<{ review: OverrideReview }>({ action: "manualPreviewOverride", override });
+    return result?.review ?? null;
+  }
+
+  async function handleManualOverride(override: ManualOverrideInput, reference: string): Promise<boolean> {
     const opId = crypto.randomUUID?.() ?? String(Date.now());
-    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState | null }>({
+    const res = await manualPost<{ game: Game; gameRevision: number; publicState: PublicGameState | null; draft?: ManualNightDraft | null }>({
       action: "manualOverride",
       override,
+      reference,
       opId,
-    });
+    }, true);
     if (res?.game) {
       setGame(normalize(res.game));
       setGameRevision(res.gameRevision);
+      if (res.draft !== undefined) setManualDraft(res.draft);
       if (res.publicState) setPublicState(res.publicState);
-      if (res.game.winner) await load(true);
+      await load(true);
       return true;
     }
     return false;
@@ -483,6 +531,11 @@ export default function HostPage() {
           <button type="button" className="btn danger" disabled={manualBusy} onClick={() => void handleDayPublish("finish")}>{t("Công bố kết quả & mở toàn bộ bài")}</button>
         </FinishedGame>
       ) : manualV2 && game && room.roles ? (
+        <>
+        {retryConsole && <div className="warn notice" role="status">
+          {t("Chưa xác nhận được thao tác. Hãy kiểm tra lại kết quả lưu.")}
+          <button type="button" className="btn" disabled={manualBusy} onClick={() => void sendConsole(retryConsole)}>{t("Kiểm tra lại thao tác")}</button>
+        </div>}
         <ManualHost
           key={room.gameNo}
           gameRevision={gameRevision}
@@ -492,7 +545,9 @@ export default function HostPage() {
           draft={manualDraft}
           dayDraft={dayDraft}
           publicState={publicState}
-          busy={manualBusy}
+          busy={manualBusy || Boolean(retryConsole)}
+          nightConsole={nightConsole}
+          nightReview={nightReview}
           onRecord={handleManualRecord}
           onPreview={handleManualPreview}
           onPublishNight={handleManualPublishNight}
@@ -500,9 +555,11 @@ export default function HostPage() {
           onDayPreview={handleDayPreview}
           onDayPublish={handleDayPublish}
           onStartNight={handleManualStartNight}
+          onPreviewOverride={handlePreviewOverride}
           onOverride={handleManualOverride}
           onReset={() => void reset()}
         />
+        </>
       ) : game && room.roles ? (
         <GameView
           key={room.gameNo}
@@ -536,6 +593,7 @@ function Lobby({
   const [qr, setQr] = useState("");
   const [url, setUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  const [rosterOpen, setRosterOpen] = useState(false);
   const seated = room.lobbyDeck?.eligibleSeats ?? 0;
 
   useEffect(() => {
@@ -546,27 +604,33 @@ function Lobby({
 
   return (
     <div className="lobby-layout">
-      <section className="card invite-card paper">
+      <aside className="match-sidebar stack">
+      <section className="card invite-card">
         <div className="stack">
-          <h1>{t("Sảnh chờ")}</h1>
-          <p className="muted small">{t("Quét QR hoặc nhập mã để chọn ghế.")}</p>
-          <div className="roomcode" aria-label={t(`Mã phòng ${room.code}`)}>{room.code}</div>
-          {url && <input className="invite-link" aria-label={t("Link vào phòng")} type="text" readOnly value={url}
+          <div className="match-invite-title">
+            <h1>{t("Sảnh chờ")}</h1>
+            <span className="roomcode" aria-label={t(`Mã phòng ${room.code}`)}>{room.code}</span>
+          </div>
+          <div className="match-invite-actions">
+            {url && <input className="invite-link" aria-label={t("Link vào phòng")} type="text" readOnly value={url}
             onFocus={(event) => event.currentTarget.select()} />}
-          <button className="btn" disabled={!url} onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              setCopyStatus("Đã sao chép link.");
-            } catch {
-              setCopyStatus("Chọn ô link để sao chép thủ công.");
-            }
-          }}><Copy size={17} aria-hidden="true" />{" " + t("Sao chép link")}</button>
+            <button className="btn" disabled={!url} onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopyStatus("Đã sao chép link.");
+              } catch {
+                setCopyStatus("Chọn ô link để sao chép thủ công.");
+              }
+            }}><Copy size={17} aria-hidden="true" />{" " + t("Sao chép link")}</button>
+          </div>
           {copyStatus && <p className="small muted" role="status">{t(copyStatus)}</p>}
+          <button type="button" className="btn ghost match-roster-toggle" aria-controls="match-roster-board" aria-expanded={rosterOpen}
+            onClick={() => setRosterOpen((open) => !open)}>{t("Bàn chơi")} · {seated}/{room.seatCount}</button>
         </div>
         <div className="qr-slot">{qr && <img className="qr" src={qr} alt={t(`QR vào phòng ${room.code}`)} width={160} height={160} />}</div>
       </section>
 
-      <section className="card lobby-board">
+      <section className="card lobby-board" id="match-roster-board" data-open={rosterOpen}>
         <div className="row between">
           <h2>{t("Bàn chơi")}</h2>
           <div className="stepper" role="group" aria-label={t("Số ghế quanh bàn")}>
@@ -575,23 +639,22 @@ function Lobby({
             <button type="button" aria-label={t("Tăng số ghế")} disabled={room.seatCount >= MAX_PLAYERS} onClick={() => act({ action: "config", seatCount: room.seatCount + 1 })}>+</button>
           </div>
         </div>
-        <SeatTable
-          count={room.seatCount}
-          view={(s) => ({ label: seats[String(s)], taken: !!seats[String(s)] })}
-          onSeat={(s) => {
-            const nm = seats[String(s)];
-            if (nm && confirm(t(`Mời "${nm}" ra khỏi ghế ${s}?`))) act({ action: "kick", seat: s });
-          }}
-          disabled={(s) => !seats[String(s)]}
-          center={
-            <>
-              <div className="phase">{seated}/{room.seatCount}</div>
-              <div className="small muted">{t("đã ngồi")}</div>
-              <div className="small muted">{t("Chạm tên để mời ra")}</div>
-            </>
-          }
-        />
+        <p className="small muted">{seated}/{room.seatCount} {t("ghế đã có người")}</p>
+        <ol className="match-roster">
+          {Array.from({ length: room.seatCount }, (_, index) => {
+            const seat = index + 1;
+            const name = seats[String(seat)];
+            return <li key={seat}>
+              <span className="small muted">{seat}</span>
+              <span className={name ? "" : "small muted"}>{name || t("Ghế trống")}</span>
+              {name && <button className="btn ghost small" type="button" aria-label={t(`Mời "${name}" ra khỏi ghế ${seat}?`)} onClick={() => {
+                if (confirm(t(`Mời "${name}" ra khỏi ghế ${seat}?`))) void act({ action: "kick", seat });
+              }}>{t("Mời ra")}</button>}
+            </li>;
+          })}
+        </ol>
       </section>
+      </aside>
 
       {room.lobbyDeck && <DeckBuilder key={`${room.code}:${room.gameNo}`} server={room.lobbyDeck} seatCount={room.seatCount} request={deckRequest}
         legacyKey={`masoi:deck:${room.code}:${room.createdAt}`} gameNo={room.gameNo} />}

@@ -22,8 +22,8 @@ try {
     assert.equal(await play.getAttribute("href"), "/play");
     const playBox = await play.boundingBox();
     assert.ok(playBox && playBox.width >= 44 && playBox.height >= 44);
-    assert.equal(await page.locator(".landing-intro").evaluate(node => getComputedStyle(node).animationName), "none");
-    for (const [name, href] of [["Vào phòng", "/play"], ["Tạo phòng", "/play#host"]]) {
+    assert.equal(await page.locator(".home-hero-day").count(), 0, "day image is not requested before the toggle");
+    for (const [name, href] of [["Tham gia phòng", "/play"], ["Tạo phòng", "/play#host"]]) {
       const link = page.getByRole("link", { name, exact: true });
       assert.equal(await link.getAttribute("href"), href);
       const box = await link.boundingBox();
@@ -37,7 +37,7 @@ try {
   await page.waitForFunction(() => !document.querySelector(".landing-sound audio").paused);
   await sound.and(page.locator('[aria-pressed="true"]')).waitFor();
 
-  for (const [label, path] of [["Giới thiệu", "/about"], ["Chức năng", "/features"], ["Hướng dẫn", "/how-to-play"], ["Ủng hộ", "/support"]]) {
+  for (const [label, path] of [["Thế giới", "/about"], ["Bộ bài", "/decks"], ["Nhân vật", "/features"], ["Hướng dẫn", "/how-to-play"], ["Ủng hộ", "/support"]]) {
     const link = page.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: label, exact: true });
     await link.click();
     await page.waitForURL(new URL(path, base).href);
@@ -77,7 +77,7 @@ try {
   await guest.keyboard.press("Enter");
   assert.equal(await menu.getAttribute("aria-expanded"), "true");
   await guest.keyboard.press("Tab");
-  const overview = guest.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: "Giới thiệu", exact: true });
+  const overview = guest.getByRole("navigation", { name: "Điều hướng trang chủ" }).getByRole("link", { name: "Thế giới", exact: true });
   assert.equal(await overview.evaluate(node => node === document.activeElement), true);
   await guest.keyboard.press("Escape");
   assert.equal(await menu.getAttribute("aria-expanded"), "false");
@@ -112,7 +112,7 @@ try {
   await playerHud.getByRole("button", { name: "Exit to home", exact: true }).click();
   await guest.waitForURL(new URL("/", base).href);
   await menu.click();
-  await mobileNav.getByRole("link", { name: "Overview", exact: true }).waitFor();
+  await mobileNav.getByRole("link", { name: "The World", exact: true }).waitFor();
   await mobileNav.getByRole("button", { name: "Tiếng Việt", exact: true }).waitFor();
   await guest.keyboard.press("Escape");
   await verifyLayout(guest, 390);

@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { translateEnglish } from "../lib/translate.ts";
-import { ROLES, ROLE_ORDER, PRESETS, NIGHT_STEPS, changeDeckRole, resizeDeck, total, validate, wolvesIn, shuffleRoles, MIN_PLAYERS, MAX_PLAYERS } from "../lib/roles.ts";
+import { ROLES, ROLE_ORDER, PRESETS, NIGHT_STEPS, changeDeckRole, resizeDeck, roleArt, total, validate, wolvesIn, shuffleRoles, MIN_PLAYERS, MAX_PLAYERS } from "../lib/roles.ts";
 import { newGame, emptyTonight, resolveNight, seerSeesWolf, kill, hang, checkWinner, foxSmells, nightHolders, normalize, startNight, type Roles, type GameState } from "../lib/game.ts";
 
-// Vai nhận cùng luật trên hai ngôn ngữ và có ảnh riêng cho từng lá.
+// Mỗi vai có nội dung bằng hai ngôn ngữ và đường dẫn ảnh hợp lệ.
 for (const id of ROLE_ORDER) {
   const role = ROLES[id];
-  assert.ok(existsSync(new URL(`../public/roles/${id}.webp`, import.meta.url)), id);
+  assert.ok(existsSync(new URL(`../public${roleArt(id)}`, import.meta.url)), id);
   for (const text of [role.name, role.short, ...role.rules]) {
     assert.notEqual(translateEnglish(text), text, `Missing English copy: ${id} · ${text}`);
   }

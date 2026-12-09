@@ -19,55 +19,74 @@
   <a href="https://were-wolf-oo.vercel.app/support">Support the maker</a>
 </p>
 
-![WereWolf home page under a blood moon](screenshots/01-landing-desktop.png)
+![WereWolf home page under a blood moon](screenshots/en/01-landing-desktop.png)
 
 ## Werewolf around the table
 
 WereWolf is built for in-person games with 3–20 players and a host. Players join by QR or four-character room code, pick a seat, and hold their card to read their secret role.
 
-- **Build a deck.** Choose one of five presets or pick from 30 roles. The lobby checks the card count and role compatibility for the chosen mode. The host reviews the deck before dealing.
+- **Build a deck.** Choose Classic, Expanded, or Double Face. The first two deal one card per seat. Double Face deals two cards to each of 7–9 players, with a choice of public roles or two secret cards.
 - **Manual play.** The host calls each role and records night actions. The table votes in person during the day. The host records the decision or tally and previews the result in private before publishing who was eliminated.
-- **Guided play.** The host calls the roles and opens each turn. Players with supported roles submit choices on their phones. The game synchronizes 30 seconds to close eyes, 15 seconds for the morning announcement, 3 or 5 minutes for discussion, and 30 seconds for voting.
 - **Reveal and rematch.** When the host publishes the end of a Manual game, seated players see every role and the recorded story. Playing again keeps the room, seats, and deck settings, then takes the table back to the lobby.
 
 ## Screenshots
 
-The screenshots show sample games in Vietnamese. Each device can switch between Vietnamese and English.
+The screenshots show sample games with the interface set to English.
 
-[Mobile home](screenshots/02-landing-mobile.png) · [Room entry](screenshots/03-play-entry-desktop.png) · [Face-down role card](screenshots/06a-player-role-hidden-mobile.png)
+[Deck Collection](screenshots/en/spec-08/01-deck-collection-desktop.png) · [Character Selection](screenshots/en/spec-08/04-character-selection-desktop.png) · [Double Face God View](screenshots/en/spec-08/06-double-face-god-view-desktop.png) · [Double Face Mortal View](screenshots/en/spec-08/07-double-face-mortal-view-mobile.png) · [Double Face recap](screenshots/en/spec-08/08-double-face-recap-mobile.png)
+
+[Mobile home](screenshots/en/02-landing-mobile.png) · [Room entry](screenshots/en/03-play-entry-desktop.png) · [Face-down role card](screenshots/en/06a-player-role-hidden-mobile.png)
 
 ### Host controls
 
 | Invite players and choose a deck | Review the deck before dealing |
 | :---: | :---: |
-| ![Host lobby with a QR code, seats, and the current deck](screenshots/04-host-lobby-desktop.png) | ![Deck review showing the chosen roles and play mode](screenshots/10-deck-review-desktop.png) |
+| ![Host lobby with a QR code, seats, and the current deck](screenshots/en/04-host-lobby-desktop.png) | ![Deck review showing the chosen roles and play mode](screenshots/en/10-deck-review-desktop.png) |
 
 | Record night actions | Review a daytime vote |
 | :---: | :---: |
-| ![Manual host controls for the first night](screenshots/07-host-night-phase-desktop.png) | ![Private preview of the daytime vote result](screenshots/11-host-day-review-desktop.png) |
+| ![Manual host controls for the first night](screenshots/en/07-host-night-phase-desktop.png) | ![Private preview of the daytime vote result](screenshots/en/11-host-day-review-desktop.png) |
 
 ### Player view
 
-| Choose a seat | Hold to reveal your role | Take a turn in Guided mode |
-| :---: | :---: | :---: |
-| ![Player seat selection on a phone](screenshots/05-player-seat-mobile.png) | ![Werewolf card revealed while held](screenshots/06b-player-role-revealed-mobile.png) | ![Guardian choosing a player to protect](screenshots/14-player-guided-action-mobile.png) |
+| Wait for the deal | Hold to reveal your role |
+| :---: | :---: |
+| ![Player lobby on a phone](screenshots/en/05-player-seat-mobile.png) | ![Werewolf card revealed while held](screenshots/en/06b-player-role-revealed-mobile.png) |
 
 | Reveal every role | Read the story |
 | :---: | :---: |
-| ![All role cards revealed after a Manual game ends](screenshots/12-player-recap-mobile.png) | ![The recorded night and daytime events on a phone](screenshots/13-player-story-mobile.png) |
+| ![All role cards revealed after a Manual game ends](screenshots/en/12-player-recap-mobile.png) | ![The recorded night and daytime events on a phone](screenshots/en/13-player-story-mobile.png) |
 
 ### Role library and guide
 
 | Browse the role cards | Learn the flow for hosts and players |
 | :---: | :---: |
-| ![Searchable role card library](screenshots/08-features-roles-desktop.png) | ![How-to-play guide](screenshots/09-how-to-play-desktop.png) |
+| ![Searchable role card library](screenshots/en/08-features-roles-desktop.png) | ![How-to-play guide](screenshots/en/09-how-to-play-desktop.png) |
+
+### The website
+
+| Home page by day | Draw a card on your phone |
+| :---: | :---: |
+| ![Home page in daylight with the deck and an invitation to play](screenshots/en/15-home-day-desktop.png) | ![Drawing a fate card on a phone](screenshots/en/20-home-mobile-draw.png) |
+
+| Choose a deck | Inside one deck |
+| :---: | :---: |
+| ![Deck collection](screenshots/en/16-decks-desktop.png) | ![Classic deck detail](screenshots/en/17-deck-detail-desktop.png) |
+
+| Meet a role | About the game |
+| :---: | :---: |
+| ![Witch role detail page](screenshots/en/18-role-detail-desktop.png) | ![About WereWolf](screenshots/en/19-about-desktop.png) |
 
 ## Start a game
 
 1. The host opens [WereWolf](https://were-wolf-oo.vercel.app/play) and creates a room.
 2. Players scan the QR code or enter the room code, type their names, and choose seats.
-3. The host selects a play mode, reviews the deck, and confirms the deal.
+3. The host chooses a deck, reviews the setup, and confirms the deal.
 4. Players hold their cards to check their roles. The host starts the first night.
+
+To run locally, use `npm ci` and `npm run dev -- --webpack`, then open [localhost:3000/play](http://localhost:3000/play).
+
+[Double Face house rules](Spec/double-face-rules.md) · [Role coverage](Spec/role-coverage.md) · [Artwork](Spec/artwork-spec08.md)
 
 ## Support and credits
 

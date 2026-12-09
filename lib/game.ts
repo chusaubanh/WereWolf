@@ -1,6 +1,7 @@
 // Logic ván chơi thuần (không I/O) — chạy trên máy quản trò.
-import { NIGHT_STEPS, ROLES, type NightStep, type RoleId } from "./roles.ts";
+import { isUltimateRole, NIGHT_STEPS, ROLES, type GameFaction, type NightStep, type RoleId } from "./roles.ts";
 import type { StoryFact } from "./recap.ts";
+import { doubleFaceAbilities, doubleFaceFaction, type DoubleFaceHands, type DoubleFaceRuleset } from "./double-face.ts";
 
 export type Phase = { kind: "night" | "day"; n: number };
 
@@ -20,12 +21,22 @@ export interface Tonight {
   poison: number | null;
   curse: boolean; // Sói nguyền dùng lời nguyền lên nạn nhân
   picks: Record<string, number[]>; // các bước khác theo id bước
+  ghostClue?: string;
 }
 
 export interface GameState {
   phase: Phase;
   dead: Record<string, string>; // seat -> nguyên nhân
   lovers: [number, number] | null;
+  cupidFaction?: true;
+  cupidBondBroken?: true;
+  ultimate?: UltimateState;
+  doubleFace?: {
+    ruleset: DoubleFaceRuleset;
+    hands: DoubleFaceHands;
+    restrictedVote?: { day: number; seats: number[] };
+  };
+  pendingHunterSeats?: number[];
   witchSaveUsed: boolean;
   witchPoisonUsed: boolean;
   guardLast: number | null;
@@ -44,6 +55,25 @@ export interface GameState {
   winner: string | null;
   manualDeferredWinner?: string;
   announce?: string;
+}
+
+export interface UltimateState {
+  used?: string[];
+  roles?: Record<number, RoleId>;
+  copy?: { seat: number; target: number };
+  reserve?: RoleId;
+  blessing?: number;
+  cult?: number[];
+  hoodlum?: { seat: number; targets: number[] };
+  delayedBites?: Record<number, number>;
+  noWolfBiteNight?: number;
+  dreamAwake?: boolean;
+  banished?: number;
+  silenced?: number;
+  vampireTarget?: number;
+  secondVote?: boolean;
+  firstVotePublished?: boolean;
+  ghostClue?: string;
 }
 
 export const emptyTonight = (): Tonight => ({ guard: null, wolf: null, wolf2: null, save: false, poison: null, curse: false, picks: {} });
@@ -87,19 +117,66 @@ export type Roles = Record<string, RoleId>; // seat -> vai
 
 export const isAlive = (g: GameState, seat: number) => !(String(seat) in g.dead);
 export const roleAt = (roles: Roles, s: number) => ROLES[roles[String(s)]];
-export const isWolfSeat = (g: GameState, roles: Roles, s: number) => roleAt(roles, s)?.isWolf || g.converted.includes(s);
-export const hasRolePower = (g: GameState, roles: Roles, s: number, id: RoleId) =>
-  roles[String(s)] === id && !g.converted.includes(s);
+export const isWolfSeat = (g: GameState, roles: Roles, s: number) => {
+  const hand = g.doubleFace?.hands[s];
+  if (hand) return doubleFaceFaction(hand) === "wolf";
+  const role = effectiveRole(g, roles, s);
+  return role !== null && ROLES[role].isWolf;
+};
+export function hasRolePower(g: GameState, roles: Roles, s: number, id: RoleId) {
+  const hand = g.doubleFace?.hands[s];
+  if (!hand) return effectiveRole(g, roles, s) === id;
+  if (id === "wolf") return doubleFaceFaction(hand) === "wolf";
+  if (id === "cupid" && g.cupidBondBroken) return false;
+  return doubleFaceAbilities(hand).includes(id);
+}
+
+export const CUPID_WIN = "💘 Phe thứ ba (Cupid và cặp đôi) thắng!";
+export const VAMPIRE_WIN = "🦇 Phe Ma cà rồng thắng!";
+export const LONE_WOLF_WIN = "🐺 Sói cô đơn thắng!";
+export const CULT_WIN = "🔔 Trưởng giáo phái thắng!";
+
+export function activeCupidFaction(g: GameState, roles: Roles): number[] {
+  if (!g.cupidFaction || g.cupidBondBroken || !g.lovers?.every((seat) => isAlive(g, seat))) return [];
+  const cupid = Object.keys(roles).find((seat) => (g.doubleFace?.hands[seat] ?? [roles[seat]]).includes("cupid"));
+  return cupid === undefined ? [] : [...new Set([...g.lovers, Number(cupid)])];
+}
+
+export function effectiveRole(g: GameState | null, roles: Roles, seat: number): RoleId | null {
+  const role = roles[String(seat)];
+  if (!role) return null;
+  if (g?.converted?.includes(seat)) return "wolf";
+  if (g?.cupidFaction && g.cupidBondBroken && role === "cupid") return "villager";
+  return g?.ultimate?.roles?.[seat] ?? (role === "drunk" ? "villager" : role);
+}
+
+export function gameFaction(g: GameState, roles: Roles, seat: number): GameFaction {
+  if (activeCupidFaction(g, roles).includes(seat)) return "cupid";
+  if (g.cupidFaction && g.cupidBondBroken && g.lovers?.includes(seat) && !isAlive(g, seat)) return "cupid";
+  const hand = g.doubleFace?.hands[seat];
+  if (hand) return doubleFaceFaction(hand);
+  const role = effectiveRole(g, roles, seat)!;
+  return role === "vampire" ? "vampire" : ROLES[role].team;
+}
+
+export function setLovers(g: GameState, lovers: GameState["lovers"]): GameState {
+  const next = { ...g, lovers };
+  if (!lovers?.every((seat) => g.lovers?.includes(seat))) delete next.cupidBondBroken;
+  return next;
+}
 
 export function wolfChiefSeat(g: GameState, roles: Roles): number | undefined {
   return Object.keys(roles).map(Number).find(seat => isAlive(g, seat) && hasRolePower(g, roles, seat, "wolfchief"));
 }
 
-export const canSecondWolfBite = (g: GameState, roles: Roles) => g.cubRage && wolfChiefSeat(g, roles) == null;
+export const wolfBiteBlocked = (g: GameState) => g.ultimate?.noWolfBiteNight === g.phase.n;
+export const canSecondWolfBite = (g: GameState, roles: Roles) => g.cubRage && !wolfBiteBlocked(g) && wolfChiefSeat(g, roles) == null;
+export const isBanished = (g: GameState, seat: number) => g.phase.kind === "day" && g.ultimate?.banished === seat;
 
 export function nightHolders(g: GameState, roles: Roles, step: NightStep): number[] {
   const seats = Object.keys(roles).map(Number);
-  if (step.id === "wolf" || step.id === "wolfmeet") return seats.filter((s) => isWolfSeat(g, roles, s));
+  if (step.id === "wolf" || step.id === "wolfmeet") return seats.filter((s) => isWolfSeat(g, roles, s)
+    && (!hasRolePower(g, roles, s, "dreamwolf") || g.ultimate?.dreamAwake));
   const original = seats.filter((s) => step.roles.some((id) => hasRolePower(g, roles, s, id)));
   if (step.id === "seer" && original.length > 0 && original.every((s) => !isAlive(g, s))) {
     const apprentices = seats.filter((s) => hasRolePower(g, roles, s, "apprentice") && isAlive(g, s));
@@ -108,8 +185,11 @@ export function nightHolders(g: GameState, roles: Roles, step: NightStep): numbe
   return original;
 }
 
-export const seerSeesWolf = (g: GameState, roles: Roles, s: number) =>
-  g.converted.includes(s) || roleAt(roles, s)?.seerSees === "wolf";
+export const seerSeesWolf = (g: GameState, roles: Roles, s: number) => {
+  if (g.doubleFace) return isWolfSeat(g, roles, s);
+  const role = effectiveRole(g, roles, s);
+  return role !== null && ROLES[role].seerSees === "wolf";
+};
 
 /** Người còn sống gần nhất bên trái và bên phải. */
 export function aliveNeighbors(g: GameState, roles: Roles, s: number): number[] {
@@ -145,12 +225,33 @@ export function kill(g: GameState, roles: Roles, seat: number, cause: string): {
   const state: GameState = { ...g, dead: { ...g.dead } };
   const doKill = (s: number, c: string) => {
     if (!roles[String(s)] || !isAlive(state, s)) return;
+    if (state.phase.kind === "night" && state.ultimate?.blessing === s && c !== "Chết theo người yêu" && !c.startsWith("Điều chỉnh:")) {
+      state.ultimate = { ...state.ultimate, blessing: undefined };
+      return;
+    }
+    const id = effectiveRole(state, roles, s);
     state.dead[String(s)] = c;
     died.push(s);
-    const id = roles[String(s)];
-    if (id === "hunter" && !state.converted.includes(s)) state.pendingHunter = true;
+    if (hasRolePower(state, roles, s, "hunter")) {
+      state.pendingHunter = true;
+      state.pendingHunterSeats = [...(state.pendingHunterSeats ?? []), s];
+    }
     if (id === "wolfcub") state.cubRage = true;
+    if (id === "diseased" && c === "Bị Sói cắn") {
+      state.ultimate = { ...state.ultimate, noWolfBiteNight: state.phase.n + 1 };
+    }
+    if (id && id !== "dreamwolf" && ROLES[id].isWolf && Object.values(roles).includes("dreamwolf")) {
+      state.ultimate = { ...state.ultimate, dreamAwake: true };
+    }
+    const copy = state.ultimate?.copy;
+    if (id && copy?.target === s && isAlive(state, copy.seat) && !state.converted.includes(copy.seat)) {
+      state.ultimate = { ...state.ultimate, copy: undefined, roles: { ...state.ultimate?.roles, [copy.seat]: id } };
+    }
     if (state.lovers && state.lovers.includes(s)) {
+      if (state.cupidFaction && !state.cupidBondBroken) {
+        state.cupidBondBroken = true;
+        state.converted = state.converted.filter((seat) => roles[String(seat)] !== "cupid");
+      }
       const other = state.lovers[0] === s ? state.lovers[1] : state.lovers[0];
       doKill(other, "Chết theo người yêu");
     }
@@ -165,10 +266,11 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
     s != null && Boolean(roles[String(s)]) && isAlive(g, s);
   const active = (step: NightStep) =>
     (!step.firstNightOnly || g.phase.n === 1) && (!step.evenNightsOnly || g.phase.n % 2 === 0)
+    && (!step.afterFirstNight || g.phase.n > 1) && (!step.oncePerGame || !g.ultimate?.used?.includes(step.id))
     && nightHolders(g, roles, step).some(alive);
   const activeSteps = NIGHT_STEPS.filter(active);
   const acts = (id: string) => activeSteps.some((step) => step.id === id);
-  const wolf = acts("wolf") && alive(t.wolf) ? t.wolf : null;
+  const wolf = !wolfBiteBlocked(g) && acts("wolf") && alive(t.wolf) ? t.wolf : null;
   const witch = acts("witch");
   const picks: Tonight["picks"] = {};
   for (const step of activeSteps) {
@@ -181,7 +283,7 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
       if (step.id === "piper") return !hasRolePower(g, roles, seat, "piper") && !g.charmed.includes(seat);
       return true;
     });
-    if (targets.length) picks[step.id] = [...new Set(targets)].slice(0, step.id === "piper" ? 2 : 1);
+    if (targets.length) picks[step.id] = [...new Set(targets)].slice(0, step.id === "piper" || step.id === "hoodlum" ? 2 : 1);
   }
   return {
     guard: acts("guard") && alive(t.guard) && t.guard !== g.guardLast ? t.guard : null,
@@ -192,6 +294,7 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
     curse: wolf != null && !g.alphaUsed && !isWolfSeat(g, roles, wolf) && t.curse
       && Object.keys(roles).map(Number).some((s) => alive(s) && hasRolePower(g, roles, s, "alphawolf")),
     picks,
+    ...(t.ghostClue && { ghostClue: t.ghostClue }),
   };
 }
 
@@ -203,12 +306,33 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
   const t = validTonight(g, roles);
   const save = t.save;
   let state: GameState = { ...g, cubRage: false, converted: [...g.converted] };
+  if (Object.values(roles).some(isUltimateRole)) {
+    const actor = (id: RoleId) => Object.keys(roles).map(Number).find((seat) => hasRolePower(g, roles, seat, id))!;
+    const u = g.ultimate;
+    const picks = t.picks;
+    state.ultimate = {
+      ...u,
+      banished: picks.oldhag?.[0],
+      silenced: picks.spellcaster?.[0],
+      ghostClue: t.ghostClue,
+      vampireTarget: picks.vampire?.[0],
+      secondVote: Boolean(picks.troublemaker?.length),
+      firstVotePublished: false,
+      blessing: picks.priest?.[0] ?? u?.blessing,
+      used: [...new Set([...(u?.used ?? []), ...["pi", "priest", "troublemaker"].filter((key) => picks[key]?.length)])],
+      cult: [...new Set([...(u?.cult ?? []), ...(picks.cultleader ?? [])])],
+      copy: picks.doppelganger?.length ? { seat: actor("doppelganger"), target: picks.doppelganger[0] } : u?.copy,
+      hoodlum: picks.hoodlum?.length === 2 ? { seat: actor("hoodlum"), targets: picks.hoodlum } : u?.hoodlum,
+    };
+  }
   const died: number[] = [];
   const notes: string[] = [];
   const outcomes: NightEffect[] = [];
   const doKill = (s: number, cause: string) => {
+    const blessed = state.ultimate?.blessing === s;
     const r = kill(state, roles, s, cause);
     state = r.g;
+    if (blessed && state.ultimate?.blessing === undefined && !r.died.length) notes.push("Lời ban phước đã chặn một lần tử vong.");
     died.push(...r.died);
     for (const seat of r.died) outcomes.push({ kind: "resolvedDeath", seat, cause: state.dead[String(seat)] });
   };
@@ -224,7 +348,8 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
       outcomes.push({ kind: "nightOutcome", outcome: "saved", seat: v });
       return notes.push(`Phù thủy đã cứu ghế ${v}`);
     }
-    const id = roles[String(v)];
+    const id = effectiveRole(state, roles, v);
+    if (id === "vampire") return;
     if (idx === 0 && t.curse && !state.alphaUsed) {
       state.alphaUsed = true;
       if (!state.converted.includes(v)) state.converted.push(v);
@@ -241,6 +366,10 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
       outcomes.push({ kind: "nightOutcome", outcome: "elder", seat: v });
       return notes.push(`👴 Già làng ghế ${v} chịu được lần cắn đầu`);
     }
+    if (id === "toughguy" && state.ultimate?.delayedBites?.[v] === undefined && state.ultimate?.blessing !== v) {
+      state.ultimate = { ...state.ultimate, delayedBites: { ...state.ultimate?.delayedBites, [v]: g.phase.n + 1 } };
+      return;
+    }
     doKill(v, "Bị Sói cắn");
   });
   if (t.poison != null) doKill(t.poison, "Bị Phù thủy đầu độc");
@@ -248,6 +377,16 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
   if (sk != null) doKill(sk, "Bị Sát nhân giết");
   const ww = t.picks.whitewolf?.[0];
   if (ww != null) doKill(ww, "Bị Sói trắng giết");
+  for (const [seat, night] of Object.entries(state.ultimate?.delayedBites ?? {})) {
+    if (night === g.phase.n) doKill(Number(seat), "Vết cắn phát tác");
+  }
+  const oldManNight = Object.values(roles).filter((id) => ROLES[id].isWolf).length + 1;
+  if (g.phase.n === 1 || g.phase.n === oldManNight) {
+    for (const seat of Object.keys(roles).map(Number)) {
+      if (g.phase.n === 1 && hasRolePower(state, roles, seat, "ghost")) doKill(seat, "Hồn ma rời làng");
+      if (g.phase.n === oldManNight && hasRolePower(state, roles, seat, "oldman")) doKill(seat, "Ông lão qua đời");
+    }
+  }
   const charm = t.picks.piper ?? [];
   if (charm.length) state.charmed = [...new Set([...state.charmed, ...charm])];
   const fox = t.picks.fox?.[0];
@@ -268,8 +407,8 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
 
 /** Treo cổ, có xét Kẻ khờ / Hoàng tử / Kẻ chán đời. */
 export function hang(g: GameState, roles: Roles, s: number): { g: GameState; died: number[]; note?: string; winner?: string } {
-  if (!roles[String(s)] || !isAlive(g, s)) return { g, died: [] };
-  const id = g.converted.includes(s) ? "wolf" : roles[String(s)];
+  if (!roles[String(s)] || !isAlive(g, s) || isBanished(g, s)) return { g, died: [] };
+  const id = effectiveRole(g, roles, s);
   if ((id === "idiot" || id === "prince") && !g.revealed.includes(s)) {
     return {
       g: { ...g, revealed: [...g.revealed, s] },
@@ -284,9 +423,19 @@ export function hang(g: GameState, roles: Roles, s: number): { g: GameState; die
 
 export const TANNER_WIN = "🥀 Kẻ chán đời thắng (bị treo cổ)!";
 
-export function startNight(g: GameState): GameState {
+export function startNight(g: GameState, roles?: Roles): GameState {
   if (g.phase.kind !== "day" || !g.dayVoteDone || g.pendingHunter || g.winner) return g;
-  return { ...g, phase: { kind: "night", n: g.phase.n + 1 }, tonight: emptyTonight(), dayVoteDone: false, announce: undefined };
+  const next: GameState = { ...g, phase: { kind: "night", n: g.phase.n + 1 }, tonight: emptyTonight(), dayVoteDone: false, announce: undefined };
+  if (roles && g.ultimate) {
+    const u = g.ultimate;
+    const drunk = u.reserve && next.phase.n === 3
+      ? Object.keys(roles).map(Number).find((seat) => isAlive(g, seat) && roles[seat] === "drunk" && !g.converted.includes(seat))
+      : undefined;
+    const changes = { ...u.roles };
+    if (drunk !== undefined && u.reserve) changes[drunk] = u.reserve;
+    next.ultimate = { ...u, roles: changes, ghostClue: undefined };
+  }
+  return next;
 }
 
 /** Kiểm tra phe thắng. */
@@ -294,20 +443,35 @@ export function checkWinner(g: GameState, roles: Roles): string | null {
   if (g.pendingHunter) return null;
   const alive = Object.keys(roles).map(Number).filter((s) => isAlive(g, s));
   if (!alive.length) return "Hòa. Không còn ai sống.";
-  const has = (id: RoleId) => alive.some((s) => hasRolePower(g, roles, s, id));
-  if (g.lovers) {
+  const duskTarget = g.ultimate?.vampireTarget;
+  if (g.phase.kind === "day" && duskTarget !== undefined && isAlive(g, duskTarget) && !isBanished(g, duskTarget)) return null;
+  const cupidTeam = activeCupidFaction(g, roles);
+  if (cupidTeam.length && alive.every((seat) => cupidTeam.includes(seat))) return CUPID_WIN;
+  if (g.doubleFace) {
+    const factions = new Set(alive.map((seat) => gameFaction(g, roles, seat)));
+    return factions.size > 1 ? null : factions.has("wolf") ? "🐺 Phe Ma Sói thắng!" : "🧑‍🌾 Phe Dân làng thắng!";
+  }
+  const has = (id: RoleId) => alive.some((s) => !cupidTeam.includes(s) && hasRolePower(g, roles, s, id));
+  if (!g.cupidFaction && g.lovers) {
     const [a, b] = g.lovers;
     const team = (s: number) => g.converted.includes(s) ? "wolf" : roleAt(roles, s)?.team;
     const cross = team(a) !== team(b) || (team(a) === "solo" && roles[String(a)] !== roles[String(b)]);
     if (cross && alive.length === 2 && isAlive(g, a) && isAlive(g, b)) return "💘 Cặp đôi thắng!";
   }
-  const piper = alive.find((s) => hasRolePower(g, roles, s, "piper"));
+  const piper = alive.find((s) => !cupidTeam.includes(s) && hasRolePower(g, roles, s, "piper"));
   if (piper != null && alive.every((s) => s === piper || g.charmed.includes(s))) return "🎶 Người thổi sáo thắng!";
+  const cult = alive.find((s) => !cupidTeam.includes(s) && hasRolePower(g, roles, s, "cultleader"));
+  if (cult != null && alive.every((s) => s === cult || g.ultimate?.cult?.includes(s))) return CULT_WIN;
   if (alive.length === 1 && has("whitewolf")) return "🤍 Sói trắng thắng!";
+  if (alive.length === 1 && has("lonewolf")) return LONE_WOLF_WIN;
   const skAlive = has("serialkiller");
-  if (skAlive && alive.length <= 2) return "🔪 Sát nhân thắng!";
+  const vampires = alive.filter((seat) => !cupidTeam.includes(seat) && hasRolePower(g, roles, seat, "vampire"));
+  if (vampires.length === alive.length) return VAMPIRE_WIN;
+  if (skAlive && alive.length <= 2 && !vampires.length) return "🔪 Sát nhân thắng!";
+  if (cupidTeam.length) return null;
+  if (vampires.length) return null;
   const wolfSeats = alive.filter((s) => isWolfSeat(g, roles, s));
-  const pack = wolfSeats.filter((s) => g.converted.includes(s) || roleAt(roles, s).team !== "solo").length;
+  const pack = wolfSeats.filter((s) => gameFaction(g, roles, s) === "wolf").length;
   const others = alive.length - wolfSeats.length;
   if (wolfSeats.length === 0 && !skAlive) return "🧑‍🌾 Phe Dân làng thắng!";
   if (pack > 0 && wolfSeats.length >= others && !skAlive) return "🐺 Phe Ma Sói thắng!";

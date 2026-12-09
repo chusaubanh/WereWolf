@@ -1,15 +1,19 @@
-import { checkWinner, isAlive, TANNER_WIN, type GameState, type Phase, type Roles } from "./game.ts";
-import { ROLES, type RoleId, type Team } from "./roles.ts";
+import { activeCupidFaction, checkWinner, CULT_WIN, CUPID_WIN, effectiveRole, gameFaction, isAlive, LONE_WOLF_WIN, TANNER_WIN, VAMPIRE_WIN, type GameState, type Phase, type Roles } from "./game.ts";
+import { doubleFaceFaction, type DoubleFaceHand, type DoubleFaceRuleset } from "./double-face.ts";
+import { ROLES, type GameFaction, type RoleId, type Team } from "./roles.ts";
 
 export type NightAction = "guard" | "bite" | "curse" | "save" | "poison" | "seer" | "wolfseer" | "sorcerer" | "fox" | "medium" | "serialkiller" | "whitewolf" | "piper";
 type NightOutcome = "guarded" | "saved" | "converted" | "elder";
-const deathCauses = ["Bị Sói cắn", "Bị Phù thủy đầu độc", "Bị Sát nhân giết", "Bị Sói trắng giết", "Chết theo người yêu", "Bị treo cổ", "Bị Thợ săn bắn"] as const;
+const deathCauses = ["Bị Sói cắn", "Bị Phù thủy đầu độc", "Bị Sát nhân giết", "Bị Sói trắng giết", "Chết theo người yêu", "Bị treo cổ", "Bị Thợ săn bắn",
+  "Vết cắn phát tác", "Hồn ma rời làng", "Ông lão qua đời", "Bị Ma cà rồng cắn", "Hy sinh thay người bị xử", "Kẻ thế tội bị loại do hòa phiếu"] as const;
 type DeathCause = typeof deathCauses[number] | "Điều chỉnh của quản trò" | "Chưa ghi nhận nguyên nhân";
 
 export type StoryFact =
   | { kind: "setup"; players: number }
   | { kind: "victory"; label: string }
   | { kind: "nightAction"; action: NightAction; seats: number[] }
+  | { kind: "ultimateAction"; role: RoleId; seats: number[] }
+  | { kind: "ghostClue"; letter: string }
   | { kind: "nightOutcome"; outcome: NightOutcome; seat: number }
   | { kind: "lovers"; seats: [number, number] | null }
   | { kind: "bear"; growl: boolean }
@@ -31,15 +35,16 @@ export interface FinishedPlayer {
   displayName: string;
   initialRoleId: RoleId;
   finalRoleId: RoleId;
+  hand?: DoubleFaceHand;
   initialFactionId: Team;
-  finalFactionId: Team;
+  finalFactionId: GameFaction;
   status: "alive" | "dead";
 }
 
 export interface PublishedWinner {
   label: string;
   reason?: string;
-  faction: Team | null;
+  faction: GameFaction | null;
   seats: number[];
 }
 const winnerReasons: Readonly<Record<string, string>> = {
@@ -47,6 +52,10 @@ const winnerReasons: Readonly<Record<string, string>> = {
   "🐺 Phe Ma Sói thắng!": "Số Sói còn sống đã bằng hoặc nhiều hơn số người chơi còn lại.",
   "🧑‍🌾 Phe Dân làng thắng!": "Không còn Sói hoặc Sát nhân sống.",
   "💘 Cặp đôi thắng!": "Cặp đôi là hai người sống sót cuối cùng và đủ điều kiện thắng riêng.",
+  [CUPID_WIN]: "Cả cặp còn sống và tất cả người ngoài phe thứ ba đã bị loại.",
+  [VAMPIRE_WIN]: "Chỉ phe Ma cà rồng còn sống.",
+  [LONE_WOLF_WIN]: "Sói cô đơn là người sống cuối cùng.",
+  [CULT_WIN]: "Mọi người còn sống đều thuộc giáo phái.",
   "🎶 Người thổi sáo thắng!": "Người thổi sáo đã bỏ bùa tất cả những người còn sống khác.",
   "🤍 Sói trắng thắng!": "Sói trắng là người sống sót duy nhất.",
   "🔪 Sát nhân thắng!": "Sát nhân còn sống khi ván chỉ còn tối đa hai người.",
@@ -54,6 +63,7 @@ const winnerReasons: Readonly<Record<string, string>> = {
 };
 
 export interface FinishedGameSnapshot {
+  ruleset?: DoubleFaceRuleset;
   gameNo: number;
   publicRevision: number;
   publishedAt?: number;
@@ -76,7 +86,7 @@ export function recordStory(story: CommittedStory | undefined, phase: Phase, fac
 export function confirmedWinner(game: GameState, roles: Roles): string | null {
   if (!game.winner || game.pendingHunter) return null;
   if (game.winner === TANNER_WIN && Object.keys(roles).some((seat) =>
-    roles[seat] === "tanner" && !game.converted.includes(Number(seat)) && game.dead[seat] === "Bị treo cổ")) return TANNER_WIN;
+    effectiveRole(game, roles, Number(seat)) === "tanner" && game.dead[seat] === "Bị treo cổ")) return TANNER_WIN;
   const result = checkWinner(game, roles);
   return result === game.winner ? result : null;
 }
@@ -92,25 +102,36 @@ export function buildRecap(
 ): FinishedGameSnapshot {
   const roster = Object.keys(roles).map(Number).sort((a, b) => a - b).map((seat): FinishedPlayer => {
     const initialRoleId = roles[String(seat)];
-    const finalRoleId = game.converted.includes(seat) ? "wolf" : initialRoleId;
+    const finalRoleId = effectiveRole(game, roles, seat) ?? initialRoleId;
+    const hand = game.doubleFace?.hands[seat];
     return {
       seat, displayName: names[String(seat)] ?? `#${seat}`, initialRoleId, finalRoleId,
-      initialFactionId: ROLES[initialRoleId].team, finalFactionId: ROLES[finalRoleId].team,
+      ...(hand && { hand: [...hand] as DoubleFaceHand }),
+      initialFactionId: hand ? doubleFaceFaction(hand) : ROLES[initialRoleId].team, finalFactionId: gameFaction(game, roles, seat),
       status: isAlive(game, seat) ? "alive" : "dead",
     };
   });
-  const faction = label === "🐺 Phe Ma Sói thắng!" ? "wolf" : label === "🧑‍🌾 Phe Dân làng thắng!" ? "village" : null;
+  const faction = label === "🐺 Phe Ma Sói thắng!" ? "wolf" : label === "🧑‍🌾 Phe Dân làng thắng!" ? "village" : label === VAMPIRE_WIN ? "vampire" : null;
   const soloRole = label === TANNER_WIN ? "tanner" : label === "🎶 Người thổi sáo thắng!" ? "piper"
-    : label === "🤍 Sói trắng thắng!" ? "whitewolf" : label === "🔪 Sát nhân thắng!" ? "serialkiller" : null;
-  const winners = faction ? roster.filter((p) => p.finalFactionId === faction).map((p) => p.seat)
+    : label === "🤍 Sói trắng thắng!" ? "whitewolf" : label === "🔪 Sát nhân thắng!" ? "serialkiller"
+    : label === LONE_WOLF_WIN ? "lonewolf" : label === CULT_WIN ? "cultleader" : null;
+  const winners = label === CUPID_WIN ? activeCupidFaction(game, roles).sort((a, b) => a - b)
+    : faction ? roster.filter((p) => p.finalFactionId === faction).map((p) => p.seat)
     : soloRole ? roster.filter((p) => p.finalRoleId === soloRole
-      && (soloRole === "tanner" ? game.dead[String(p.seat)] === "Bị treo cổ" : p.status === "alive")).map((p) => p.seat)
+      && (soloRole === "tanner" ? game.dead[String(p.seat)] === "Bị treo cổ" : p.status === "alive" && p.finalFactionId !== "cupid")).map((p) => p.seat)
       : label === "💘 Cặp đôi thắng!" ? game.lovers ?? [] : [];
+  const hoodlum = game.ultimate?.hoodlum;
+  if (label !== TANNER_WIN && winners.length && hoodlum && isAlive(game, hoodlum.seat)
+    && gameFaction(game, roles, hoodlum.seat) !== "cupid" && effectiveRole(game, roles, hoodlum.seat) === "hoodlum"
+    && hoodlum.targets.every((seat) => !isAlive(game, seat)) && !winners.includes(hoodlum.seat)) {
+    winners.push(hoodlum.seat);
+  }
   const beats: StoryBeat[] = [{ phase: { kind: "setup", n: null }, fact: { kind: "setup", players: roster.length } }, ...(story?.beats ?? [])];
   if (published) beats.push({ phase: { kind: "finish", n: null }, fact: { kind: "victory", label } });
   return {
     ...version,
-    winner: { label, reason: winnerReasons[label], faction: faction ?? (soloRole ? "solo" : null), seats: winners },
+    ...(game.doubleFace && { ruleset: game.doubleFace.ruleset }),
+    winner: { label, reason: game.doubleFace && faction ? "Phe thắng đã loại hết các phe đối lập." : winnerReasons[label], faction: label === CUPID_WIN ? "cupid" : faction ?? (soloRole ? "solo" : null), seats: winners },
     roster,
     events: beats.map((beat, index) => ({ ...beat, id: `${version.gameNo}:${index + 1}`, sequence: index + 1 })),
     coverage: !story || story.partial ? "partial" : "complete",

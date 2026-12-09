@@ -1,0 +1,164 @@
+/* Homepage only (SPEC-10 §4). Scoped to .home so the game theme, .btn and .card stay untouched. */
+.site-home {
+  --obsidian: #100E0C;
+  --charcoal: #211A16;
+  --gold: #B98C53;
+  --parchment: #E6D2AD;
+  --blood: #792D32;
+  --mystic: #53405F;
+  --accent: var(--gold);
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  --landing-ground: var(--obsidian);
+  --landing-muted: #d8c7ad;
+}
+
+/* ---------- 01 Hero: fixed height, so toggling day/night never moves the CTAs ---------- */
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr);
+  height: clamp(660px, 100svh, 940px);
+  overflow: hidden;
+}
+.home-hero-art { position: absolute; inset: 0; z-index: -2; background: var(--obsidian); }
+.home-hero-art img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: 70% center;
+}
+.home-hero-day { opacity: 0; transition: opacity 600ms ease; }
+.home-hero-day[data-on="true"] { opacity: 1; }
+.home-hero::after { /* scrim keeps text readable over any final artwork */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, #100E0Cf2 0%, #100E0Cc4 40%, #100E0C40 62%, transparent 78%),
+    linear-gradient(0deg, var(--obsidian) 0%, transparent 30%);
+}
+/* Same box as .landing-nav (18px header gutter, 1392px cap, same inner padding): the hero column starts on the logo's left edge. */
+.home-hero-content {
+  align-self: center;
+  width: min(100% - 36px, 1392px);
+  margin-inline: auto;
+  padding: 0 clamp(14px, 2.2vw, 32px) 56px;
+}
+.home-hero-content > * { max-width: min(100%, 600px); }
+.home-hero-content .blood-moon-lockup { width: min(100%, 560px); margin: 0 0 clamp(18px, 2.6vw, 30px); }
+.home-hero-content .blood-moon-signature { justify-content: flex-start; margin-left: .3em; }
+.home-hero-content .blood-moon-signature::before { display: none; }
+.home-tagline { display: grid; }
+.home-tagline > span { grid-area: 1 / 1; transition: opacity 400ms ease; }
+.home-hero[data-mode="night"] .home-tagline > span:last-child,
+.home-hero[data-mode="day"] .home-tagline > span:first-child { opacity: 0; visibility: hidden; }
+.home-tagline {
+  margin: 0;
+  font: 700 clamp(1.5rem, 3.2vw, 2.4rem) / 1.2 var(--serif);
+  color: var(--parchment);
+  text-shadow: 0 2px 18px #100E0C;
+}
+.home-lede { margin: 14px 0 0; max-width: 46ch; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.55; text-shadow: 0 1px 12px #100E0C; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.home-actions .btn { min-height: 48px; padding-inline: 20px; }
+.home-actions .btn.primary { background: var(--parchment); border-color: var(--parchment); color: #1d140e; }
+.home-actions .btn.primary:hover:not(:disabled) { background: #f3e6c9; }
+.home-support { margin-top: 14px; font-size: .9rem; color: var(--landing-muted); }
+.home-mode { display: inline-flex; margin-top: 18px; border: 1px solid var(--gold); border-radius: 999px; overflow: hidden; }
+.home-mode button {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 44px; min-width: 88px; justify-content: center;
+  border: 0; background: #100E0Ccc; color: var(--parchment); font: 600 .95rem var(--typeface); cursor: pointer;
+}
+.home-mode button[aria-pressed="true"] { background: var(--gold); color: #1d140e; }
+.home-mode button[aria-pressed="true"]::after { content: "✓"; }
+
+/* ---------- shared section anatomy ---------- */
+.home-section { padding: clamp(56px, 8vw, 112px) var(--landing-edge); border-top: 1px solid #b98c5340; }
+.home-section:nth-of-type(even) { background: var(--charcoal); }
+.home-head { margin-bottom: clamp(20px, 3vw, 36px); }
+.home-kicker { margin: 0 0 8px; color: var(--gold); font-size: .85rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.site-home h2, .site-home h3 { font-family: var(--serif); letter-spacing: -.01em; }
+.home-section h2 { font-size: clamp(1.9rem, 4vw, 3.4rem); line-height: 1.1; font-weight: 700; }
+.home-section h3 { font-size: clamp(1.4rem, 2.4vw, 2rem); }
+.home-section p { max-width: 56ch; line-height: 1.65; color: var(--landing-muted); margin: 12px 0 0; }
+.home-faction { color: var(--gold) !important; font-weight: 700; letter-spacing: .04em; }
+.home-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 6vw, 88px); align-items: start; }
+.home-split-flip { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.deck-detail { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.deck-detail > .landing-more { margin-top: 4px; }
+.deck-detail .home-actions { margin-top: 18px; }
+.role-feature img, .deck-art { display: block; width: 100%; height: auto; border: 1px solid #b98c5366; border-radius: 6px; box-shadow: 0 18px 40px #000a; animation: home-in 300ms ease both; }
+.deck-art { margin-bottom: 18px; aspect-ratio: 16 / 9; object-fit: cover; border-color: var(--accent); }
+@keyframes home-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 02 Draw Your Fate ---------- */
+.home-draw { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.home-draw .home-head, .home-draw p { margin-inline: auto; }
+.draw-card {
+  position: relative; display: block; width: min(280px, 70vw); aspect-ratio: 2 / 3; padding: 0;
+  border: 0; background: none; color: inherit; cursor: pointer; perspective: 1000px;
+}
+.draw-card:disabled { cursor: default; opacity: 1; }
+.draw-face {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border-radius: 8px; overflow: hidden; background: var(--charcoal); border: 1px solid var(--gold);
+  box-shadow: 0 16px 36px #000b;
+  backface-visibility: hidden; transition: transform 500ms ease;
+}
+.draw-face img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.draw-face strong { font: 700 1.6rem var(--serif); color: var(--parchment); }
+.draw-back { transform: rotateY(0); }
+.draw-front { transform: rotateY(-180deg); }
+.draw-card[data-flipped="true"] .draw-back { transform: rotateY(180deg); }
+.draw-card[data-flipped="true"] .draw-front { transform: rotateY(0); }
+.draw-card:not(:disabled):hover .draw-back { transform: translateY(-4px); }
+.draw-result { min-height: 9rem; margin-top: 6px; display: flex; flex-direction: column; align-items: center; }
+.draw-result h3 { margin: 0; }
+
+/* ---------- 03 decks / 04 characters: selectors ---------- */
+.deck-covers, .role-strip { display: flex; gap: 12px; }
+.deck-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.deck-covers button, .role-strip button {
+  display: flex; flex-direction: column; gap: 8px; padding: 6px; min-height: 44px;
+  background: transparent; color: var(--parchment); text-align: center;
+  border: 2px solid #b98c5340; border-radius: 8px; cursor: pointer; font: 600 .88rem/1.3 var(--typeface);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.deck-covers img, .role-strip img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.deck-covers button:hover, .role-strip button:hover { transform: translateY(-3px); border-color: var(--gold); }
+.deck-covers button[aria-pressed="true"] { border-color: var(--accent); background: #ffffff10; }
+.role-strip { margin-top: clamp(24px, 4vw, 44px); overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.role-strip button { flex: 0 0 clamp(120px, 22vw, 190px); scroll-snap-align: start; }
+.role-strip button[aria-pressed="true"] { border-color: var(--gold); background: #ffffff10; }
+.home-decks .deck-detail h3 { color: var(--accent); }
+
+/* ---------- 05 Seer demo ---------- */
+.seer-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 440px; margin: 16px 0; }
+.seer-seats button {
+  min-height: 56px; padding: 6px; border: 1px solid var(--gold); border-radius: 8px;
+  background: var(--obsidian); color: var(--parchment); font: 600 1rem var(--typeface); cursor: pointer;
+}
+.seer-seats button b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.seer-seats button[aria-pressed="true"] { background: var(--mystic); border-color: var(--parchment); }
+.seer-result { min-height: 2rem; margin: 0 0 14px !important; font: 700 1.3rem var(--serif); color: var(--parchment) !important; }
+
+/* ---------- 06 / 07 ---------- */
+.home-steps { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
+.home-steps li { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--parchment); }
+.home-steps b { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border: 1px solid var(--gold); border-radius: 50%; color: var(--gold); }
+.home-final { display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center; background: radial-gradient(ellipse at 50% 0, #792D3255, transparent 70%), var(--obsidian) !important; }
+.home-final .btn { min-height: 52px; padding-inline: 28px; background: var(--parchment); border-color: var(--parchment); color: #1d140e; font-weight: 700; }
+
+@media (max-width: 800px) {
+  .home-split, .home-split-flip { grid-template-columns: minmax(0, 1fr); }
+  .home-hero::after { background: linear-gradient(0deg, #100E0Cf5 0%, #100E0Ccc 55%, #100E0C55 100%); }
+  .home-hero-content { align-self: end; padding-bottom: 28px; }
+  
+}
+
+@media (max-width: 640px) {
+  .home-hero-art img { object-position: 88% center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-day, .home-tagline > span, .draw-face, .role-feature img, .deck-art, .deck-covers button, .role-strip button { transition: none; animation: none; }
+}

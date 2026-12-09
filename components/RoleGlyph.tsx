@@ -47,9 +47,9 @@ const glyphs = {
   tanner: Flower2,
   serialkiller: Sword,
   piper: Music,
-} satisfies Record<RoleId, LucideIcon | typeof WolfGlyph>;
+} satisfies Partial<Record<RoleId, LucideIcon | typeof WolfGlyph>>;
 
 export function RoleGlyph({ id }: { id: RoleId }) {
-  const Glyph = glyphs[id];
+  const Glyph = (glyphs as Partial<Record<RoleId, LucideIcon | typeof WolfGlyph>>)[id] ?? ScrollText;
   return <Glyph className="deck-role-glyph" width={18} height={18} strokeWidth={1.6} aria-hidden="true" />;
 }

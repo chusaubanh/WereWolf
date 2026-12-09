@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { LanguageProvider, SkipToMain } from "@/components/Language";
+import { SITE_URL } from "@/lib/site";
 import "./fonts.css";
 import "./globals.css";
+import "./match.css";
+import "./console.css";
 
 const title = "WereWolf — Table & Phone";
-const description = "Chơi Ma Sói quanh bàn với bạn bè. Nhận vai, dùng kỹ năng và bỏ phiếu trên điện thoại.";
+const description = "Chơi Ma Sói quanh bàn với bạn bè. Nhận vai riêng trên điện thoại và để Quản trò điều hành ván.";
 const shareImage = {
   url: "/og-werewolf.jpg",
   width: 1200,
@@ -14,7 +17,7 @@ const shareImage = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://were-wolf-oo.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
   other: { "page-type": "software", "site-kind": "gaming" },

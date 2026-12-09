@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { kv } from "@/lib/store";
-import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles } from "@/lib/roles";
-import { addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
-import { guidedAnswer, guidedPublic, newGuided, nextGuided, tickGuided, type Guided } from "@/lib/guided";
+import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/roles";
+import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
+import { dealDoubleFace, doubleFaceAbilities, doubleFaceFaction } from "@/lib/double-face";
+import { applyConsoleCommand, manualConsole, parseConsoleCommand } from "@/lib/manual-console";
+import { guidedAnswer, guidedPublic, nextGuided, tickGuided, type Guided } from "@/lib/guided";
 import {
   applyManualOverride,
   commitManualNight,
@@ -20,7 +22,7 @@ import {
 } from "@/lib/manual";
 import { parseDayDecision, resolveDayDecision, reviewDayAction, type DayDraft } from "@/lib/manual-day";
 import { buildRecap, confirmedWinner, deathFact, recordStory, type CommittedStory, type FinishedGameSnapshot, type StoryFact } from "@/lib/recap";
-import { readDeckConfig, validateDeck, type DeckConfig, type LobbyDeck } from "@/lib/deck";
+import { readMatchConfig, validateDeck, type DeckConfig, type LobbyDeck, type PublicLobbySettings } from "@/lib/deck";
 
 interface Seat {
   token: string;
@@ -43,6 +45,7 @@ interface Room {
   manualDraft?: ManualNightDraft | null;
   dayDraft?: DayDraft;
   dayReceipts?: string[];
+  manualReceipts?: Record<string, string>;
   publicState?: PublicGameState | null;
   story?: CommittedStory;
   finished?: FinishedGameSnapshot;
@@ -103,7 +106,7 @@ export async function GET(req: NextRequest) {
     if (!current) return fail("Phòng vừa thay đổi. Vui lòng thử lại.", 409);
     const {
       seats, game, hostToken, gameRevision, guided, manualV2, manualDraft, dayDraft,
-      dayReceipts: _dayReceipts, publicState, lastOp: _lastOp, story, finished,
+      dayReceipts: _dayReceipts, manualReceipts: _manualReceipts, publicState, lastOp: _lastOp, story, finished,
       rematchReceipt: _rematchReceipt, deckDraft: _deckDraft, deckRevision: _deckRevision,
       rosterRevision: _rosterRevision, dealReceipt: _dealReceipt, ...room
     } = current;
@@ -134,6 +137,9 @@ export async function GET(req: NextRequest) {
         guided: withGame ? guided : undefined,
         manualV2: Boolean(manualV2),
         manualDraft: withGame ? manualDraft ?? null : undefined,
+        nightConsole: withGame && game && room.roles && manualDraft && game.phase.kind === "night" ? manualConsole(game, room.roles, manualDraft) : undefined,
+        nightReview: withGame && game && room.roles && manualDraft && manualDraft.previewedRevision === manualDraft.revision
+          ? previewManualNight(game, room.roles, manualDraft) : undefined,
         dayDraft: withGame && dayDraft?.day === game?.phase.n ? dayDraft : undefined,
         publicState: publicState ?? null,
         finished: withGame ? recap() : undefined,
@@ -145,6 +151,16 @@ export async function GET(req: NextRequest) {
 
     const mine = Object.entries(seats).find(([, seat]) => token && seat.token === token);
     const mySeat = mine ? Number(mine[0]) : null;
+    const inCupidFaction = mySeat !== null && room.status === "dealt" && game && room.roles
+      && activeCupidFaction(game, room.roles).includes(mySeat);
+    const partnerSeat = inCupidFaction && mySeat !== null && game.lovers?.includes(mySeat)
+      ? game.lovers.find((seat) => seat !== mySeat)
+      : undefined;
+    const doubleFace = room.status === "dealt" ? game?.doubleFace : undefined;
+    const partnerHand = partnerSeat === undefined ? undefined : doubleFace?.hands[partnerSeat];
+    const partnerAbilities = partnerHand ? doubleFaceAbilities(partnerHand) : undefined;
+    const partnerRole = partnerSeat === undefined || doubleFace ? null : resolvePlayerRole(room.roles, game, partnerSeat);
+    const myHand = mySeat === null ? undefined : doubleFace?.hands[mySeat];
     return json({
       as: "player",
       status: room.status,
@@ -153,11 +169,25 @@ export async function GET(req: NextRequest) {
       seats: names,
       mySeat,
       myName: mine?.[1].name ?? null,
+      ...(room.status === "lobby" && mine && { lobbySettings: publicLobbySettings(current) }),
       realtimeUrl,
       guided: guided && game && room.roles ? guidedPublic(guided, game, room.roles, mySeat, names, serverNow) : undefined,
       publicState: manualV2 && room.status === "dealt" ? playerPublicState(publicState, game) : undefined,
       finished: mine && mySeat !== null && room.roles?.[String(mySeat)] ? recap() : undefined,
-      myRole: room.status === "dealt" && mine ? resolvePlayerRole(room.roles ?? null, game, mySeat) : null,
+      myRole: room.status === "dealt" && mine && !doubleFace ? resolvePlayerRole(room.roles ?? null, game, mySeat) : null,
+      ...(doubleFace && myHand && {
+        myHand,
+        ruleset: doubleFace.ruleset,
+        ...(doubleFace.ruleset === "double-public-role" && {
+          publicRoles: Object.fromEntries(Object.entries(doubleFace.hands).map(([seat, hand]) => [seat, hand[0]])),
+        }),
+      }),
+      ...(inCupidFaction && { myFaction: "cupid" }),
+      ...(partnerRole && { partner: { seat: partnerSeat, role: partnerRole } }),
+      ...(partnerAbilities && { partnerAbilities: { seat: partnerSeat, roles: partnerAbilities } }),
+      ...(game?.phase.kind === "day" && game.ultimate?.ghostClue && { ghostClue: game.ultimate.ghostClue }),
+      ...(mySeat !== null && game?.phase.kind === "day" && game.ultimate?.banished === mySeat && { banished: true }),
+      ...(mySeat !== null && game?.phase.kind === "day" && game.ultimate?.silenced === mySeat && { silenced: true }),
     });
   } catch (error) {
     console.error(error);
@@ -172,6 +202,7 @@ export async function POST(req: NextRequest) {
     const token = req.headers.get("x-token") ?? "";
     const store = kv();
     if (body.action === "create") {
+      if (body.mode !== undefined && body.mode !== "manual") return fail("Bộ bài không hợp lệ.");
       const seatCount = body.seatCount ?? 10;
       if (!validSeatCount(seatCount)) return fail(`Số ghế phải từ 3 đến ${MAX_PLAYERS}.`);
       const hostToken = randomUUID();
@@ -219,11 +250,24 @@ const eligibleSeats = (room: Room) => Object.keys(room.seats)
   .sort((a, b) => Number(a) - Number(b));
 
 function roomDeck(room: Room): LobbyDeck {
+  const saved = room.deckDraft ?? room.lastSettings;
   return {
-    config: room.deckDraft ?? room.lastSettings ?? null,
+    config: readMatchConfig(saved, true),
+    ...(saved?.mode === "guided" && { migratedGuided: true }),
     deckRevision: room.deckRevision ?? 0,
     rosterRevision: room.rosterRevision ?? 0,
     eligibleSeats: eligibleSeats(room).length,
+  };
+}
+
+function publicLobbySettings(room: Room): PublicLobbySettings {
+  const { config, deckRevision, rosterRevision, eligibleSeats } = roomDeck(room);
+  return {
+    deckRevision, rosterRevision, eligibleSeats,
+    config: config && {
+      deckId: config.deckId, ruleset: config.ruleset, rulesVersion: config.rulesVersion,
+      discussionMinutes: config.discussionMinutes, plannedRoleCounts: config.composition,
+    },
   };
 }
 
@@ -317,11 +361,12 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
         return fail("Bản nháp bộ bài vừa thay đổi. Hãy tải lại để xem bản mới nhất.", 409);
       }
       if (JSON.stringify(body).length > 4096) return fail("Bộ bài không hợp lệ.", 413);
-      const config = readDeckConfig(body.config);
+      const config = readMatchConfig(body.config);
       if (!config) return fail("Bộ bài không hợp lệ.");
+      if (!deck.migratedGuided && JSON.stringify(config) === JSON.stringify(deck.config)) return { _readOnly: true, deck };
       room.deckDraft = config;
       room.deckRevision = deck.deckRevision + 1;
-      return { deck: roomDeck(room) };
+      return { deck: roomDeck(room), _notify: true };
     }
     case "reviewDeck":
     case "deal": {
@@ -334,7 +379,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (room.status !== "lobby" || body.gameNo !== room.gameNo || body.rosterRevision !== rosterRevision || body.deckRevision !== deckRevision) {
         return fail("Bộ bài hoặc danh sách ghế đã thay đổi. Hãy kiểm tra lại trước khi chia.", 409);
       }
-      const current = readDeckConfig(config);
+      const current = readMatchConfig(config);
       if (!current) return fail("Bộ bài không hợp lệ.");
       const seats = eligibleSeats(room);
       const { issues } = validateDeck(current, seats.length);
@@ -350,10 +395,20 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
         return { _readOnly: true, review: { reference, deckRevision, rosterRevision } };
       }
       if (body.opId !== reference) return fail("Hãy kiểm tra bộ bài trước khi chia.", 409);
-      const roles = shuffleRoles(current.composition, randomInt);
-      if (current.mode === "guided") room.guided = newGuided(current.discussionMinutes);
+      const doubleFace = current.ruleset === "single-role" ? undefined : {
+        ruleset: current.ruleset,
+        hands: dealDoubleFace(current.ruleset, seats.map(Number), current.composition, (pool) => shuffleRoles(pool, randomInt)),
+      };
+      const roles = doubleFace
+        ? seats.map((seat) => doubleFaceAbilities(doubleFace.hands[seat])[0] ?? (doubleFaceFaction(doubleFace.hands[seat]) === "wolf" ? "wolf" : "villager"))
+        : shuffleRoles(current.composition, randomInt);
       room.roles = Object.fromEntries(seats.map((seat, index) => [seat, roles[index]]));
-      room.game = newGame();
+      room.game = current.composition.cupid ? { ...newGame(), cupidFaction: true } : newGame();
+      if (doubleFace) room.game.doubleFace = doubleFace;
+      if (roles.includes("drunk")) {
+        const candidates: RoleId[] = ["villager", "wolf", ...(["seer", "guard"] as const).filter((id) => !roles.includes(id))];
+        room.game.ultimate = { reserve: candidates[randomInt(candidates.length)] };
+      }
       room.gameNo++;
       room.gameRevision = 0;
       room.status = "dealt";
@@ -364,19 +419,12 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       delete room.finished;
       delete room.dayDraft;
       delete room.dayReceipts;
-      if (current.mode !== "guided") {
-        room.story = { beats: [], partial: false };
-        room.manualV2 = true;
-        room.manualDraft = initManualNightDraft(room.game, room.roles, room.gameNo);
-        room.publicState = toPublicGameState(room.game, room.gameNo, 0, null);
-        room.lastOp = null;
-      } else {
-        delete room.story;
-        delete room.manualV2;
-        delete room.manualDraft;
-        delete room.publicState;
-        delete room.lastOp;
-      }
+      delete room.manualReceipts;
+      room.story = { beats: [], partial: false };
+      room.manualV2 = true;
+      room.manualDraft = initManualNightDraft(room.game, room.roles, room.gameNo);
+      room.publicState = toPublicGameState(room.game, room.gameNo, 0, null);
+      room.lastOp = null;
       return {};
     }
     case "rematch":
@@ -400,6 +448,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       delete room.manualDraft;
       delete room.dayDraft;
       delete room.dayReceipts;
+      delete room.manualReceipts;
       delete room.story;
       delete room.finished;
       delete room.dealReceipt;
@@ -420,7 +469,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (room.status !== "dealt" || body.gameNo !== room.gameNo || body.gameRevision !== room.gameRevision)
         return fail("Ván đã thay đổi trên máy chủ. Hãy tải lại trước khi sửa tiếp.", 409);
       const game = body.game;
-      if (!object(game) || !object(game.phase) || !["night", "day"].includes(String(game.phase.kind))
+      if (!object(game) || game.doubleFace !== undefined || !object(game.phase) || !["night", "day"].includes(String(game.phase.kind))
         || typeof game.phase.n !== "number" || !Number.isSafeInteger(game.phase.n) || game.phase.n < 1
         || !object(game.tonight) || !object(game.dead) || !Array.isArray(game.log)
         || !["converted", "revealed", "charmed"].every((key) => game[key] === undefined
@@ -434,6 +483,26 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       room.gameRevision++;
       return { gameRevision: room.gameRevision };
     }
+    case "manualConsole": {
+      const draft = room.manualDraft;
+      if (!room.manualV2 || room.status !== "dealt" || !room.game || !room.roles || !draft || body.gameNo !== room.gameNo) {
+        return fail("Ván đã thay đổi trên máy chủ. Hãy tải lại.", 409);
+      }
+      const command = parseConsoleCommand(body.command);
+      if (!command || typeof body.opId !== "string" || !/^[\w-]{1,128}$/.test(body.opId)) return fail("Dữ liệu hành động không hợp lệ.");
+      const digest = createHmac("sha256", reviewSecret)
+        .update(JSON.stringify([body.gameNo, body.gameRevision, body.draftRevision, command])).digest("hex");
+      if (Object.hasOwn(room.manualReceipts ?? {}, body.opId)) {
+        if (room.manualReceipts?.[body.opId] !== digest) return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
+        return { _readOnly: true, draft, console: manualConsole(room.game, room.roles, draft) };
+      }
+      if (body.gameRevision !== room.gameRevision || body.draftRevision !== draft.revision) return fail("Bản nháp đã thay đổi. Hãy tải lại.", 409);
+      const result = applyConsoleCommand(room.game, room.roles, draft, command);
+      if (!result.draft?.console) return fail(result.error ?? "Không ghi nhận được hành động.");
+      rememberManualReceipt(room, body.opId, digest);
+      room.manualDraft = result.draft;
+      return { draft: room.manualDraft, console: manualConsole(room.game, room.roles, room.manualDraft) };
+    }
     case "manualRecordAction": {
       if (!room.manualV2 || room.status !== "dealt" || !room.game || !room.roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
       if (body.gameNo !== room.gameNo || body.gameRevision !== room.gameRevision) {
@@ -442,6 +511,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (!room.manualDraft || body.draftRevision !== room.manualDraft.revision) {
         return fail("Bản nháp đã thay đổi. Hãy tải lại.", 409);
       }
+      if (room.manualDraft.console) return fail("Bản nháp đã thay đổi. Hãy tải lại.", 409);
       const input = body.input;
       if (!object(input) || typeof input.stepId !== "string" || (input.mode !== "record" && input.mode !== "skip")) {
         return fail("Dữ liệu hành động không hợp lệ.");
@@ -459,6 +529,11 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (!room.manualDraft || body.draftRevision !== room.manualDraft.revision) {
         return fail("Bản nháp đã thay đổi. Hãy tải lại.", 409);
       }
+      if (typeof body.allowIncomplete === "boolean" && !room.manualDraft.console) {
+        room.manualDraft = { ...room.manualDraft, console: { called: [], reviewNeeded: [], corrections: [], feedback: {} } };
+      }
+      const consoleIncomplete = room.manualDraft.console ? manualConsole(room.game, room.roles, room.manualDraft).incomplete : [];
+      if (consoleIncomplete.length && body.allowIncomplete !== true) return fail("Hãy xác nhận các lượt đêm còn thiếu.", 409);
       const preview = previewManualNight(room.game, room.roles, room.manualDraft);
       room.manualDraft = { ...room.manualDraft, previewedRevision: room.manualDraft.revision };
       return { preview, draft: room.manualDraft };
@@ -467,8 +542,12 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (!room.manualV2 || room.status !== "dealt" || !room.game || !room.roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
       if (body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
       const opId = typeof body.opId === "string" ? body.opId : "";
+      const digest = manualRequestDigest(body);
+      if (opId && Object.hasOwn(room.manualReceipts ?? {}, opId) && room.manualReceipts?.[opId] !== digest) {
+        return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
+      }
       if (opId && room.lastOp?.id === opId && room.lastOp.action === "manualPublishNight") {
-        return { idempotent: true, game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null };
+        return { _readOnly: true, idempotent: true, game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null };
       }
       if (body.gameRevision !== room.gameRevision || !room.manualDraft || body.draftRevision !== room.manualDraft.revision) {
         return fail("Bản nháp hoặc ván đấu đã thay đổi. Hãy xem trước lại.", 409);
@@ -478,14 +557,16 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       }
       const seatNames = Object.fromEntries(Object.entries(room.seats).map(([id, s]) => [id, s.name]));
       const prevPubRev = room.publicState?.publicRevision ?? 0;
+      const incomplete = room.manualDraft.console ? manualConsole(room.game, room.roles, room.manualDraft).incomplete.length : undefined;
       const res = commitManualNight(room.game, room.roles, room.manualDraft, seatNames, prevPubRev);
       if (res.error || !res.game || !res.publicState) return fail(res.error ?? "Không thể công bố trời sáng.");
       room.game = res.game;
       room.gameRevision++;
-      room.story = recordStory(room.story, { kind: "night", n: room.manualDraft.night }, res.facts ?? [], Boolean(res.preview?.incompleteSteps.length));
+      room.story = recordStory(room.story, { kind: "night", n: room.manualDraft.night }, res.facts ?? [], Boolean(incomplete ?? res.preview?.incompleteSteps.length));
       room.manualDraft = null;
       room.publicState = res.publicState;
       if (opId) room.lastOp = { id: opId, action: "manualPublishNight", gameRevision: room.gameRevision };
+      if (opId) rememberManualReceipt(room, opId, digest);
       return { _notify: true, game: room.game, gameRevision: room.gameRevision, publicState: room.publicState, preview: res.preview };
     }
     case "manualSaveDay":
@@ -499,6 +580,10 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (!room.manualV2 || room.status !== "dealt" || !room.game || !room.roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
       if (body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
       const opId = typeof body.opId === "string" ? body.opId : "";
+      const digest = manualRequestDigest(body);
+      if (opId && Object.hasOwn(room.manualReceipts ?? {}, opId) && room.manualReceipts?.[opId] !== digest) {
+        return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
+      }
       if (opId && room.lastOp?.id === opId && room.lastOp.action === "manualStartNight") {
         return { idempotent: true, game: room.game, gameRevision: room.gameRevision, draft: room.manualDraft ?? null, publicState: room.publicState ?? null };
       }
@@ -511,14 +596,21 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       room.manualDraft = res.draft;
       room.publicState = res.publicState;
       if (opId) room.lastOp = { id: opId, action: "manualStartNight", gameRevision: room.gameRevision };
+      if (opId) rememberManualReceipt(room, opId, digest);
       return { _notify: true, game: room.game, gameRevision: room.gameRevision, draft: room.manualDraft, publicState: room.publicState };
     }
+    case "manualPreviewOverride":
     case "manualOverride": {
       if (!room.manualV2 || room.status !== "dealt" || !room.game || !room.roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
       if (body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
       const opId = typeof body.opId === "string" ? body.opId : "";
-      if (opId && room.lastOp?.id === opId && room.lastOp.action === "manualOverride") {
-        return { idempotent: true, game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null };
+      const previewing = body.action === "manualPreviewOverride";
+      const digest = manualRequestDigest(body);
+      if (!previewing && opId && Object.hasOwn(room.manualReceipts ?? {}, opId) && room.manualReceipts?.[opId] !== digest) {
+        return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
+      }
+      if (!previewing && opId && room.lastOp?.id === opId && room.lastOp.action === "manualOverride") {
+        return { idempotent: true, game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null, draft: room.manualDraft ?? null };
       }
       if (body.gameRevision !== room.gameRevision) return fail("Ván đã thay đổi trên máy chủ.", 409);
       if (!object(body.override) || typeof body.override.kind !== "string" || typeof body.override.reason !== "string") {
@@ -529,10 +621,58 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       if (kind !== "note" && (room.game.winner || room.game.pendingHunter || room.game.phase.kind === "day")) {
         return fail("Không thể điều chỉnh trạng thái ở bước này.", 409);
       }
+      const reference = createHmac("sha256", reviewSecret).update(JSON.stringify([
+        "override", room.code, room.gameNo, room.gameRevision, room.manualDraft?.revision, body.override,
+      ])).digest("hex");
+      if (!previewing && (body.reference !== undefined || room.manualDraft?.console) && body.reference !== reference) {
+        return fail("Cần xem trước kết quả mới nhất trước khi công bố.", 409);
+      }
       const seatNames = Object.fromEntries(Object.entries(room.seats).map(([id, s]) => [id, s.name]));
       const prevPubRev = room.publicState?.publicRevision ?? 0;
       const res = applyManualOverride(room.game, room.roles, body.override as unknown as ManualOverrideInput, seatNames, room.gameNo, prevPubRev);
       if (res.error || !res.game) return fail(res.error ?? "Không thể điều chỉnh.");
+      if (previewing) return { _readOnly: true, review: {
+        reference,
+        deaths: Object.keys(res.game.dead).filter((seat) => !Object.hasOwn(room.game!.dead, seat)).map(Number),
+        revived: Object.keys(room.game.dead).filter((seat) => !Object.hasOwn(res.game!.dead, seat)).map(Number),
+        pendingHunter: res.game.pendingHunterSeats ?? [],
+        winner: res.game.winner,
+      } };
+      if (kind !== "note" && room.manualDraft && kind !== "setLovers") {
+        const draft = room.manualDraft;
+        room.manualDraft = { ...draft, revision: draft.revision + 1, previewedRevision: null };
+        if (draft.console) {
+          const before = manualConsole(room.game, room.roles, draft).steps;
+          const after = manualConsole(res.game, room.roles, draft).steps;
+          const changes = before.filter((step) => {
+            const remaining = after.find((item) => item.id === step.id);
+            return step.called && (remaining?.eligibility !== step.eligibility || step.feedback?.targets.some((seat) => res.game!.dead[seat] !== room.game!.dead[seat]));
+          }).map((step) => step.instance);
+          room.manualDraft.console = { ...draft.console,
+            called: draft.console.called.filter((key) => !changes.includes(key)),
+            reviewNeeded: [...new Set([...draft.console.reviewNeeded, ...changes])],
+          };
+        }
+      }
+      if (kind === "setLovers" && room.game.cupidFaction && room.manualDraft) {
+        const draft = room.manualDraft;
+        const key = `${draft.gameNo}:night:${draft.night}:cupid`;
+        const current = draft.console;
+        room.manualDraft = {
+          ...draft,
+          lovers: res.game.lovers,
+          revision: draft.revision + 1,
+          previewedRevision: null,
+          stepStatus: Object.hasOwn(draft.stepStatus, "cupid")
+            ? { ...draft.stepStatus, cupid: res.game.lovers ? "recorded" : "skipped" }
+            : draft.stepStatus,
+          ...(current?.called.includes(key) && { console: { ...current,
+            called: current.called.filter((call) => call !== key),
+            reviewNeeded: [...new Set([...current.reviewNeeded, key])],
+            corrections: [...current.corrections, { instance: key, revision: draft.revision + 1, previous: current.feedback[key] ?? null, reason: String(body.override.reason).trim().slice(0, 200) }],
+          } }),
+        };
+      }
       if (kind !== "note") {
         const changes: StoryFact[] = kind === "setLovers" ? [{ kind: "lovers", seats: res.game.lovers }]
           : kind === "revive" && typeof body.override.seat === "number" ? [{ kind: "revive", seat: body.override.seat }]
@@ -543,7 +683,8 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       room.gameRevision++;
       if (res.publicState) room.publicState = res.publicState;
       if (opId) room.lastOp = { id: opId, action: "manualOverride", gameRevision: room.gameRevision };
-      return { _notify: Boolean(res.publicState), game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null };
+      if (opId) rememberManualReceipt(room, opId, digest);
+      return { _notify: Boolean(res.publicState), game: room.game, gameRevision: room.gameRevision, publicState: room.publicState ?? null, draft: room.manualDraft ?? null };
     }
     default:
       return fail("Hành động không hợp lệ.");
@@ -554,6 +695,15 @@ function removeDevice(room: Room, token: string) {
   const owned = Object.entries(room.seats).filter(([, seat]) => seat.token === token);
   for (const [id] of owned) delete room.seats[id];
   return owned.length > 0;
+}
+
+function rememberManualReceipt(room: Room, id: string, digest: string) {
+  room.manualReceipts = Object.fromEntries([...Object.entries(room.manualReceipts ?? {}), [id, digest]].slice(-96));
+}
+
+function manualRequestDigest(body: Record<string, unknown>) {
+  return createHmac("sha256", reviewSecret).update(JSON.stringify(body, (_key, value) => object(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)).digest("hex");
 }
 
 function manualDay(room: Room, body: Record<string, unknown>) {
@@ -570,6 +720,11 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   const action = body.action;
   const publishing = action === "manualPublishDay" || action === "manualResolveHunter" || action === "manualPublishFinish";
   const receipt = typeof body.opId === "string" ? `${action}:${body.opId}` : null;
+  const opId = typeof body.opId === "string" ? body.opId : "";
+  const digest = manualRequestDigest(body);
+  if (publishing && opId && Object.hasOwn(room.manualReceipts ?? {}, opId) && room.manualReceipts?.[opId] !== digest) {
+    return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
+  }
   if (publishing && receipt && room.dayReceipts?.includes(receipt)) {
     return { _readOnly: true, idempotent: true, ...state() };
   }
@@ -586,7 +741,8 @@ function manualDay(room: Room, body: Record<string, unknown>) {
     room.game = addLog(game, winner, "win");
     room.gameRevision++;
     room.publicState = toPublicGameState(game, room.gameNo, previous + 1, { kind: "win", winner });
-    room.dayReceipts = [...(room.dayReceipts ?? []), receipt];
+    room.dayReceipts = [...(room.dayReceipts ?? []), receipt].slice(-96);
+    rememberManualReceipt(room, opId, digest);
     return { _notify: true, ...state() };
   }
 
@@ -594,6 +750,8 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   let seat: number | null;
   let draftRevision: number | null = null;
   let tallyNote: string | null = null;
+  let sacrifice = false;
+  let scapegoatVoters: number[] | undefined;
   let tally: Extract<StoryFact, { kind: "vote" }>["tally"];
   if (hunter) {
     if (!game.pendingHunter || (body.seat !== null && (typeof body.seat !== "number" || !Number.isInteger(body.seat)))) {
@@ -619,6 +777,8 @@ function manualDay(room: Room, body: Record<string, unknown>) {
     const decision = resolveDayDecision(game, roles, current);
     if ("error" in decision) return fail(decision.error, 409);
     seat = decision.seat;
+    scapegoatVoters = decision.scapegoatVoters;
+    sacrifice = current.sacrifice === true;
     if (current.kind === "tally") {
       tally = { votes: current.votes, abstentions: current.abstentions };
       const totals = Object.entries(current.votes).map(([id, count]) => `${id}=${count}`).join(", ");
@@ -628,13 +788,13 @@ function manualDay(room: Room, body: Record<string, unknown>) {
 
   const kind = hunter ? "hunter" : "day";
   const reference = createHmac("sha256", reviewSecret)
-    .update(JSON.stringify(["manual-review", room.code, kind, room.gameNo, game.phase, room.gameRevision, draftRevision, seat]))
+    .update(JSON.stringify(["manual-review", room.code, kind, room.gameNo, game.phase, room.gameRevision, draftRevision, seat, ...(sacrifice ? [true] : []), ...(scapegoatVoters ? [scapegoatVoters] : [])]))
     .digest("hex");
   if (publishing && (body.reference !== reference || body.opId !== reference)) {
     return fail("Cần xem trước kết quả mới nhất trước khi công bố.", 409);
   }
   const names = Object.fromEntries(Object.entries(room.seats).map(([id, s]) => [id, s.name]));
-  const outcome = reviewDayAction(kind, game, roles, seat, names, room.gameNo, previous, publishing);
+  const outcome = reviewDayAction(kind, game, roles, seat, names, room.gameNo, previous, publishing, sacrifice, scapegoatVoters);
   if (!outcome.game) return fail(outcome.error);
   if (!publishing) return { _readOnly: true, review: { ...outcome.review, reference, gameRevision: room.gameRevision, draftRevision } };
   const facts: StoryFact[] = [hunter ? { kind: "hunter", seat } : { kind: "vote", seat, ...(tally && { tally }) }];
@@ -649,6 +809,9 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   if (!hunter) delete room.dayDraft;
   const changed = outcome.review.deaths.length > 0;
   if (changed) room.publicState = outcome.publicState;
-  if (receipt) room.dayReceipts = [...(room.dayReceipts ?? []), receipt];
+  if (receipt) {
+    room.dayReceipts = [...(room.dayReceipts ?? []), receipt].slice(-96);
+    rememberManualReceipt(room, opId, digest);
+  }
   return { _notify: changed, ...state() };
 }

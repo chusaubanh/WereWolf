@@ -144,7 +144,7 @@ try {
     assert.ok(lost.has("rematch"));
     assert.equal(await host.locator(".epilogue").count(), 0);
     await player.reload();
-    await player.getByRole("heading", { name: pick("Chọn ghế quanh bàn", "Choose a seat"), exact: true }).waitFor();
+    await player.getByRole("heading", { name: pick("Sảnh chờ chia bài", "Waiting for the deal"), exact: true }).waitFor();
     await player.getByRole("button", { name: pick("Rời ghế", "Leave seat"), exact: true }).waitFor();
     assert.equal(await player.locator(".epilogue").count(), 0);
     if (endOutput) {

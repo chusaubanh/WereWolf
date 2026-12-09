@@ -9,3 +9,8 @@ next-env.d.ts
 /werewolf-ws-v2/
 
 .vercel
+
+# Handover-only artefacts (shipped in the zip package, too large for git)
+/screenshots/spec10/
+*.rar
+*.zip

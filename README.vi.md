@@ -19,55 +19,70 @@
   <a href="https://were-wolf-oo.vercel.app/support">Ủng hộ tác giả</a>
 </p>
 
-![Trang chủ WereWolf — Table & Phone](screenshots/01-landing-desktop.png)
+![Trang chủ WereWolf — Table & Phone](screenshots/vi/01-landing-desktop.png)
 
 ## Ma Sói quanh bàn
 
 **WereWolf** dành cho bàn 3–20 người chơi và một quản trò. Người chơi quét QR hoặc nhập mã phòng 4 ký tự, chọn ghế và bấm giữ lá bài để xem vai bí mật trên điện thoại.
 
-- **Soạn bộ bài.** Chọn một trong 5 bộ mẫu hoặc tự chỉnh từ 30 vai. Sảnh kiểm tra số lá theo số người đã ngồi và báo những lá cần quản trò điều hành trực tiếp. Quản trò xem lại bộ bài trước khi chia.
+- **Soạn bộ bài.** Chọn Truyền Thống, Mở Rộng hoặc Hai Mặt. Hai bộ đầu chia một lá mỗi ghế. Hai Mặt dành cho 7–9 người và có hai biến thể về quyền xem lá.
 - **Quản trò điều hành trực tiếp.** Quản trò gọi vai và ghi nhận hành động ban đêm. Ban ngày, cả bàn bỏ phiếu trực tiếp. Quản trò ghi quyết định hoặc nhập số phiếu, rồi xem trước kết quả riêng trước khi công bố ai bị loại.
-- **Thao tác trên điện thoại.** Quản trò gọi vai và mở lượt để các vai được hỗ trợ gửi lựa chọn. Đồng hồ đồng bộ 30 giây nhắm mắt, 15 giây báo tin sáng, 3 hoặc 5 phút thảo luận và 30 giây bỏ phiếu.
 - **Lật bài và chơi lại.** Khi quản trò công bố kết thúc ván điều hành trực tiếp, người chơi có ghế được xem toàn bộ vai và diễn biến đã ghi nhận. Chơi lại giữ mã phòng, ghế và cấu hình bộ bài để quản trò kiểm tra trước khi chia ván mới.
 
 ## Giao diện ứng dụng
 
-Ảnh được chụp từ các ván mẫu. Mỗi thiết bị có thể chọn tiếng Việt hoặc tiếng Anh.
+Ảnh được chụp từ các ván mẫu với giao diện tiếng Việt. Mỗi thiết bị có thể đổi ngôn ngữ riêng.
 
-[Trang chủ trên điện thoại](screenshots/02-landing-mobile.png) · [Màn hình vào phòng](screenshots/03-play-entry-desktop.png) · [Lá bài đang úp](screenshots/06a-player-role-hidden-mobile.png)
+[Trang chủ trên điện thoại](screenshots/vi/02-landing-mobile.png) · [Màn hình vào phòng](screenshots/vi/03-play-entry-desktop.png) · [Lá bài đang úp](screenshots/vi/06a-player-role-hidden-mobile.png)
 
 ### Màn hình quản trò
 
 | Mời bạn và chọn bộ bài | Kiểm tra trước khi chia |
 | :---: | :---: |
-| ![Sảnh có mã QR, ghế và bộ bài đang chọn](screenshots/04-host-lobby-desktop.png) | ![Danh sách vai và chế độ chơi trước khi chia bài](screenshots/10-deck-review-desktop.png) |
+| ![Sảnh có mã QR, ghế và bộ bài đang chọn](screenshots/vi/04-host-lobby-desktop.png) | ![Danh sách vai và chế độ chơi trước khi chia bài](screenshots/vi/10-deck-review-desktop.png) |
 
 | Ghi nhận lượt ban đêm | Xem trước kết quả bỏ phiếu |
 | :---: | :---: |
-| ![Màn hình quản trò trong đêm đầu tiên](screenshots/07-host-night-phase-desktop.png) | ![Kết quả bỏ phiếu dự kiến chỉ quản trò thấy](screenshots/11-host-day-review-desktop.png) |
+| ![Màn hình quản trò trong đêm đầu tiên](screenshots/vi/07-host-night-phase-desktop.png) | ![Kết quả bỏ phiếu dự kiến chỉ quản trò thấy](screenshots/vi/11-host-day-review-desktop.png) |
 
 ### Màn hình người chơi
 
-| Chọn ghế | Bấm giữ để xem vai | Thực hiện lượt trên điện thoại |
-| :---: | :---: | :---: |
-| ![Chọn ghế quanh bàn trên điện thoại](screenshots/05-player-seat-mobile.png) | ![Bấm giữ để lật thẻ Ma Sói](screenshots/06b-player-role-revealed-mobile.png) | ![Bảo vệ chọn người cần bảo vệ trên điện thoại](screenshots/14-player-guided-action-mobile.png) |
+| Chờ chia bài | Bấm giữ để xem vai |
+| :---: | :---: |
+| ![Sảnh chờ trên điện thoại](screenshots/vi/05-player-seat-mobile.png) | ![Bấm giữ để lật thẻ Ma Sói](screenshots/vi/06b-player-role-revealed-mobile.png) |
 
 | Lật bài cuối ván | Xem lại diễn biến |
 | :---: | :---: |
-| ![Toàn bộ lá bài được mở sau khi quản trò công bố kết thúc](screenshots/12-player-recap-mobile.png) | ![Nhật ký hành động theo đêm và ngày](screenshots/13-player-story-mobile.png) |
+| ![Toàn bộ lá bài được mở sau khi quản trò công bố kết thúc](screenshots/vi/12-player-recap-mobile.png) | ![Nhật ký hành động theo đêm và ngày](screenshots/vi/13-player-story-mobile.png) |
 
 ### Thư viện lá bài và hướng dẫn
 
 | Tra vai, phe và luật | Xem hướng dẫn trước khi chơi |
 | :---: | :---: |
-| ![Thư viện có bộ lọc theo phe và tìm kiếm theo tên vai](screenshots/08-features-roles-desktop.png) | ![Hướng dẫn dành cho quản trò và người chơi](screenshots/09-how-to-play-desktop.png) |
+| ![Thư viện có bộ lọc theo phe và tìm kiếm theo tên vai](screenshots/vi/08-features-roles-desktop.png) | ![Hướng dẫn dành cho quản trò và người chơi](screenshots/vi/09-how-to-play-desktop.png) |
+
+### Trang giới thiệu
+
+| Trang chủ ban ngày | Rút lá bài trên điện thoại |
+| :---: | :---: |
+| ![Trang chủ ban ngày với bộ bài và lời mời chơi](screenshots/vi/15-home-day-desktop.png) | ![Rút lá bài định mệnh trên điện thoại](screenshots/vi/20-home-mobile-draw.png) |
+
+| Chọn bộ bài | Chi tiết một bộ bài |
+| :---: | :---: |
+| ![Danh sách các bộ bài](screenshots/vi/16-decks-desktop.png) | ![Chi tiết bộ bài Truyền Thống](screenshots/vi/17-deck-detail-desktop.png) |
+
+| Chi tiết một vai | Giới thiệu |
+| :---: | :---: |
+| ![Trang chi tiết vai Phù Thủy](screenshots/vi/18-role-detail-desktop.png) | ![Trang giới thiệu WereWolf](screenshots/vi/19-about-desktop.png) |
 
 ## Bắt đầu một ván
 
 1. **Quản trò** mở [WereWolf](https://were-wolf-oo.vercel.app/play) và tạo phòng.
 2. **Người chơi** quét QR hoặc nhập mã phòng, đặt tên rồi chọn ghế.
-3. **Quản trò** chọn chế độ chơi, xem lại bộ bài rồi xác nhận **Chia vai ngẫu nhiên**.
+3. **Quản trò** chọn bộ bài, xem lại cấu hình rồi xác nhận **Chia vai ngẫu nhiên**.
 4. Người chơi bấm giữ lá bài để xem vai. Quản trò bắt đầu **Đêm 1**.
+
+Chạy tại máy bằng `npm ci` và `npm run dev -- --webpack`, sau đó mở [localhost:3000/play](http://localhost:3000/play).
 
 ## Ủng hộ và ghi nhận
 

@@ -10,11 +10,18 @@ import { BrandLink } from "@/components/SeatTable";
 import { WolfHowl } from "@/components/WolfHowl";
 
 export const siteLinks = [
-  ["/about", "Giới thiệu"],
-  ["/features", "Chức năng"],
+  ["/about", "Thế giới"],
+  ["/decks", "Bộ bài"],
+  ["/features", "Nhân vật"],
   ["/how-to-play", "Hướng dẫn"],
   ["/support", "Ủng hộ"],
 ] as const;
+
+// Parent-route highlight; /roles/[id] belongs to the Characters tab.
+const isActive = (path: string, href: string) => {
+  const at = path.startsWith("/roles") ? "/features" : path;
+  return at === href || at.startsWith(href + "/");
+};
 
 export function SiteNav({ sound = false, roomContext }: { sound?: boolean; roomContext?: string }) {
   const t = useTranslate();
@@ -43,7 +50,7 @@ export function SiteNav({ sound = false, roomContext }: { sound?: boolean; roomC
           <div className="landing-nav-links">
             {siteLinks.map(([href, label]) => (
               <Link key={href} href={href} className="landing-nav-link"
-                aria-current={current === href ? "page" : undefined} onClick={() => setOpen(false)}>
+                aria-current={isActive(current, href) ? "page" : undefined} onClick={() => setOpen(false)}>
                 {t(label)}
               </Link>
             ))}

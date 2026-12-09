@@ -174,7 +174,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--epilogue-accent), transparent 82%), transparent 70%), var(--panel);
 }
 .epilogue-banner[data-faction="wolf"] { --epilogue-accent: var(--blood); }
-.epilogue-banner[data-faction="solo"] { --epilogue-accent: #c8a5cf; }
+.epilogue-banner[data-faction="solo"], .epilogue-banner[data-faction="cupid"] { --epilogue-accent: #c8a5cf; }
 .epilogue-banner h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 3.4rem); overflow-wrap: anywhere; }
 .epilogue-banner p { margin: 0; }
 .epilogue-banner .btn { align-self: start; min-height: 44px; }
@@ -230,12 +230,39 @@ textarea { min-height: 90px; resize: vertical; }
 .warn { background: #30281a; border-color: #75603d; color: #f3d7a3; }
 .ok { background: #233225; border-color: #506f53; color: #d5edcf; }
 
-.lobby-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr); gap: 14px; align-items: start; }
+.lobby-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 14px; align-items: start; }
 .lobby-layout > .card { margin: 0; }
+.lobby-layout > .lobby-deck { grid-column: 1; grid-row: 2; }
+.lobby-layout > .lobby-board { grid-column: 2; grid-row: 2; position: sticky; top: 78px; }
+.match-roster { padding: 0; margin: 12px 0 0; list-style: none; max-height: 55vh; overflow-y: auto; }
+.match-roster li { display: grid; grid-template-columns: 2ch 1fr auto; gap: 10px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.match-roster li .btn { padding: 5px 8px; min-height: 44px; }
+.match-invite-title, .match-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.match-invite-title h1 { margin: 0; font-size: clamp(1.3rem, 2.5vw, 1.8rem); }
+.match-invite-title .roomcode { font-size: clamp(1.125rem, 3vw, 1.5rem); }
+.match-invite-actions input { width: min(100%, 335px); min-width: 0; }
+.match-tabs, .match-deck-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.match-tabs [aria-pressed="true"], .match-deck-options [aria-pressed="true"] { border-color: var(--gold, #d6b575); background: #d1aa6030; }
+.match-deck-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr); align-items: center; min-width: 0; overflow: hidden; isolation: isolate; position: relative; min-height: 180px; border: 1px solid var(--line); background: #21140e; color: #fff6e6; }
+.match-deck-hero[data-deck="expanded"] { background: #251d2b; }
+.match-deck-hero img { grid-column: 2; grid-row: 1; width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: -1; mask-image: linear-gradient(to right, transparent, #000 40%); }
+.match-deck-hero > div { grid-column: 1; padding: clamp(12px, 3vw, 28px); }
+.match-deck-hero p, .match-deck-hero h3 { margin: 0; }
+.match-deck-options > .btn { flex: 1 1 180px; justify-content: start; text-align: start; padding: 6px 10px; }
+.match-deck-options img { object-fit: cover; border-radius: 2px; }
+.match-deck-options .btn svg { margin-inline-start: auto; }
+.deck-showcase { --stack-gap: 22px; }
+.deck-showcase .match-deck-hero { min-height: clamp(210px, 26vw, 345px); }
+.deck-showcase .match-deck-hero h2 { margin: 0; }
+.deck-showcase > .btn { justify-self: start; }
+.player-lobby .lobby-settings { border-top: 1px solid var(--line); padding-top: 12px; }
+.player-lobby .lobby-settings h2 { margin: 0; }
+.lobby-settings-title { display: flex; align-items: center; gap: 10px; }
+.lobby-settings-title img { object-fit: cover; border-radius: 3px; }
 .invite-card { grid-column: 1 / -1; display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(12px, 4vw, 40px); }
 .invite-card .invite-link { max-width: 420px; display: block; }
 .roomcode { color: var(--moon); font: 600 clamp(2rem, 7vw, 3.4rem)/1.08 var(--heading); letter-spacing: .13em; }
-.qr-slot { width: 160px; aspect-ratio: 1; }
+.qr-slot { width: 108px; aspect-ratio: 1; }
 .qr { display: block; width: 100%; height: auto; border-radius: 8px; }
 .lobby-board h2, .lobby-deck h2, .lobby-deck h3 { margin: 0; }
 .lobby-deck { --stack-gap: 16px; }
@@ -343,6 +370,7 @@ textarea { min-height: 90px; resize: vertical; }
 .rolecard[data-team=wolf] { --card-accent: #ffada3; background: #3b2520; }
 .rolecard[data-team=solo] { --card-accent: #a8dce4; background: #203137; }
 .rolecard[data-team=village] { --card-accent: #cfdeb5; }
+.rolecard[data-team=cupid] { --card-accent: #e6b9d8; background: #302335; }
 .rolecard:hover { box-shadow: 0 6px 20px #0e090655; }
 .role-face { display: grid; grid-template-rows: auto 1fr; }
 .rolecard[data-face=front] .role-face { animation: role-reveal 230ms cubic-bezier(.22, 1, .36, 1) both; }
@@ -408,11 +436,14 @@ summary:hover { color: var(--moon); }
 
 @media (max-width: 780px) {
   .lobby-layout { grid-template-columns: 1fr; }
+  .lobby-layout > .lobby-deck, .lobby-layout > .lobby-board { grid-area: auto; position: static; }
+  .lobby-layout > .lobby-board { max-height: 32vh; overflow-y: auto; }
 }
 @media (max-width: 420px) {
   .invite-card { align-items: start; grid-template-columns: minmax(0, 1fr) 106px; gap: 10px; }
   .invite-card .btn { width: 100%; font-size: .8rem; padding-inline: 4px; }
   .qr-slot { width: 100%; }
+  .match-deck-hero { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
   .tabs button { font-size: .8rem; gap: 3px; }
   .tabs button svg { width: 14px; }
 }

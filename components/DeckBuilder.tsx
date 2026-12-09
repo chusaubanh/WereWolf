@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, CircleAlert, ScrollText } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, Layers3, ScrollText, UsersRound } from "lucide-react";
 import { useTranslate } from "@/components/Language";
-import { readDeckConfig, supportsGuided, validateDeck, villagerAdjustment, type DeckConfig, type DeckReview, type LobbyDeck } from "@/lib/deck";
+import { makeMatchConfig, readDeckConfig, validateDeck, villagerAdjustment, type DeckReview, type LobbyDeck, type MatchConfig } from "@/lib/deck";
+import { DECK_COLLECTIONS, DECK_IDS, inferDeckId, type DeckId } from "@/lib/deck-collections";
 import { safeGet } from "@/lib/client";
-import { MIN_ROOM_PLAYERS, PRESETS, ROLE_ORDER, ROLES, TEAM_LABEL, type Composition, type RoleId, type Team } from "@/lib/roles";
+import { MIN_ROOM_PLAYERS, PRESETS, roleArt, ROLE_ORDER, ROLES, TEAM_LABEL, type Composition, type RoleId, type Team } from "@/lib/roles";
 import { searchable, translateEnglish } from "@/lib/translate";
+import { DOUBLE_FACE_RULESETS, doubleFaceComposition, type DoubleFaceRuleset } from "@/lib/double-face";
 
 const teams: Team[] = ["village", "wolf", "solo"];
-const emptyDeck: DeckConfig = { composition: {}, mode: "manual", discussionMinutes: 3 };
+const emptyDeck = makeMatchConfig("classic", { composition: {}, mode: "manual", discussionMinutes: 3 });
+const setupSections = { decks: "Bộ bài", roles: "Nhân vật", rules: "Luật chơi" } as const;
 const warningAdvice: Readonly<Record<string, string>> = {
   wolf_strength: "Có thể đổi một lá phe Sói lấy vai phe Dân.",
   mason_alone: "Có thể thêm một Hội kín hoặc đổi lá này.",
@@ -42,43 +45,62 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
   const [config, setConfig] = useState(server.config ?? emptyDeck);
   const [saved, setSaved] = useState({ config: server.config, revision: server.deckRevision });
   const [choice, setChoice] = useState<string | null>(null);
+  const [section, setSection] = useState<keyof typeof setupSections>("decks");
   const [team, setTeam] = useState<Team | "all">("all");
-  const [view, setView] = useState<"selected" | "all" | "compatible">("selected");
+  const [view, setView] = useState<"selected" | "all">("all");
   const [query, setQuery] = useState("");
   const [ack, setAck] = useState("");
   const [review, setReview] = useState<DeckReview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { composition, mode } = config;
+  const { composition } = config;
+  const collection = DECK_COLLECTIONS[config.deckId];
+  const doubleFace = config.deckId === "double-face";
+  const presets = PRESETS.filter(({ id }) => collection.presets.includes(id));
   const { expectedCards, actualCards, issues } = validateDeck(config, server.eligibleSeats);
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   const selected = ROLE_ORDER.filter((id) => (composition[id] ?? 0) > 0);
   const delta = expectedCards - actualCards;
-  const adjustment = villagerAdjustment(composition, expectedCards);
+  const adjustment = doubleFace ? null : villagerAdjustment(composition, expectedCards);
   const version = `${server.rosterRevision}:${saved.revision}`;
   const conflict = server.deckRevision > saved.revision;
   const edited = JSON.stringify(saved.config ?? emptyDeck) !== JSON.stringify(config);
   const confirmed = warnings.length === 0 || ack === version;
   const activeReview = !conflict && review?.deckRevision === saved.revision && review.rosterRevision === server.rosterRevision ? review : null;
   const queryText = searchable(query.trim());
-  const visible = ROLE_ORDER.filter((id) => {
+  const visible = collection.roles.filter((id) => {
     const role = ROLES[id];
     return (team === "all" || role.team === team)
-      && (view !== "compatible" || mode !== "guided" || supportsGuided(id))
       && (view !== "selected" || queryText || selected.includes(id))
       && searchable(`${role.name} ${translateEnglish(role.name)}`).includes(queryText);
   });
-  const preset = PRESETS.find((p) => p.id === choice);
+  const preset = presets.find((p) => p.id === choice);
   const previewSize = expectedCards >= MIN_ROOM_PLAYERS ? expectedCards : seatCount;
   const previewConfig = preset && { ...config, composition: preset.make(previewSize), presetId: preset.id };
-  const previewGuided = previewConfig && ROLE_ORDER.every((id) => !previewConfig.composition[id] || supportsGuided(id));
 
-  function edit(next: DeckConfig) {
+  function edit(next: MatchConfig) {
     setConfig(next);
     setReview(null);
     setAck("");
     setError("");
+  }
+
+  function selectCollection(deckId: DeckId) {
+    if (deckId === config.deckId) return;
+    const next = DECK_COLLECTIONS[deckId];
+    const removed = selected.filter((id) => !next.roles.includes(id));
+    if (deckId === "double-face" && actualCards && !confirm(t("Thay các lá đã chọn bằng bộ lá chức năng Hai Mặt?"))) return;
+    if (deckId !== "double-face" && removed.length && !confirm(t("Bỏ các lá không thuộc bộ bài này?") + "\n" + removed.map((id) => t(ROLES[id].name)).join(", "))) return;
+    const plannedPool = [expectedCards, seatCount].find((count) => count >= next.minPlayers && count <= next.maxPlayers) ?? next.minPlayers;
+    const { presetId, ...base } = config;
+    edit(makeMatchConfig(deckId, {
+      ...base,
+      composition: deckId === "double-face" ? doubleFaceComposition(plannedPool)
+        : Object.fromEntries(selected.filter((id) => next.roles.includes(id)).map((id) => [id, composition[id]])),
+      ...(presetId && !removed.length && next.presets.includes(presetId) ? { presetId } : {}),
+    }));
+    setChoice(null);
   }
 
   function changeCount(id: RoleId, count: number) {
@@ -92,6 +114,7 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
   async function save() {
     const { deck } = await request<{ deck: LobbyDeck }>({ action: "updateDeck", deckRevision: saved.revision, config });
     setSaved({ config: deck.config, revision: deck.deckRevision });
+    if (deck.config) setConfig(deck.config);
     return deck;
   }
 
@@ -102,6 +125,17 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
     catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }
+
+  useEffect(() => {
+    if (!edited || busy || conflict || error) return;
+    const timer = setTimeout(() => void run(async () => {
+      const deck = await save();
+      if (ack === version && deck.rosterRevision === server.rosterRevision) {
+        setAck(`${deck.rosterRevision}:${deck.deckRevision}`);
+      }
+    }), 450);
+    return () => clearTimeout(timer);
+  });
 
   async function prepare() {
     const deck = edited ? await save() : { ...server, deckRevision: saved.revision };
@@ -118,22 +152,43 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
   }
 
   return (
-    <section className="card stack lobby-deck advanced-deck">
+    <section className="stack lobby-deck advanced-deck" data-deck={config.deckId}>
       <header className="stack deck-overview">
-        <h2>{t("Chọn bộ bài")}</h2>
+        <h2>{t("Cài đặt ván")}</h2>
+        <div className="match-tabs" role="group" aria-label={t("Cài đặt ván")}>
+          {Object.entries(setupSections).map(([id, label]) => <button className="chip" type="button" key={id}
+            disabled={busy || conflict} aria-pressed={!activeReview && section === id} onClick={() => {
+              setReview(null);
+              setSection(id as keyof typeof setupSections);
+            }}>{t(label)}</button>)}
+        </div>
+        {server.migratedGuided && <p className="warn">{t("Cấu hình cũ đã chuyển sang chế độ Quản trò.")}</p>}
+        {!activeReview && section === "decks" && <div className="match-deck-hero" data-deck={config.deckId}>
+          <img key={collection.artwork} src={collection.artwork} alt="" width={1200} height={675} fetchPriority="high" />
+          <div className="stack">
+            <h3>{t(collection.name)}</h3>
+            <p>{t(collection.description)}</p>
+            <div className="match-deck-facts small">
+              <span><UsersRound size={16} aria-hidden="true" />{collection.minPlayers}–{collection.maxPlayers} {t("người chơi")}</span>
+              <span><Layers3 size={16} aria-hidden="true" />{t(doubleFace ? "2 lá/người" : "1 lá/người")}</span>
+            </div>
+          </div>
+        </div>}
         <div className="deck-metrics" aria-live="polite">
           <div><strong>{expectedCards}</strong><span>{t("Người nhận vai")}</span></div>
-          <div><strong>{actualCards}</strong><span>{t("Lá đã chọn")}</span></div>
-          <div data-mismatch={delta !== 0}><strong>{Math.abs(delta)}</strong><span>{t(delta > 0 ? "Lá còn thiếu" : delta < 0 ? "Lá còn thừa" : "Lá chênh lệch")}</span></div>
+          <div><strong>{actualCards}</strong><span>{t(doubleFace ? "Lá chức năng" : "Lá đã chọn")}</span></div>
+          <div data-mismatch={doubleFace ? false : delta !== 0}><strong>{doubleFace ? actualCards : Math.abs(delta)}</strong><span>{t(doubleFace ? "Lá phe" : delta > 0 ? "Lá còn thiếu" : delta < 0 ? "Lá còn thừa" : "Lá chênh lệch")}</span></div>
         </div>
-        <p className="small muted">{t("Quản trò điều hành phòng và không nhận vai.")}</p>
-        <div className="chips" aria-label={t("Số lá theo phe ban đầu")}>
+        {doubleFace ? <p className="small muted">{t("Bộ lá phe có đúng 2 lá Sói. Biến thể hai lá bí mật có thể chia cả hai vào cùng ghế.")}</p> : <div className="chips" aria-label={t("Số lá theo phe ban đầu")}>
           {teams.map((group) => <span className={`tag ${group}`} key={group}>{t(TEAM_LABEL[group])} · {
             selected.reduce((sum, id) => sum + (ROLES[id].team === group ? composition[id] ?? 0 : 0), 0)
           }</span>)}
-        </div>
+        </div>}
         {adjustment !== null && expectedCards >= MIN_ROOM_PLAYERS && !activeReview && (
-          <button type="button" className="btn ghost" disabled={busy || conflict} onClick={() => changeCount("villager", (composition.villager ?? 0) + adjustment)}>
+          <button type="button" className="btn ghost" disabled={busy || conflict} onClick={() => {
+            changeCount("villager", (composition.villager ?? 0) + adjustment);
+            setSection("roles");
+          }}>
             {t(adjustment > 0 ? `Thêm ${adjustment} lá Dân làng` : `Bớt ${-adjustment} lá Dân làng`)}
           </button>
         )}
@@ -144,7 +199,8 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
       </div> : activeReview ? (
         <section className="stack deck-section" aria-labelledby="deck-final-review">
           <h3 id="deck-final-review"><ScrollText size={19} aria-hidden="true" /> {t("Kiểm tra trước khi chia")}</h3>
-          <p>{t(mode === "guided" ? "Thao tác trên điện thoại" : "Quản trò điều hành trực tiếp")}{mode === "guided" && ` · ${t(`${config.discussionMinutes} phút`)}`}</p>
+          <p>{t(collection.name)} · {t("Quản trò điều hành trực tiếp")}</p>
+          {doubleFace && <p>{t(config.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
           <ul className="deck-preset-breakdown">{selected.map((id) => <li key={id}>{t(ROLES[id].name)} ×{composition[id]}</li>)}</ul>
           <DeckIssues issues={warnings} />
           <div className="deck-buttons">
@@ -156,34 +212,47 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
         </section>
       ) : <>
         {review && <p className="warn" role="status">{t("Bộ bài hoặc danh sách ghế đã thay đổi. Hãy kiểm tra lại trước khi chia.")}</p>}
-        <section className="stack deck-section">
-          <h3>{t("Cách chơi")}</h3>
-          <label className="deck-field">{t("Chọn chế độ chơi")}
-            <select value={mode} disabled={busy} onChange={(e) => edit({ ...config, mode: e.currentTarget.value === "guided" ? "guided" : "manual" })}>
-              <option value="manual">{t("Quản trò điều hành trực tiếp")}</option>
-              <option value="guided">{t("Thao tác trên điện thoại")}</option>
-            </select>
-          </label>
-          {mode === "guided" && <label className="deck-field">{t("Thời gian thảo luận")}
-            <select value={config.discussionMinutes} disabled={busy} onChange={(e) => edit({ ...config, discussionMinutes: e.currentTarget.value === "5" ? 5 : 3 })}>
-              <option value="3">{t("3 phút")}</option><option value="5">{t("5 phút")}</option>
-            </select>
-          </label>}
-        </section>
-        <section className="stack deck-section">
+        {section === "rules" && <section className="stack deck-section">
+          <h3>{t("Quản trò điều hành trực tiếp")}</h3>
+          <p>{t("Người chơi nhận bài riêng. Quản trò ghi nhận kỹ năng và kết quả bỏ phiếu tại bàn.")}</p>
+          {doubleFace && <div className="stack">
+            <label className="deck-field">{t("Biến thể Hai Mặt")}
+              <select value={config.ruleset} disabled={busy} onChange={(event) => edit({ ...config, ruleset: event.currentTarget.value as DoubleFaceRuleset })}>
+                <option value={DOUBLE_FACE_RULESETS[0]}>{t("Vai công khai, phe bí mật")}</option>
+                <option value={DOUBLE_FACE_RULESETS[1]}>{t("Hai lá bí mật")}</option>
+              </select>
+            </label>
+            <p>{t(config.ruleset === "double-public-role"
+              ? "Lá chức năng được thấy trong phòng. Lá phe chỉ Quản trò và chủ ghế được xem."
+              : "Cả hai lá đều riêng tư. Có lá Sói thì thuộc phe Sói và vẫn giữ kỹ năng của lá còn lại.")}</p>
+          </div>}
+        </section>}
+        {section === "decks" && <>
+          <div className="match-deck-options" role="group" aria-label={t("Chọn bộ bài")}>
+            {DECK_IDS.map((id) => <button key={id} className="btn" type="button" aria-pressed={config.deckId === id}
+              disabled={busy} onClick={() => selectCollection(id)}>
+              <img src={DECK_COLLECTIONS[id].cover ?? DECK_COLLECTIONS[id].artwork} alt="" width={96} height={144} />
+              <span>{t(DECK_COLLECTIONS[id].name)}</span>
+              {config.deckId === id && <Check size={16} aria-hidden="true" />}
+            </button>)}
+          </div>
+        {doubleFace ? <div className="deck-buttons">
+          <button type="button" className="btn" onClick={() => setSection("rules")}>{t("Chọn biến thể Hai Mặt")}</button>
+          <button type="button" className="btn ghost" disabled={busy || expectedCards < collection.minPlayers || expectedCards > collection.maxPlayers}
+            onClick={() => edit({ ...config, composition: doubleFaceComposition(expectedCards) })}>{t("Khớp bộ lá với số ghế đã ngồi")}</button>
+        </div> : <section className="stack deck-section">
           <h3>{t("Bộ bài mẫu")}</h3>
           {legacy && !edited && <button type="button" className="btn ghost" disabled={busy}
-            onClick={() => edit({ composition: legacy, mode, discussionMinutes: config.discussionMinutes })}>
+            onClick={() => edit(makeMatchConfig(inferDeckId(legacy), { composition: legacy, mode: "manual", discussionMinutes: config.discussionMinutes }))}>
             {t("Khôi phục bộ bài từng lưu trên máy")}
           </button>}
           <div className="chips" role="group" aria-label={t("Xem trước bộ bài mẫu")}>
-            {PRESETS.map((item) => <button type="button" className={`chip ${choice === item.id ? "on" : ""}`} key={item.id}
+            {presets.map((item) => <button type="button" className={`chip ${choice === item.id ? "on" : ""}`} key={item.id}
               disabled={busy} aria-pressed={choice === item.id} onClick={() => setChoice(item.id === choice ? null : item.id)}>{t(item.name)}</button>)}
           </div>
           {preset && previewConfig && <div className="deck-preset stack">
             <p><strong>{t(preset.name)}</strong>{" · "}{t(`Bộ mẫu cho ${previewSize} người`)}</p>
             <p className="small muted">{t(preset.desc)}</p>
-            <p className="small">{t(previewGuided ? "Dùng được ở cả hai chế độ." : "Dùng trong chế độ Quản trò điều hành trực tiếp.")}</p>
             <ul className="deck-preset-breakdown">{ROLE_ORDER.filter((id) => previewConfig.composition[id]).map((id) => (
               <li key={id}>{t(ROLES[id].name)} ×{previewConfig.composition[id]}</li>
             ))}</ul>
@@ -193,10 +262,12 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
               edit(previewConfig);
               setChoice(null);
               setView("selected");
+              setSection("roles");
             }}>{t("Áp dụng bộ mẫu")}</button>
           </div>}
-        </section>
-        <section className="stack deck-section">
+        </section>}
+        </>}
+        {section === "roles" && <section className="stack deck-section">
           <h3>{t("Chỉnh từng vai")}{config.presetId && <small className="muted">{t(PRESETS.find((p) => p.id === config.presetId)?.name ?? "")}</small>}</h3>
           <label className="deck-field">{t("Tìm vai")}
             <input type="search" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
@@ -212,15 +283,14 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
               <select value={view} onChange={(e) => setView(e.currentTarget.value as typeof view)}>
                 <option value="selected">{t("Vai đã chọn")}</option>
                 <option value="all">{t("Tất cả vai")}</option>
-                <option value="compatible">{t("Vai hỗ trợ chế độ này")}</option>
               </select>
             </label>
           </div>
           {visible.length ? <ul className="deck-catalog">
-            {visible.map((id) => <DeckRole key={id} id={id} count={composition[id] ?? 0} guided={mode === "guided"}
-              disabled={busy} change={(count) => changeCount(id, count)} />)}
+            {visible.map((id) => <DeckRole key={id} id={id} count={composition[id] ?? 0}
+              disabled={busy} fixed={doubleFace} change={(count) => changeCount(id, count)} />)}
           </ul> : <p className="small muted">{t("Chưa có vai trong nhóm đang xem.")}</p>}
-        </section>
+        </section>}
         <section className="stack deck-section" aria-labelledby="deck-validation">
           <h3 id="deck-validation">{t("Kiểm tra bộ bài")}</h3>
           {errors.length === 0 && <p className="deck-valid"><Check size={17} aria-hidden="true" /> {t("Bộ bài hợp lệ")}</p>}
@@ -229,39 +299,43 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
             <input type="checkbox" disabled={busy} checked={confirmed} onChange={(e) => setAck(e.currentTarget.checked ? version : "")} />
             {t("Tôi đã xem các cảnh báo cho bộ bài này.")}
           </label>}
+        </section>
+        <footer className="match-actions stack">
           <div className="deck-buttons">
-            <button type="button" className="btn ghost" disabled={!edited || busy} onClick={() => void run(async () => { await save(); })}>{t("Lưu bản nháp")}</button>
+            <button type="button" className="btn ghost" disabled={(!edited && !!saved.config) || busy} onClick={() => void run(async () => { await save(); })}>{t(error && edited ? "Thử lưu lại" : "Lưu bản nháp")}</button>
             {errors.length === 0 && <button type="button" className="btn primary" disabled={busy || !confirmed} onClick={() => void run(prepare)}>{t("Xem lại để chia bài")}</button>}
           </div>
-        </section>
+          <p className="small muted" role="status">{t(busy && edited ? "Đang lưu bộ bài…" : edited ? "Có thay đổi chưa lưu" : saved.config ? "Đã lưu cấu hình" : "Chưa lưu cấu hình")}</p>
+        </footer>
       </>}
       {error && <p className="error" role="alert">{t(error)}</p>}
     </section>
   );
 }
 
-function DeckRole({ id, count, guided, disabled, change }: { id: RoleId; count: number; guided: boolean; disabled: boolean; change: (count: number) => void }) {
+function DeckRole({ id, count, disabled, fixed, change }: { id: RoleId; count: number; disabled: boolean; fixed: boolean; change: (count: number) => void }) {
   const t = useTranslate();
   const role = ROLES[id];
   const name = t(role.name);
-  const unsupported = guided && !supportsGuided(id);
-  return <li className="deck-catalog-item">
-    <img src={`/roles/${id}.webp`} width={60} height={60} loading="lazy" alt="" />
+  return <li className="deck-catalog-item" data-team={role.team} data-selected={count > 0}>
+    <div className="deck-character-art">
+      <img src={roleArt(id)} width={510} height={340} loading="lazy" alt="" />
+      {!!count && <span className="deck-character-count" aria-hidden="true">×{count}</span>}
+    </div>
     <div className="deck-catalog-copy">
       <h4>{name}</h4>
-      <p className="small muted">{t(TEAM_LABEL[role.team])} · {t(role.short)}</p>
-      {unsupported && <p className="small deck-mode-warning">{t("Cần quản trò điều hành trực tiếp")}</p>}
+      <p className="small muted">{t(TEAM_LABEL[role.team])}</p>
       <details>
         <summary>{t("Chi tiết lá bài")}</summary>
         <p className="small muted">{t(`Tối đa ${role.max} lá`)}</p>
         <ul>{role.rules.map((rule) => <li className="small" key={rule}>{t(rule)}</li>)}</ul>
       </details>
     </div>
-    <div className="stepper" role="group" aria-label={name}>
+    {!fixed && <div className="stepper" role="group" aria-label={name}>
       <button type="button" disabled={disabled || count <= 0} aria-label={`${t("Giảm vai")} · ${name}`} onClick={() => change(count - 1)}>−</button>
       <output aria-label={`${t("Số lá")} · ${name}`}>{count}</output>
       <button type="button" disabled={disabled || count >= role.max} aria-label={`${t("Thêm vai")} · ${name}`} onClick={() => change(count + 1)}>+</button>
-    </div>
+    </div>}
   </li>;
 }
 

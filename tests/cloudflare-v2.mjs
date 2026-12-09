@@ -74,8 +74,11 @@ try {
   socket.addEventListener("message", captureDeck);
   const deck = await prepareDeck(gm, (await read(hostToken)).room, { wolf: 1, idiot: 1, villager: 3 });
   await new Promise((resolve) => setTimeout(resolve, 250));
-  assert.deepEqual(deckMessages, [], "Saving and reviewing a deck do not publish WebSocket changes");
-  assert.equal((await read(playerToken)).lobbyDeck, undefined);
+  assert.deepEqual(deckMessages, [{ type: "changed" }], "A saved deck notifies clients without broadcasting its contents");
+  const lobbyPlayer = await read(playerToken);
+  assert.equal(lobbyPlayer.lobbyDeck, undefined);
+  assert.deepEqual(lobbyPlayer.lobbySettings.config.plannedRoleCounts, { wolf: 1, idiot: 1, villager: 3 });
+  assert.equal((await read()).lobbySettings, undefined);
   socket.removeEventListener("message", captureDeck);
   const dealt = expectMessage("changed");
   await gm("deal", deck);
@@ -85,10 +88,20 @@ try {
   let messages = [];
   const record = ({ data }) => messages.push(JSON.parse(data));
   socket.addEventListener("message", record);
+  const privateCall = initial.nightConsole.steps[0];
+  const secretCommand = { gameRevision: initial.gameRevision, draftRevision: initial.manualDraft.revision,
+    opId: "private-wake", command: { kind: "open", instance: privateCall.instance } };
+  const savedCall = await gm("manualConsole", secretCommand);
+  assert.equal((await gm("manualConsole", secretCommand)).draft.revision, savedCall.draft.revision);
+  const outside = await read(playerToken);
+  assert.equal(outside.nightConsole, undefined);
+  assert.equal(outside.manualDraft, undefined);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.deepEqual(messages, [], "Private console commands never notify Mortals over WebSocket");
   async function dawn() {
     const current = await read(hostToken);
     const fields = { gameRevision: current.gameRevision, draftRevision: current.manualDraft.revision };
-    await gm("manualPreviewNight", fields);
+    await gm("manualPreviewNight", { ...fields, allowIncomplete: true });
     const published = expectMessage("changed");
     await gm("manualPublishNight", fields);
     await published;

@@ -20,7 +20,7 @@ async function call(token, body, code) {
 }
 
 try {
-  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+  for (const viewport of [{ width: 320, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
     const en = viewport.width === 768;
     const t = (vi, english) => en ? english : vi;
     const { code, hostToken } = await call("", { action: "create", seatCount: 5 });
@@ -45,6 +45,7 @@ try {
     };
     const classic = button(t("Cổ điển", "Classic"));
     await classic.waitFor();
+    await snap("setup");
     if (legacyKey) await button("Khôi phục bộ bài từng lưu trên máy").click();
     await classic.focus();
     await host.keyboard.press("Space");
@@ -52,8 +53,6 @@ try {
     assert.equal(await deck.locator(".deck-metrics strong").nth(1).textContent(), legacyKey ? "5" : "0");
     if (legacyKey) host.once("dialog", (dialog) => dialog.accept());
     await button(t("Áp dụng bộ mẫu", "Apply preset")).click();
-    const mode = deck.getByLabel(t("Chọn chế độ chơi", "Select game mode"));
-    await mode.selectOption("guided");
     await deck.getByText(t("Bộ bài hợp lệ", "Valid deck"), { exact: true }).waitFor();
     await snap("valid");
     const removeVillager = button(t("Giảm vai · Dân làng", "Remove role · Villager"));
@@ -68,8 +67,6 @@ try {
     await button(t("Thêm vai · Trưởng làng", "Add role · Mayor")).click();
     await search.fill("");
     await removeVillager.click();
-    await deck.getByText(t("Cần quản trò điều hành trực tiếp", "Requires Host-assisted mode"), { exact: true }).waitFor();
-    await mode.selectOption("manual");
     const acknowledge = deck.getByRole("checkbox", { name: t("Tôi đã xem các cảnh báo cho bộ bài này.", "I have reviewed the warnings for this deck.") });
     const review = button(t("Xem lại để chia bài", "Review deck"));
     await acknowledge.waitFor();
@@ -86,6 +83,8 @@ try {
     assert.equal(await deal.count(), 0);
     assert.equal(await acknowledge.isChecked(), false);
     await host.reload();
+    await button(t("Nhân vật", "Roles")).click();
+    await deck.getByLabel(t("Hiển thị vai", "Show roles")).selectOption("selected");
     await button(t("Giảm vai · Trưởng làng", "Remove role · Mayor")).waitFor();
     assert.equal(await acknowledge.isChecked(), false);
     await acknowledge.check();
@@ -109,7 +108,7 @@ try {
     assert.equal(finishedDeal.room.lastSettings.composition.mayor, 1);
     await host.close();
   }
-  console.log("PASS: deck UI at 390/768/1440, VI/EN search, preset preview, warnings, stale roster, persisted draft and lost deal response");
+  console.log("PASS: match setup at 320/390/768/1440, VI/EN search, preset preview, warnings, stale roster, persisted draft and lost deal response");
 } finally {
   await browser.close();
 }

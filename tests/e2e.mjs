@@ -165,13 +165,23 @@ const pair = await gm("manualRecordAction", {
 });
 assert.equal(pair.status, 200, JSON.stringify(pair.data));
 const hunterNight = { gameRevision: 0, draftRevision: pair.data.draft.revision };
+const readSeat = async (id) => (await hunterRoom.read(players[find(id) - 1].token)).data;
 assert.equal((await gm("manualPreviewNight", hunterNight)).status, 200);
+assert.equal((await readSeat("tanner")).partner, undefined);
 assert.equal((await gm("manualPublishNight", hunterNight)).status, 200);
+assert.deepEqual((await readSeat("tanner")).partner, { seat: find("hunter"), role: "hunter" });
+assert.deepEqual((await readSeat("hunter")).partner, { seat: find("tanner"), role: "tanner" });
+assert.equal((await readSeat("cupid")).myFaction, "cupid");
+assert.equal((await readSeat("cupid")).partner, undefined);
+assert.equal((await readSeat("wolf")).partner, undefined);
+assert.equal((await hunterRoom.read(randomUUID())).data.partner, undefined);
 assert.equal((await gm("manualSaveDay", { gameRevision: 1, draftRevision: 0, decision: { kind: "direct", seat: find("tanner") } })).status, 200);
 const { data: { review: tanner } } = await gm("manualPreviewDay", { gameRevision: 1, draftRevision: 1 });
 assert.equal(tanner.winner, null);
 assert.equal(tanner.pendingHunter, true);
 assert.equal((await gm("manualPublishDay", { gameRevision: 1, draftRevision: 1, opId: tanner.reference, reference: tanner.reference })).status, 200);
+assert.equal((await readSeat("cupid")).myRole, "villager");
+assert.equal((await readSeat("tanner")).partner, undefined);
 assert.equal((await gm("manualStartNight", { gameRevision: 2 })).status, 400);
 assert.equal((await gm("manualPublishFinish", { gameRevision: 2, opId: "finish" })).status, 409);
 const shot = { gameRevision: 2, seat: find("wolf") };
@@ -276,6 +286,13 @@ assert.deepEqual(edits.map(({ status }) => status).sort(), [200, 409]);
 const saved = edits.find(({ status }) => status === 200).data.deck;
 assert.equal(saved.eligibleSeats, 5);
 assert.equal(saved.deckRevision, 1);
+assert.equal((await deckRoom.read(randomUUID())).data.lobbySettings, undefined);
+assert.deepEqual((await deckRoom.read(players[0].token)).data.lobbySettings.config, {
+  deckId: "classic", ruleset: "single-role", rulesVersion: 1, discussionMinutes: 3,
+  plannedRoleCounts: deckConfig.composition,
+});
+assert.equal((await hostDeck("updateDeck", { deckRevision: 1, config: saved.config })).data.deck.deckRevision, 1);
+assert.equal((await hostDeck("updateDeck", { deckRevision: 1, config: { ...saved.config, rulesVersion: 999 } })).status, 400);
 assert.equal((await deckRoom.read(players[0].token)).data.lobbyDeck, undefined);
 const revision = { deckRevision: saved.deckRevision, rosterRevision: saved.rosterRevision };
 assert.equal((await hostDeck("reviewDeck", revision)).status, 409);
@@ -288,26 +305,67 @@ await deckRoom.send(players[4].token, "leave", { gameNo: 0 });
 await deckRoom.send(randomUUID(), "seat", { gameNo: 0, seat: 5, name: "Replacement" });
 const renamedLobby = (await deckRoom.read(deckRoom.hostToken)).data.room.lobbyDeck;
 assert.equal(renamedLobby.eligibleSeats, 5);
-assert.deepEqual(renamedLobby.config, deckConfig);
+assert.deepEqual(renamedLobby.config, saved.config);
 assert.equal((await hostDeck("deal", { ...revision, opId: firstReview.data.review.reference })).status, 409);
 const newRosterReview = await hostDeck("reviewDeck", { ...revision, rosterRevision: renamedLobby.rosterRevision, acknowledgeWarnings: true });
 assert.equal(newRosterReview.status, 200);
 const guidedConfig = { ...deckConfig, mode: "guided", composition: { wolf: 1, mayor: 1, villager: 3 } };
-const badGuided = await hostDeck("updateDeck", { deckRevision: 1, config: guidedConfig });
-assert.equal(badGuided.status, 200);
-assert.equal((await hostDeck("deal", { ...revision, rosterRevision: renamedLobby.rosterRevision, opId: newRosterReview.data.review.reference })).status, 409);
-const invalid = await hostDeck("reviewDeck", { deckRevision: 2, rosterRevision: renamedLobby.rosterRevision, acknowledgeWarnings: true });
-assert.equal(invalid.status, 400);
-assert.match(invalid.data.error, /Quản trò điều hành trực tiếp/);
-const guided = await deckRoom.prepare({ wolf: 1, seer: 1, villager: 3 }, "guided");
-assert.equal((await hostDeck("deal", guided)).status, 200);
-const guidedHost = (await deckRoom.read(deckRoom.hostToken)).data;
-assert.equal(guidedHost.guided.stage, "ready");
-assert.equal((await hostDeck("updateDeck", { gameNo: 1, deckRevision: 3, config: deckConfig })).status, 409);
-assert.equal((await hostDeck("deal", guided)).data.idempotent, true);
-assert.deepEqual((await deckRoom.read(deckRoom.hostToken)).data.room.roles, guidedHost.room.roles);
-const guidedPlayer = (await deckRoom.read(players[0].token)).data;
-assert.equal(guidedPlayer.lobbyDeck, undefined);
-assert.equal(guidedPlayer.roles, undefined);
+assert.equal((await hostDeck("updateDeck", { deckRevision: 1, config: guidedConfig })).status, 400);
+const freshDeal = { ...newRosterReview.data.review, opId: newRosterReview.data.review.reference };
+assert.equal((await hostDeck("deal", freshDeal)).status, 200);
+const dealtHost = (await deckRoom.read(deckRoom.hostToken)).data;
+assert.equal(dealtHost.manualV2, true);
+assert.equal(dealtHost.guided, undefined);
+assert.equal((await hostDeck("updateDeck", { gameNo: 1, deckRevision: 1, config: deckConfig })).status, 409);
+assert.equal((await hostDeck("deal", freshDeal)).data.idempotent, true);
+assert.deepEqual((await deckRoom.read(deckRoom.hostToken)).data.room.roles, dealtHost.room.roles);
+const dealtPlayer = (await deckRoom.read(players[0].token)).data;
+assert.equal(dealtPlayer.lobbySettings, undefined);
+assert.equal(dealtPlayer.roles, undefined);
 
-console.log("PASS: atomic deck review and deal, same-size roster race, Guided compatibility, privacy, Hunter precedence, frozen recap and rematch");
+for (const ruleset of ["double-public-role", "double-secret-roles"]) {
+  const doubleRoom = await fixture(7);
+  const gm = (action, fields = {}) => doubleRoom.send(doubleRoom.hostToken, action, { gameNo: 0, ...fields });
+  const tokens = Array.from({ length: 7 }, () => randomUUID());
+  for (const [i, token] of tokens.entries()) {
+    assert.equal((await doubleRoom.send(token, "seat", { seat: i + 1, name: `Seat ${i + 1}` })).status, 200);
+  }
+  const config = { schemaVersion: 2, deckId: "double-face", rulesVersion: 1, ruleset, mode: "manual", discussionMinutes: 3,
+    composition: { seer: 1, hunter: 1, witch: 1, cupid: 1, guard: 1, elder: 1, scapegoat: 1 } };
+  assert.equal((await gm("updateDeck", { deckRevision: 0, config: { ...config, composition: { ...config.composition, wolf: 1 } } })).status, 400);
+  const setup = (await gm("updateDeck", { deckRevision: 0, config })).data.deck;
+  const revision = { deckRevision: setup.deckRevision, rosterRevision: setup.rosterRevision };
+  assert.equal((await doubleRoom.read(tokens[0])).data.lobbySettings.config.ruleset, ruleset);
+  const check = (await gm("reviewDeck", { ...revision, acknowledgeWarnings: true })).data.review;
+  assert.equal((await gm("deal", { ...revision, opId: check.reference })).status, 200);
+  const host = (await doubleRoom.read(doubleRoom.hostToken)).data;
+  const hands = host.game.doubleFace.hands;
+  assert.equal(Object.values(hands).flat().filter((role) => role === "wolf").length, 2);
+  for (const [i, token] of tokens.entries()) {
+    const player = (await doubleRoom.read(token)).data;
+    assert.deepEqual(player.myHand, hands[i + 1]);
+    assert.equal(player.myRole, null);
+    assert.equal(player.game, undefined);
+    assert.equal(player.roles, undefined);
+    assert.equal(player.finished, undefined);
+    assert.deepEqual(player.publicRoles, ruleset === "double-public-role"
+      ? Object.fromEntries(Object.entries(hands).map(([seat, hand]) => [seat, hand[0]])) : undefined);
+  }
+  const spectator = (await doubleRoom.read(randomUUID())).data;
+  assert.equal(spectator.myHand, undefined);
+  assert.equal(spectator.publicRoles, undefined);
+  assert.equal((await gm("manualOverride", {
+    gameNo: 1, gameRevision: host.gameRevision,
+    override: { kind: "setLovers", lovers: [1, 2], reason: "Record the table's Cupid selection" },
+  })).status, 200);
+  const lovers = await Promise.all(tokens.slice(0, 2).map((token) => doubleRoom.read(token)));
+  for (const [i, { data }] of lovers.entries()) {
+    const partner = 2 - i;
+    assert.equal(data.myFaction, "cupid");
+    assert.equal(data.partner, undefined);
+    assert.deepEqual(data.partnerAbilities, { seat: partner, roles: hands[partner].filter((role) => role !== "villager" && role !== "wolf") });
+  }
+  assert.equal((await doubleRoom.read(tokens[2])).data.partnerAbilities, undefined);
+}
+
+console.log("PASS: atomic deck review and deal, public lobby privacy, both Double Face deals, Hunter precedence, frozen recap and rematch");

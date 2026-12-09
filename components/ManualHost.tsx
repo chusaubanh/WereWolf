@@ -3,31 +3,27 @@ import { useState } from "react";
 import { BookOpen, Eye, Moon, RotateCcw, ScrollText, ShieldAlert, Sun, Users } from "lucide-react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useTranslate } from "@/components/Language";
+import { NightConsole } from "@/components/NightConsole";
+import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
 import { ManualDay } from "@/components/ManualDay";
 import type { DayDecision, DayDraft, DayReview } from "@/lib/manual-day";
 import {
-  aliveNeighbors,
-  canSecondWolfBite,
-  foxSmells,
+  effectiveRole,
+  gameFaction,
   hasRolePower,
   isAlive,
-  isWolfSeat,
-  nightHolders,
   phaseLabel,
-  seerSeesWolf,
   type GameState,
   type Roles,
 } from "@/lib/game";
 import {
-  activeNightSteps,
-  describeStepAction,
   type ManualNightDraft,
   type ManualNightPreview,
   type ManualOverrideInput,
-  type ManualRecordInput,
+  type OverrideReview,
   type PublicGameState,
 } from "@/lib/manual";
-import { GENERAL_RULES, ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
+import { FACTION_LABEL, GENERAL_RULES, ROLES, roleArt, TEAM_LABEL, type RoleId } from "@/lib/roles";
 
 type Seats = Record<string, string>;
 
@@ -40,14 +36,17 @@ interface ManualHostProps {
   dayDraft: DayDraft | null;
   publicState: PublicGameState | null;
   busy: boolean;
-  onRecord: (input: ManualRecordInput) => Promise<void>;
-  onPreview: () => Promise<ManualNightPreview | null>;
+  nightConsole: ConsoleProjection | null;
+  nightReview: ManualNightPreview | null;
+  onRecord: (input: ConsoleCommand) => Promise<boolean>;
+  onPreview: (allowIncomplete: boolean) => Promise<ManualNightPreview | null>;
   onPublishNight: () => Promise<void>;
   onSaveDay: (decision: DayDecision, revision: number) => Promise<DayDraft | null>;
   onDayPreview: (input: { draftRevision: number } | { seat: number | null }) => Promise<DayReview | null>;
   onDayPublish: (kind: "day" | "hunter" | "finish", review?: DayReview) => Promise<void>;
   onStartNight: () => Promise<void>;
-  onOverride: (override: ManualOverrideInput) => Promise<boolean>;
+  onPreviewOverride: (override: ManualOverrideInput) => Promise<OverrideReview | null>;
+  onOverride: (override: ManualOverrideInput, reference: string) => Promise<boolean>;
   onReset: () => void;
 }
 
@@ -67,6 +66,8 @@ export function ManualHost({
   dayDraft,
   publicState,
   busy,
+  nightConsole,
+  nightReview,
   onRecord,
   onPreview,
   onPublishNight,
@@ -74,13 +75,14 @@ export function ManualHost({
   onDayPreview,
   onDayPublish,
   onStartNight,
+  onPreviewOverride,
   onOverride,
   onReset,
 }: ManualHostProps) {
   const t = useTranslate();
   const [tab, setTab] = useState<"play" | "seats" | "log" | "rules">("play");
-  const [preview, setPreview] = useState<ManualNightPreview | null>(null);
-  const [reviewing, setReviewing] = useState(false);
+  const [preview, setPreview] = useState<ManualNightPreview | null>(nightReview);
+  const [reviewing, setReviewing] = useState(Boolean(nightReview));
 
   // Override state
   const [ovKind, setOvKind] = useState<ManualOverrideInput["kind"]>("note");
@@ -89,15 +91,20 @@ export function ManualHost({
   const [ovLoverB, setOvLoverB] = useState<number | null>(null);
   const [ovReason, setOvReason] = useState("");
   const [ovMsg, setOvMsg] = useState("");
+  const [overrideReview, setOverrideReview] = useState<{ result: OverrideReview; key: string } | null>(null);
 
   const seatNums = Object.keys(roles).map(Number).sort((a, b) => a - b);
   const alive = seatNums.filter((s) => isAlive(game, s));
   const dead = seatNums.filter((s) => !isAlive(game, s));
   const canChangeGame = !game.winner && !game.pendingHunter && game.phase.kind === "night";
   const overrideKind = canChangeGame ? ovKind : "note";
+  const overrideInput: ManualOverrideInput = { kind: overrideKind, seat: ovSeat ?? undefined,
+    lovers: overrideKind === "setLovers" ? (ovLoverA != null && ovLoverB != null ? [ovLoverA, ovLoverB] : null) : undefined, reason: ovReason };
+  const overrideKey = JSON.stringify([gameRevision, draft?.revision, overrideInput]);
+  const reviewedOverride = overrideReview?.key === overrideKey ? overrideReview.result : null;
   const nm = (s: number | null | undefined) => (s == null ? t("không chọn") : `${s} (${seats[String(s)] ?? `Ghế ${s}`})`);
   const dayControls = (hunter: boolean) => (
-    <ManualDay key={`${game.phase.n}:${hunter}`} game={game} roles={roles} name={nm} draft={hunter ? null : dayDraft}
+    <ManualDay key={`${game.phase.n}:${hunter}:${game.ultimate?.firstVotePublished ?? false}:${game.pendingHunterSeats?.[0] ?? ""}`} game={game} roles={roles} name={nm} seatName={(seat) => seats[String(seat)] ?? `${t("Ghế")} ${seat}`} draft={hunter ? null : dayDraft}
       gameRevision={gameRevision} busy={busy} save={onSaveDay} preview={onDayPreview} publish={onDayPublish} />
   );
 
@@ -106,17 +113,11 @@ export function ManualHost({
       ? preview
       : null;
 
-  const steps = game.phase.kind === "night" ? activeNightSteps(game, roles) : [];
-  const pendingSteps = draft
-    ? steps.filter((s) => draft.stepStatus[s.id] === "pending")
-    : [];
-
   async function handlePreview() {
-    if (pendingSteps.length > 0) {
-      const names = pendingSteps.map((s) => describeStepAction(s, roles, game).title).join(", ");
-      if (!confirm(t(`Còn bước chưa ghi nhận: ${names}. Vẫn xem trước kết quả?`))) return;
-    }
-    const res = await onPreview();
+    const incomplete = nightConsole?.steps.filter((step) => nightConsole.incomplete.includes(step.id)) ?? [];
+    if (incomplete.length && !confirm(t("Còn lượt chưa gọi hoặc chưa quyết định. Vẫn xem trước?") + "\n" +
+      incomplete.map((step) => t(step.title)).join(", "))) return;
+    const res = await onPreview(incomplete.length > 0);
     if (res) {
       setPreview(res);
       setReviewing(true);
@@ -136,10 +137,13 @@ export function ManualHost({
     return acc;
   }, []);
 
-  const presentRoles = new Set(Object.values(roles));
+  const presentRoles = new Set(game.doubleFace ? Object.values(game.doubleFace.hands).flat() : Object.values(roles));
 
   return (
     <div className="stack">
+      {game.doubleFace && <p className="small muted">{t("Ma Sói Hai Mặt")} · {
+        t(game.doubleFace.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")
+      }</p>}
       <Tabs.Root value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="stack manual-host-tabs">
         <div className="manual-host-menu">
           <Tabs.List className="chips" aria-label={t("Bảng điều khiển quản trò")}>
@@ -169,9 +173,10 @@ export function ManualHost({
               <p className="muted small" role="status">{t("Đang tải tổng kết ván…")}</p>
             </div>
           ) : game.pendingHunter ? (
-            <div className="card stack">
+            <div className="card stack gm-review" data-pending-event={`hunter:${game.phase.kind}:${game.phase.n}:${game.pendingHunterSeats?.[0] ?? "legacy"}`}>
               <h2>🔫 {t("Thợ săn trả thù")}</h2>
               <p className="small muted">{t("Thợ săn vừa chết và có quyền bắn 1 người trước khi công bố bước tiếp theo.")}</p>
+              {game.pendingHunterSeats?.[0] !== undefined && <p className="small muted">{nm(game.pendingHunterSeats[0])} · {t(game.dead[game.pendingHunterSeats[0]])}</p>}
               {dayControls(true)}
             </div>
           ) : game.phase.kind === "night" && draft ? (
@@ -209,7 +214,7 @@ export function ManualHost({
                     <b>{t("Sự kiện bí mật / Kỹ năng")}</b>
                     <ul>
                       {activePreview.notes.map((n, idx) => (
-                        <li key={idx} className="small">{n}</li>
+                          <li key={idx} className="small">{t(n)}</li>
                       ))}
                     </ul>
                   </div>
@@ -229,6 +234,11 @@ export function ManualHost({
                   <div className="warn">{t("🏆 Đạt điều kiện thắng:")} {t(activePreview.winner)}</div>
                 )}
 
+                <section className="gm-feedback">
+                  <strong>{t("Thông báo công khai")}</strong>
+                  <p>{activePreview.announcement.kind === "night" && activePreview.announcement.deadSeats.length
+                    ? activePreview.announcement.deadSeats.map(nm).join(" · ") : t("Không ai chết đêm nay.")}</p>
+                </section>
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <button type="button" className="btn ghost" onClick={() => setReviewing(false)} disabled={busy}>
                     {t("Quay lại chỉnh sửa")}
@@ -238,281 +248,10 @@ export function ManualHost({
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="card stack">
-                <div className="row between">
-                  <h1 className="phase"><Moon aria-hidden="true" /> {t(phaseLabel(game.phase))}</h1>
-                  <span className="tag">{t("Thu thập hành động")}</span>
-                </div>
-                <p className="call muted" style={{ fontStyle: "italic" }}>{t("“Trời tối rồi, cả làng hãy nhắm mắt lại…”")}</p>
-
-                {steps.map((step) => {
-                  const info = describeStepAction(step, roles, game);
-                  const status = draft.stepStatus[step.id] ?? "pending";
-                  const isWolf = step.id === "wolf";
-                  const hasAlpha = seatNums.some((s) => isAlive(game, s) && hasRolePower(game, roles, s, "alphawolf"));
-                  const secondBite = canSecondWolfBite(game, roles);
-                  const pk = draft.tonight.picks[step.id] ?? [];
-
-                  return (
-                    <div key={step.id} className={`step ${info.available ? "" : "skip"}`}>
-                      <div className="row between">
-                        <b>
-                          {t(info.title)}
-                          {step.id === "wolfmeet" ? t(" — nhận mặt") : ""}
-                        </b>
-                        <div className="row" style={{ gap: 6 }}>
-                          <span className="small muted">{info.holders.map((s) => nm(s)).join(", ")}</span>
-                          <span className="tag">{t(STEP_STATUS_LABEL[status] ?? status)}</span>
-                        </div>
-                      </div>
-
-                      {!info.available && (
-                        <div className="small warn">{t("Không còn khả năng — vẫn gọi giả vài giây để giữ bí mật.")}</div>
-                      )}
-
-                      <p className="call">“{info.isApprenticeSeer ? t(step.call).replaceAll(t("Tiên tri"), t("Tiên tri tập sự")) : t(step.call)}”</p>
-                      {step.reminder && <div className="rem">⚠️ {t(step.reminder)}</div>}
-
-                      {info.available && step.action === "cupid" && (
-                        <div className="stack" style={{ gap: 8 }}>
-                          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                            <SeatSelect
-                              label={t("Người 1")}
-                              seats={alive}
-                              nm={nm}
-                              value={draft.lovers?.[0] ?? null}
-                              onChange={(v) => {
-                                if (v != null && draft.lovers?.[1] != null && v !== draft.lovers[1]) {
-                                  void onRecord({ stepId: step.id, mode: "record", target: v, target2: draft.lovers[1] });
-                                } else if (v != null) {
-                                  const other = alive.find((s) => s !== v) ?? null;
-                                  if (other != null) void onRecord({ stepId: step.id, mode: "record", target: v, target2: other });
-                                }
-                              }}
-                            />
-                            <SeatSelect
-                              label={t("Người 2")}
-                              seats={alive.filter((s) => s !== draft.lovers?.[0])}
-                              nm={nm}
-                              value={draft.lovers?.[1] ?? null}
-                              onChange={(v) => {
-                                if (v != null && draft.lovers?.[0] != null && v !== draft.lovers[0]) {
-                                  void onRecord({ stepId: step.id, mode: "record", target: draft.lovers[0], target2: v });
-                                }
-                              }}
-                            />
-                          </div>
-                          {draft.lovers && <p className="small muted">💘 {nm(draft.lovers[0])} & {nm(draft.lovers[1])}</p>}
-                        </div>
-                      )}
-
-                      {info.available && step.action === "guard" && (
-                        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                          <SeatSelect
-                            label={t("Bảo vệ")}
-                            seats={alive.filter((s) => s !== game.guardLast)}
-                            nm={nm}
-                            value={draft.tonight.guard}
-                            onChange={(v) => {
-                              if (v == null) void onRecord({ stepId: step.id, mode: "skip" });
-                              else void onRecord({ stepId: step.id, mode: "record", target: v });
-                            }}
-                          />
-                          {game.guardLast != null && (
-                            <span className="small muted">{t("Đêm trước")}: {nm(game.guardLast)}</span>
-                          )}
-                        </div>
-                      )}
-
-                      {info.available && isWolf && (
-                        <div className="stack" style={{ gap: 8 }}>
-                          <SeatSelect
-                            label={t("Sói cắn")}
-                            seats={alive}
-                            nm={nm}
-                            value={draft.tonight.wolf}
-                            onChange={(v) => {
-                              if (v == null) void onRecord({ stepId: step.id, mode: "skip" });
-                              else void onRecord({
-                                stepId: step.id,
-                                mode: "record",
-                                target: v,
-                                target2: draft.tonight.wolf2,
-                                curse: draft.tonight.curse && !isWolfSeat(game, roles, v),
-                              });
-                            }}
-                          />
-                          {secondBite && (
-                            <SeatSelect
-                              label={t("Cắn thêm (Sói con)")}
-                              seats={alive.filter((s) => s !== draft.tonight.wolf)}
-                              nm={nm}
-                              value={draft.tonight.wolf2}
-                              onChange={(v) => {
-                                if (draft.tonight.wolf != null) {
-                                  void onRecord({
-                                    stepId: step.id,
-                                    mode: "record",
-                                    target: draft.tonight.wolf,
-                                    target2: v,
-                                    curse: draft.tonight.curse,
-                                  });
-                                }
-                              }}
-                            />
-                          )}
-                          {hasAlpha && !game.alphaUsed && draft.tonight.wolf != null && !isWolfSeat(game, roles, draft.tonight.wolf) && (
-                            <label className="row small">
-                              <input
-                                type="checkbox"
-                                checked={draft.tonight.curse}
-                                onChange={(e) =>
-                                  void onRecord({
-                                    stepId: step.id,
-                                    mode: "record",
-                                    target: draft.tonight.wolf,
-                                    target2: draft.tonight.wolf2,
-                                    curse: e.target.checked,
-                                  })
-                                }
-                              />
-                              {" " + t("Dùng lời nguyền Sói nguyền (1 lần/ván)")}
-                            </label>
-                          )}
-                        </div>
-                      )}
-
-                      {info.available && step.action === "witch" && (
-                        <div className="stack" style={{ gap: 8 }}>
-                          <p className="small muted">
-                            {t("Nạn nhân bị cắn đêm nay")}: <b>{nm(draft.tonight.wolf)}</b>
-                          </p>
-                          <label className="row small">
-                            <input
-                              type="checkbox"
-                              disabled={game.witchSaveUsed || draft.tonight.wolf == null}
-                              checked={draft.tonight.save}
-                              onChange={(e) =>
-                                void onRecord({
-                                  stepId: step.id,
-                                  mode: "record",
-                                  save: e.target.checked,
-                                  poison: draft.tonight.poison,
-                                })
-                              }
-                            />
-                            {" " + t(game.witchSaveUsed ? "Đã hết bình cứu" : "Dùng bình cứu")}
-                          </label>
-                          <SeatSelect
-                            label={t(game.witchPoisonUsed ? "Đã hết bình độc" : "Dùng bình độc")}
-                            seats={game.witchPoisonUsed ? [] : alive}
-                            nm={nm}
-                            value={draft.tonight.poison}
-                            onChange={(v) =>
-                              void onRecord({
-                                stepId: step.id,
-                                mode: "record",
-                                save: draft.tonight.save,
-                                poison: v,
-                              })
-                            }
-                          />
-                        </div>
-                      )}
-
-                      {info.available && (step.action === "seer" || step.action === "isSeer" || step.action === "fox" || step.action === "medium" || step.action === "kill") && (
-                        <div className="stack" style={{ gap: 6 }}>
-                          <SeatSelect
-                            label={t("Chọn mục tiêu")}
-                            seats={
-                              step.action === "medium"
-                                ? dead
-                                : step.id === "whitewolf"
-                                ? alive.filter((s) => isWolfSeat(game, roles, s) && !hasRolePower(game, roles, s, "whitewolf"))
-                                : step.id === "serialkiller"
-                                ? alive.filter((s) => !hasRolePower(game, roles, s, "serialkiller"))
-                                : alive
-                            }
-                            nm={nm}
-                            value={pk[0] ?? null}
-                            onChange={(v) => {
-                              if (v == null) void onRecord({ stepId: step.id, mode: "skip" });
-                              else void onRecord({ stepId: step.id, mode: "record", target: v });
-                            }}
-                          />
-                          {pk[0] != null && step.action === "seer" && (
-                            <Verdict
-                              yes={seerSeesWolf(game, roles, pk[0])}
-                              text={seerSeesWolf(game, roles, pk[0]) ? t("👍 Ra hiệu: LÀ SÓI") : t("👎 Ra hiệu: KHÔNG PHẢI SÓI")}
-                            />
-                          )}
-                          {pk[0] != null && step.action === "isSeer" && (
-                            <Verdict
-                              yes={nightHolders(game, roles, NIGHT_STEP_SEER).includes(pk[0])}
-                              text={nightHolders(game, roles, NIGHT_STEP_SEER).includes(pk[0]) ? t("👍 Ra hiệu: LÀ TIÊN TRI") : t("👎 Ra hiệu: Không phải Tiên tri")}
-                            />
-                          )}
-                          {pk[0] != null && step.action === "fox" && (
-                            <Verdict
-                              yes={foxSmells(game, roles, pk[0])}
-                              text={foxSmells(game, roles, pk[0]) ? t("👍 Ra hiệu: CÓ SÓI trong 3 người") : t("👎 Ra hiệu: KHÔNG có Sói (Cáo mất năng lực)")}
-                            />
-                          )}
-                          {pk[0] != null && step.action === "medium" && (
-                            <Verdict
-                              yes={isWolfSeat(game, roles, pk[0])}
-                              text={isWolfSeat(game, roles, pk[0]) ? t("👍 Ra hiệu: Linh hồn LÀ SÓI") : t("👎 Ra hiệu: Linh hồn KHÔNG PHẢI SÓI")}
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {info.available && step.action === "charm" && (
-                        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                          <SeatSelect
-                            label={t("Bùa 1")}
-                            seats={alive.filter((s) => !hasRolePower(game, roles, s, "piper") && !game.charmed.includes(s))}
-                            nm={nm}
-                            value={pk[0] ?? null}
-                            onChange={(v) => {
-                              if (v == null) void onRecord({ stepId: step.id, mode: "skip" });
-                              else void onRecord({ stepId: step.id, mode: "record", target: v, target2: pk[1] ?? null });
-                            }}
-                          />
-                          <SeatSelect
-                            label={t("Bùa 2")}
-                            seats={alive.filter((s) => s !== pk[0] && !hasRolePower(game, roles, s, "piper") && !game.charmed.includes(s))}
-                            nm={nm}
-                            value={pk[1] ?? null}
-                            onChange={(v) => {
-                              if (pk[0] != null) void onRecord({ stepId: step.id, mode: "record", target: pk[0], target2: v });
-                            }}
-                          />
-                        </div>
-                      )}
-
-                      {info.available && step.action !== "none" && (
-                        <div className="row" style={{ marginTop: 8 }}>
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            disabled={busy}
-                            onClick={() => void onRecord({ stepId: step.id, mode: "skip" })}
-                          >
-                            {t("Bỏ lượt bước này")}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                <button type="button" className="btn primary block" onClick={() => void handlePreview()} disabled={busy}>
-                  <Eye size={17} aria-hidden="true" /> {t("Xem trước kết quả tuyệt mật")}
-                </button>
-              </div>
-            )
+            ) : nightConsole ? (
+              <NightConsole model={nightConsole} game={game} names={(seat) => seats[String(seat)] ?? nm(seat)}
+                busy={busy} command={onRecord} review={() => void handlePreview()} />
+            ) : null
           ) : (
             <div className="card stack">
               <div className="row between">
@@ -520,7 +259,17 @@ export function ManualHost({
                 <span className="tag">{alive.length} {t("người sống")}</span>
               </div>
 
-              {game.announce && <div className="warn">{game.announce}</div>}
+              {publicState?.announcement?.kind === "night" && <div className="warn">{
+                publicState.announcement.deadSeats.length
+                  ? `${t("Đêm qua tử vong")} · ${publicState.announcement.deadSeats.map(nm).join(", ")}`
+                  : t("Không ai chết đêm nay.")
+              }{publicState.announcement.bearGrowl !== undefined && ` · ${t(
+                publicState.announcement.bearGrowl ? "🐻 Con gấu GẦM!" : "🐻 Con gấu im lặng.",
+              )}`}</div>}
+              {game.ultimate?.ghostClue && <p>{t("Manh mối của Hồn ma")} · <strong>{game.ultimate.ghostClue}</strong></p>}
+              {game.ultimate?.banished !== undefined && <p>{t("Tạm rời làng")} · {nm(game.ultimate.banished)}</p>}
+              {game.ultimate?.silenced !== undefined && <p>{t("Không được nói trong ngày")} · {nm(game.ultimate.silenced)}</p>}
+              {game.ultimate?.firstVotePublished && !game.dayVoteDone && <p className="warn">{t("Lượt biểu quyết thứ hai trong ngày.")}</p>}
 
               {!game.dayVoteDone ? dayControls(false) : (
                 <div className="stack">
@@ -537,26 +286,38 @@ export function ManualHost({
         <Tabs.Content value="seats" className="stack">
           <div className="card stack">
             <h2>{t("Góc nhìn Thượng Đế — Toàn bộ vai")}</h2>
+            {game.doubleFace && <p>{t(game.doubleFace.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
             <ul className="stack" style={{ gap: 8, listStyle: "none", padding: 0 }}>
               {seatNums.map((s) => {
                 const origId = roles[String(s)];
                 const isConverted = game.converted.includes(s);
-                const role = ROLES[origId];
-                const team = isConverted ? "wolf" : role.team;
+                const role = ROLES[effectiveRole(game, roles, s) ?? origId];
+                const team = gameFaction(game, roles, s);
                 const aliveNow = isAlive(game, s);
+                const hand = game.doubleFace?.hands[s];
                 return (
                   <li key={s} className="row between" style={{ opacity: aliveNow ? 1 : 0.65, borderBottom: "1px solid var(--border)", paddingBottom: 6 }}>
                     <div className="stack" style={{ gap: 2 }}>
                       <b>{nm(s)}</b>
                       <span className="small muted">
-                        {role.icon} {t(role.name)}
+                        {!hand && `${role.icon} ${t(role.name)}`}
                         {isConverted ? ` → 🐺 ${t("Đã hoá Sói")}` : ""}
-                        {" · "}
-                        {t(TEAM_LABEL[team])}
+                        {!hand && " · "}
+                        {t(FACTION_LABEL[team])}
                         {game.lovers?.includes(s) ? " · 💘" : ""}
                         {game.charmed.includes(s) ? " · 🎶" : ""}
                         {game.revealed.includes(s) ? ` · ${t("Đã lật bài")}` : ""}
                       </span>
+                      {hand && <div className="god-hand">{hand.map((id, index) =>
+                        <div className="god-card" key={index}>
+                          <img alt="" src={roleArt(id)} width={56} height={42} loading="lazy" />
+                          <span><strong>{t(ROLES[id].name)}</strong>
+                            <small>{
+                              t(game.doubleFace?.ruleset === "double-public-role" && index === 0 ? "Công khai" : "Riêng tư")
+                            }{aliveNow && id !== "wolf" && id !== "villager" && !hasRolePower(game, roles, s, id) && ` · ${t("Mất kỹ năng")}`}</small>
+                          </span>
+                        </div>
+                      )}</div>}
                     </div>
                     <span className="tag">
                       {aliveNow ? t("Còn sống") : `💀 ${t(game.dead[String(s)] ?? "Đã chết")}`}
@@ -597,18 +358,26 @@ export function ManualHost({
               onChange={(e) => setOvReason(e.target.value)}
             />
             {ovMsg && <p className="small muted">{ovMsg}</p>}
+            {reviewedOverride && <section className="gm-feedback" role="status">
+              <strong>{t("Xem trước điều chỉnh")}</strong>
+              {!!reviewedOverride.deaths.length && <p>{t("Dự kiến tử vong")}: {reviewedOverride.deaths.map(nm).join(" · ")}</p>}
+              {!!reviewedOverride.revived.length && <p>{t("Hồi sinh người chơi")}: {reviewedOverride.revived.map(nm).join(" · ")}</p>}
+              {!!reviewedOverride.pendingHunter.length && <p>{t("Thợ săn trả thù")}: {reviewedOverride.pendingHunter.map(nm).join(" · ")}</p>}
+              {reviewedOverride.winner && <p>{t(reviewedOverride.winner)}</p>}
+              <p>{t("Lý do điều chỉnh")}: {ovReason}</p>
+            </section>}
             <button
               type="button"
               className="btn ghost"
               disabled={busy || !ovReason.trim()}
               onClick={async () => {
                 setOvMsg("");
-                const ok = await onOverride({
-                  kind: overrideKind,
-                  seat: ovSeat ?? undefined,
-                  lovers: overrideKind === "setLovers" ? (ovLoverA != null && ovLoverB != null ? [ovLoverA, ovLoverB] : null) : undefined,
-                  reason: ovReason,
-                });
+                if (!reviewedOverride) {
+                  const result = await onPreviewOverride(overrideInput);
+                  if (result) setOverrideReview({ result, key: overrideKey });
+                  return;
+                }
+                const ok = await onOverride(overrideInput, reviewedOverride.reference);
                 if (ok) {
                   setOvReason("");
                   setOvSeat(null);
@@ -616,7 +385,7 @@ export function ManualHost({
                 }
               }}
             >
-              {t("Áp dụng điều chỉnh")}
+              {t(reviewedOverride ? "Áp dụng điều chỉnh" : "Xem trước điều chỉnh")}
             </button>
           </div>
         </Tabs.Content>
@@ -632,7 +401,7 @@ export function ManualHost({
                 <ul className="stack" style={{ gap: 4 }}>
                   {group.entries.map((entry) => (
                     <li key={entry.id} className="small">
-                      {entry.text}
+                      {entry.text.split(" · ").map(t).join(" · ")}
                     </li>
                   ))}
                 </ul>
@@ -670,13 +439,6 @@ export function ManualHost({
   );
 }
 
-const NIGHT_STEP_SEER = {
-  id: "seer",
-  roles: ["seer"] as RoleId[],
-  action: "seer" as const,
-  call: "",
-};
-
 function SeatSelect({
   label,
   seats,
@@ -705,8 +467,4 @@ function SeatSelect({
       </select>
     </label>
   );
-}
-
-function Verdict({ yes, text }: { yes: boolean; text: string }) {
-  return <div className={yes ? "warn" : "small muted"}>{text}</div>;
 }
