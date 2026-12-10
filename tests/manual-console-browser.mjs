@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { base, noOverflow, openPage, prepareDeck } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3000";
 const output = process.env.WEREWOLF_CONSOLE_SCREENSHOTS;
 if (output) await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
@@ -28,25 +28,17 @@ async function fixture(size, composition) {
     await send("seat", { seat, name: `Player ${seat}` }, 200, seat === 1 ? guest : crypto.randomUUID());
   }
   const { room } = await read();
-  const { deck } = await send("updateDeck", { gameNo: 0, deckRevision: room.lobbyDeck.deckRevision,
-    config: { mode: "manual", discussionMinutes: 3, composition } });
-  const rev = { gameNo: 0, deckRevision: deck.deckRevision, rosterRevision: deck.rosterRevision };
-  const { review } = await send("reviewDeck", { ...rev, acknowledgeWarnings: true });
-  await send("deal", { ...rev, opId: review.reference });
+  await send("deal", await prepareDeck(send, room, composition));
   return { code, hostToken, guest, read, send };
 }
 async function hostPage(game, width, en = true) {
-  const page = await browser.newPage({ viewport: { width, height: 960 }, reducedMotion: "reduce" });
-  await page.addInitScript(({ code, hostToken, en }) => {
-    localStorage.setItem(`masoi:host:${code}`, hostToken);
-    localStorage.setItem("masoi:language", en ? "en" : "vi");
-  }, { code: game.code, hostToken: game.hostToken, en });
+  const page = await openPage(browser, { width, height: 960 }, { [`masoi:host:${game.code}`]: game.hostToken, "masoi:language": en ? "en" : "vi" });
   await page.goto(`${base}/host/${game.code}`);
   await page.locator(".gm-console").waitFor();
   return page;
 }
 async function snapshot(page, label) {
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label);
+  assert.ok(await noOverflow(page), label);
   if (!output) return;
   await page.evaluate(async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -163,7 +155,7 @@ try {
   await snapshot(mobile, "07-console-20-seats-mobile");
   for (const width of [390, 768, 1280, 1440]) {
     await mobile.setViewportSize({ width, height: 960 });
-    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow at ${width}px`);
+    assert.ok(await noOverflow(mobile), `Overflow at ${width}px`);
   }
   console.log("PASS console at 360/390/768/1280/1440, private Seer, lost response, idempotency, stale tab, Witch, fake wake, Hunter, day vote, 20 seats and VI/EN");
 } finally {

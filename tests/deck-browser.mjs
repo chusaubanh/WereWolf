@@ -2,22 +2,11 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { api as call, base, noOverflow, openPage } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000";
 const output = process.env.WEREWOLF_DECK_SCREENSHOTS;
 if (output) await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
-
-async function call(token, body, code) {
-  const response = await fetch(`${base}/api/room${body ? "" : `?code=${code}&game=1`}`, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "x-token": token },
-    body: body && JSON.stringify(body),
-  });
-  const data = await response.json();
-  assert.ok(response.ok, JSON.stringify(data));
-  return data;
-}
 
 try {
   for (const viewport of [{ width: 320, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
@@ -27,17 +16,16 @@ try {
     const guests = Array.from({ length: 5 }, () => crypto.randomUUID());
     await Promise.all(guests.map((token, i) => call(token, { action: "seat", code, seat: i + 1, name: `Player ${i + 1}` })));
     const legacyKey = viewport.width === 390 ? `masoi:deck:${code}:${(await call(hostToken, undefined, code)).room.createdAt}` : null;
-    const host = await browser.newPage({ viewport, reducedMotion: "reduce" });
-    await host.addInitScript(({ code, hostToken, en, legacyKey }) => {
-      localStorage.setItem(`masoi:host:${code}`, hostToken);
-      localStorage.setItem("masoi:language", en ? "en" : "vi");
-      if (legacyKey) localStorage.setItem(legacyKey, JSON.stringify({ composition: { wolf: 1, villager: 4 }, size: 5 }));
-    }, { code, hostToken, en, legacyKey });
+    const host = await openPage(browser, viewport, {
+      [`masoi:host:${code}`]: hostToken,
+      "masoi:language": en ? "en" : "vi",
+      ...(legacyKey && { [legacyKey]: JSON.stringify({ composition: { wolf: 1, villager: 4 }, size: 5 }) }),
+    });
     await host.goto(`${base}/host/${code}`);
     const deck = host.locator(".advanced-deck");
     const button = (name) => deck.getByRole("button", { name, exact: true });
     const snap = async (name) => {
-      assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow at ${viewport.width}: ${name}`);
+      assert.ok(await noOverflow(host), `Overflow at ${viewport.width}: ${name}`);
       if (output) {
         await host.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
         await host.screenshot({ fullPage: true, path: join(output, `${viewport.width}-deck-${name}.png`) });

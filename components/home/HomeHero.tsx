@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Moon, Plus, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { HeroWordmark } from "@/components/HeroWordmark";
 import { SiteNav } from "@/components/SiteNav";
+import { PlayActions } from "@/components/site/PlayActions";
 import { useTranslate } from "@/components/Language";
 
 export function HomeHero() {
@@ -32,10 +32,7 @@ export function HomeHero() {
           <span aria-hidden={!day}>{t("Một ngôi làng. Nhiều bí mật.")}</span>
         </p>
         <p className="home-lede">{t("Chơi Ma Sói cùng bạn bè ngoài đời, không cần bộ bài vật lý.")}</p>
-        <div className="home-actions">
-          <Link className="btn primary" href="/play#host" scroll={false}><Plus size={19} aria-hidden="true" /> {t("Tạo phòng")}</Link>
-          <Link className="btn" href="/play">{t("Tham gia phòng")} <ArrowRight size={19} aria-hidden="true" /></Link>
-        </div>
+        <PlayActions className="home-actions" />
         <p className="home-support">{t("Miễn phí · Không cần tài khoản · Không cần cài đặt")}</p>
         <div className="home-mode" role="group" aria-label={t("Chọn cảnh làng")}>
           <button type="button" aria-pressed={!day} onClick={() => choose(false)}><Moon size={17} aria-hidden="true" /> {t("Đêm")}</button>

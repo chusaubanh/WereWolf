@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { RoleArt } from "@/components/RoleArt";
+import { RoleCard } from "@/components/RoleCard";
+import { Crumbs } from "@/components/site/Crumbs";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTranslate } from "@/components/Language";
 import { DECK_COLLECTIONS, DECK_IDS } from "@/lib/deck-collections";
-import { ROLE_ORDER, ROLES, TEAM_LABEL, roleArt, type RoleId } from "@/lib/roles";
+import { ROLE_ORDER, ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
 import { translateEnglish } from "@/lib/translate";
 
 export function RoleDetail({ id }: { id: RoleId }) {
@@ -23,14 +25,12 @@ export function RoleDetail({ id }: { id: RoleId }) {
   const english = translateEnglish(role.name);
   const other = t(role.name) === role.name ? english : role.name; // show the other language's name
   return <article className="info-page pub-detail">
-    <nav className="pub-crumbs" aria-label={t("Đường dẫn")}>
-      <Link href="/features">{t("Nhân vật")}</Link><span aria-hidden="true">/</span><span aria-current="page">{t(role.name)}</span>
-    </nav>
+    <Crumbs href="/features" parent={t("Nhân vật")} current={t(role.name)} />
     <div className="pub-hero">
       <div className="pub-art">
         {broken
           ? <div className="pub-art-missing" role="img" aria-label={t(role.name)}><strong>{t(role.name)}</strong></div>
-          : <Image ref={art} src={roleArt(id)} width={510} height={340} sizes="(max-width: 800px) 100vw, 55vw" quality={60} preload alt={t(role.name)} onError={() => setBroken(true)} />}
+          : <RoleArt ref={art} id={id} variant="hero" preload alt={t(role.name)} onError={() => setBroken(true)} />}
       </div>
       <div className="pub-hero-copy">
         <h1>{t(role.name)}</h1>
@@ -55,12 +55,7 @@ export function RoleDetail({ id }: { id: RoleId }) {
     {nearby.length > 0 && <section className="pub-section" aria-labelledby="role-related">
       <h2 id="role-related">{t("Nhân vật cùng phe")}</h2>
       <ul className="role-library-grid pub-related">
-        {nearby.map((rid) => <li key={rid} className="role-library-card">
-          <Link href={`/roles/${rid}`}>
-            <Image src={roleArt(rid)} width={510} height={340} sizes="(max-width: 640px) 43vw, (max-width: 1024px) 30vw, 220px" quality={50} alt="" />
-            <strong>{t(ROLES[rid].name)}</strong>
-          </Link>
-        </li>)}
+        {nearby.map((rid) => <RoleCard key={rid} id={rid} />)}
       </ul>
     </section>}
   </article>;

@@ -83,22 +83,22 @@ export default function PlayPage() {
   }
 
   return (
-    <section className="home" aria-labelledby="home-title">
-      <div className="home-scene" aria-hidden="true" />
+    <section className="entry-page" aria-labelledby="home-title">
+      <div className="entry-scene" aria-hidden="true" />
       <SiteNav sound />
-      <div className="home-hero">
-        <div className="home-intro" data-enter>
+      <div className="entry-hero">
+        <div className="entry-intro" data-enter>
           <HeroWordmark headingId="home-title" />
           <p>{t("Đêm xuống. Đừng tin ai.")}</p>
         </div>
-        <div className="home-content">
+        <div className="entry-content">
           <Tabs.Root value={tab} onValueChange={setTab}>
             <Tabs.List className="entry-tabs" aria-label={t("Cách vào bàn")}>
               <Tabs.Trigger value="player"><DoorOpen size={18} aria-hidden />{" " + t("Người chơi")}</Tabs.Trigger>
               <Tabs.Trigger value="host"><UsersRound size={18} aria-hidden />{" " + t("Quản trò")}</Tabs.Trigger>
             </Tabs.List>
             <Tabs.Content value="player">
-              <form className="home-action" onSubmit={join}>
+              <form className="entry-action" onSubmit={join}>
                 <h2>{t("Vào phòng")}</h2>
                 <p className="muted small">{t("Dùng mã 4 ký tự trên máy quản trò.")}</p>
                 <label htmlFor="join-name">{t("Tên hiển thị")}</label>
@@ -118,11 +118,11 @@ export default function PlayPage() {
                     setJoinError("");
                   }} />
                 {joinError && <div className="error" id="join-error" role="alert">{t(joinError)}</div>}
-                <button className="btn primary block home-primary">{t("Vào phòng") + " "}<ArrowRight size={18} aria-hidden /></button>
+                <button className="btn primary block entry-primary">{t("Vào phòng") + " "}<ArrowRight size={18} aria-hidden /></button>
               </form>
             </Tabs.Content>
             <Tabs.Content value="host">
-              <form className="home-action" onSubmit={create}>
+              <form className="entry-action" onSubmit={create}>
                 <h2>{t("Tạo bàn chơi")}</h2>
                 <p className="muted small">{t("Chọn số ghế rồi gửi mã hoặc QR cho cả bàn.")}</p>
                 <div className="row between entry-seats">
@@ -134,7 +134,7 @@ export default function PlayPage() {
                   </div>
                 </div>
                 {createError && <div className="error" role="alert">{t(createError)}</div>}
-                <button className="btn primary block home-primary" disabled={busy}>
+                <button className="btn primary block entry-primary" disabled={busy}>
                   {busy ? t("Đang tạo phòng…") : t("Tạo phòng")} <ArrowRight size={18} aria-hidden />
                 </button>
                 {lastHost && <Link className="btn ghost block" href={`/host/${lastHost}`}>{t("Mở lại phòng") + " "}{lastHost}</Link>}

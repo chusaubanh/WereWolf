@@ -2,25 +2,14 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { api, base, noOverflow, openPage } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3000";
 const output = process.env.WEREWOLF_SPEC08_SCREENSHOTS;
 if (output) await mkdir(output, { recursive: true });
 
-async function api(token, body, code) {
-  const result = await fetch(`${base}/api/room${body ? "" : `?code=${code}&game=1`}`, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "x-token": token },
-    body: body && JSON.stringify(body),
-  });
-  const data = await result.json();
-  assert.ok(result.ok, JSON.stringify(data));
-  return data;
-}
-
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
 async function snapshot(page, name) {
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow in ${name}`);
+  assert.ok(await noOverflow(page), `Overflow in ${name}`);
   if (!output) return;
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.evaluate(async () => {
@@ -34,8 +23,7 @@ async function snapshot(page, name) {
 }
 
 try {
-  const collection = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
-  await collection.addInitScript(() => localStorage.setItem("masoi:language", "en"));
+  const collection = await openPage(browser, { width: 1440, height: 1000 }, { "masoi:language": "en" });
   await collection.goto(`${base}/decks`);
   await collection.getByRole("heading", { name: "Decks", exact: true }).waitFor();
   await snapshot(collection, "01-deck-collection-desktop");
@@ -52,19 +40,10 @@ try {
       tokens.push(token);
       await api(token, { action: "seat", code, name, seat: index + 1 });
     }
-    const host = await browser.newPage({ viewport: { width: 1440, height: 1060 }, reducedMotion: "reduce" });
-    await host.addInitScript(({ code, hostToken }) => {
-      localStorage.setItem("masoi:language", "en");
-      localStorage.setItem(`masoi:host:${code}`, hostToken);
-    }, { code, hostToken });
+    const host = await openPage(browser, { width: 1440, height: 1060 }, { "masoi:language": "en", [`masoi:host:${code}`]: hostToken });
     await host.goto(`${base}/host/${code}`);
     const spectators = await Promise.all(tokens.slice(0, 2).map(async (token, index) => {
-      const player = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
-      await player.addInitScript(({ token, name }) => {
-        localStorage.setItem("masoi:device", token);
-        localStorage.setItem("masoi:name", name);
-        localStorage.setItem("masoi:language", "en");
-      }, { token, name: guests[index] });
+      const player = await openPage(browser, { width: 390, height: 844 }, { "masoi:device": token, "masoi:name": guests[index], "masoi:language": "en" });
       await player.goto(`${base}/p/${code}`);
       await player.getByRole("heading", { name: "Waiting for the deal" }).waitFor();
       assert.equal(await player.getByRole("textbox").count(), 0);

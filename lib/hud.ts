@@ -1,5 +1,4 @@
 import type { GameState } from "./game.ts";
-import type { GuidedView } from "./guided.ts";
 import type { PublicGameState } from "./manual.ts";
 
 export type HudPhase = "lobby" | "night" | "day" | "finished";
@@ -21,32 +20,10 @@ export function toPlayerHudState(params: {
   gameNo: number;
   mySeat: number | null;
   publicState?: PublicGameState | null;
-  guided?: GuidedView;
 }): PublicHudState {
-  const { status, gameNo, mySeat, publicState, guided } = params;
+  const { status, gameNo, mySeat, publicState } = params;
   if (status === "lobby") {
     return { gameNo, publicRevision: 0, phase: "lobby" };
-  }
-  if (guided) {
-    const phase: HudPhase =
-      guided.stage === "finished"
-        ? "finished"
-        : guided.stage === "ready" || guided.stage === "night" || guided.stage === "settle"
-        ? "night"
-        : "day";
-    const myStatus =
-      mySeat != null && guided.dead.includes(mySeat)
-        ? "dead"
-        : mySeat != null
-        ? "alive"
-        : undefined;
-    return {
-      gameNo,
-      publicRevision: 0,
-      phase,
-      round: guided.day,
-      ...(myStatus ? { myStatus } : {}),
-    };
   }
   if (publicState) {
     const phase: HudPhase =
@@ -76,9 +53,8 @@ export function toHostHudState(params: {
   seatedCount: number;
   publicState?: PublicGameState | null;
   game?: GameState | null;
-  guidedStage?: string;
 }): PublicHudState {
-  const { status, gameNo, seatedCount, publicState, game, guidedStage } = params;
+  const { status, gameNo, seatedCount, publicState, game } = params;
   if (status === "lobby") {
     return { gameNo, publicRevision: 0, phase: "lobby" };
   }
@@ -98,7 +74,7 @@ export function toHostHudState(params: {
     const deadCount = Object.keys(game.dead).length;
     const total = seatedCount || deadCount;
     const phase: HudPhase =
-      guidedStage === "finished" || game.winner ? "finished" : game.phase.kind;
+      game.winner ? "finished" : game.phase.kind;
     return {
       gameNo,
       publicRevision: 0,

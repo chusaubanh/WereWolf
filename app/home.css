@@ -1,5 +1,14 @@
-/* Homepage only (SPEC-10 §4). Scoped to .home so the game theme, .btn and .card stay untouched. */
+/* Public site (home, info pages, support). Scoped to .site-home so the game theme, .btn and .card stay untouched. */
+.wrap:has(> .site-home) { width: 100%; padding: 0; }
 .site-home {
+  --landing-edge: clamp(20px, 7vw, 112px);
+  --action: #efc288;
+  --action-text: #22160e;
+  --action-hover: #ffd6a6;
+  --landing-ink: #fff3df;
+  --site-line: #dcb58b39; /* not --line: the game theme owns that name and .btn/.card read it */
+  color: var(--landing-ink);
+  background: var(--obsidian);
   --obsidian: #100E0C;
   --charcoal: #211A16;
   --gold: #B98C53;
@@ -8,7 +17,6 @@
   --mystic: #53405F;
   --accent: var(--gold);
   --serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
-  --landing-ground: var(--obsidian);
   --landing-muted: #d8c7ad;
 }
 
@@ -59,7 +67,6 @@
 .home-lede { margin: 14px 0 0; max-width: 46ch; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.55; text-shadow: 0 1px 12px #100E0C; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
 .home-actions .btn { min-height: 48px; padding-inline: 20px; }
-.home-actions .btn.primary { background: var(--parchment); border-color: var(--parchment); color: #1d140e; }
 .home-actions .btn.primary:hover:not(:disabled) { background: #f3e6c9; }
 .home-support { margin-top: 14px; font-size: .9rem; color: var(--landing-muted); }
 .home-mode { display: inline-flex; margin-top: 18px; border: 1px solid var(--gold); border-radius: 999px; overflow: hidden; }
@@ -68,12 +75,11 @@
   min-height: 44px; min-width: 88px; justify-content: center;
   border: 0; background: #100E0Ccc; color: var(--parchment); font: 600 .95rem var(--typeface); cursor: pointer;
 }
-.home-mode button[aria-pressed="true"] { background: var(--gold); color: #1d140e; }
 .home-mode button[aria-pressed="true"]::after { content: "✓"; }
 
 /* ---------- shared section anatomy ---------- */
-.home-section { padding: clamp(56px, 8vw, 112px) var(--landing-edge); border-top: 1px solid #b98c5340; }
-.home-section:nth-of-type(even) { background: var(--charcoal); }
+.home-band { padding: clamp(56px, 8vw, 112px) var(--landing-edge); border-top: 1px solid #b98c5340; }
+.home-band:nth-of-type(even) { background: var(--charcoal); }
 .home-head { margin-bottom: clamp(20px, 3vw, 36px); }
 .home-kicker { margin: 0 0 8px; color: var(--gold); font-size: .85rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .site-home h2, .site-home h3 { font-family: var(--serif); letter-spacing: -.01em; }
@@ -84,9 +90,44 @@
 .home-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 6vw, 88px); align-items: start; }
 .home-split-flip { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .deck-detail { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.landing-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--landing-muted);
+  font-size: .875rem;
+  text-underline-offset: 4px;
+}
+.landing-more:hover, .landing-more:focus-visible { color: var(--landing-ink); }
 .deck-detail > .landing-more { margin-top: 4px; }
+
+/* One parchment primary button for the hero, the final CTA and the support page. */
+.site-home :is(.home-actions, .support-actions) .btn.primary, .site-home :where(.home-final) .btn { background: var(--parchment); border-color: var(--parchment); color: #1d140e; }
+
+/* One gold "selected" state for every toggle group. */
+.home-mode button[aria-pressed="true"], .faction-tabs button[aria-pressed="true"], .tutorial-views button[aria-pressed="true"], .tutorial-steps button[aria-current="step"] {
+  background: var(--gold); border-color: var(--gold); color: #1d140e;
+}
+
+/* Photos and screenshots share one soft frame. */
+.landing-photo, .info-cover, .info-screenshot { display: block; width: 100%; height: auto; border: 1px solid var(--site-line); border-radius: 12px; }
+.landing-photo { aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; }
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 28px;
+  padding: 20px var(--landing-edge);
+  border-top: 1px solid var(--site-line);
+}
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--landing-muted); }
 .deck-detail .home-actions { margin-top: 18px; }
-.role-feature img, .deck-art { display: block; width: 100%; height: auto; border: 1px solid #b98c5366; border-radius: 6px; box-shadow: 0 18px 40px #000a; animation: home-in 300ms ease both; }
+.role-feature img, .deck-art, .pub-art img, .faction-body img { display: block; width: 100%; height: auto; border: 1px solid #b98c5366; border-radius: 6px; box-shadow: 0 18px 40px #000a; }
+.role-feature img, .deck-art, .faction-body img { animation: home-in 300ms ease both; }
 .deck-art { margin-bottom: 18px; aspect-ratio: 16 / 9; object-fit: cover; border-color: var(--accent); }
 @keyframes home-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -146,7 +187,7 @@
 .home-steps li { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--parchment); }
 .home-steps b { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border: 1px solid var(--gold); border-radius: 50%; color: var(--gold); }
 .home-final { display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center; background: radial-gradient(ellipse at 50% 0, #792D3255, transparent 70%), var(--obsidian) !important; }
-.home-final .btn { min-height: 52px; padding-inline: 28px; background: var(--parchment); border-color: var(--parchment); color: #1d140e; font-weight: 700; }
+.home-final .btn { min-height: 52px; padding-inline: 28px; font-weight: 700; }
 
 @media (max-width: 800px) {
   .home-split, .home-split-flip { grid-template-columns: minmax(0, 1fr); }

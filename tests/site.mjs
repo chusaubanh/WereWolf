@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { base, noOverflow } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000";
 const browser = await chromium.launch({
   executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE,
 });
 
 async function verifyLayout(page, width) {
   assert.equal(await page.locator("h1").count(), 1);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow at ${width}px`);
+  assert.ok(await noOverflow(page), `Overflow at ${width}px`);
 }
 
 try {

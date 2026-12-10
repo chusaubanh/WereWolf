@@ -2,24 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { prepareDeck } from "./deck-fixture.mjs";
+import { api as call, base, noOverflow, prepareDeck } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000";
 const output = process.env.WEREWOLF_DAY_SCREENSHOTS;
 const endOutput = process.env.WEREWOLF_END_SCREENSHOTS;
 for (const directory of [output, endOutput]) if (directory) await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
-
-async function call(token, request, code) {
-  const response = await fetch(`${base}/api/room${request ? "" : `?code=${code}&game=1`}`, {
-    method: request ? "POST" : "GET",
-    headers: { "content-type": "application/json", "x-token": token },
-    body: request && JSON.stringify(request),
-  });
-  const result = await response.json();
-  assert.ok(response.ok, JSON.stringify(result));
-  return result;
-}
 
 try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
@@ -54,7 +42,7 @@ try {
     const button = (name) => host.getByRole("button", { name, exact: true });
     const text = (page, name) => page.getByText(name, { exact: true }).first();
     const snap = async (page, name, directory = output) => {
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow: ${name} at ${viewport.width}px`);
+      assert.ok(await noOverflow(page), `Overflow: ${name} at ${viewport.width}px`);
       if (directory) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
         await page.screenshot({ fullPage: true, path: join(directory, `${viewport.width}-${name}.png`) });

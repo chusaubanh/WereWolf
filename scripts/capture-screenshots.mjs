@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { api, base, noOverflow, openPage } from "../tests/helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3000";
 const language = process.env.WEREWOLF_LANGUAGE ?? "en";
 assert.ok(["vi", "en"].includes(language), 'WEREWOLF_LANGUAGE must be "vi" or "en"');
 const s = (vi, en) => (language === "vi" ? vi : en); // pick the UI string for the chosen language
@@ -12,25 +12,9 @@ const desktop = { width: 1440, height: 1000 };
 const mobile = { width: 390, height: 844 };
 await mkdir(output, { recursive: true });
 
-async function api(token, body, code) {
-  const response = await fetch(`${base}/api/room${body ? "" : `?code=${code}&game=1`}`, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "x-token": token },
-    body: body && JSON.stringify(body),
-  });
-  const data = await response.json();
-  assert.ok(response.ok, JSON.stringify(data));
-  return data;
-}
-
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
 async function open(viewport, values = {}) {
-  const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
-  await page.addInitScript(({ entries, lang }) => {
-    localStorage.setItem("masoi:language", lang);
-    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
-  }, { entries: values, lang: language });
-  return page;
+  return openPage(browser, viewport, { "masoi:language": language, ...values });
 }
 
 async function capture(page, filename, fromTop = true) {
@@ -43,7 +27,7 @@ async function capture(page, filename, fromTop = true) {
     });
     await Promise.all(visible.map((image) => image.decode()));
   }, fromTop);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), filename);
+  assert.ok(await noOverflow(page), filename);
   await page.screenshot({ path: join(output, `${filename}.png`) });
 }
 

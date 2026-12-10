@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prepareDeck } from "./deck-fixture.mjs";
+import { base as defaultBase, prepareDeck } from "./helpers.mjs";
 
-const base = (process.argv[2] ?? process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+const base = process.argv[2]?.replace(/\/+$/, "") ?? defaultBase;
 let ready = false;
 for (let i = 0; i < 45 && !ready; i++) {
   try { await fetch(`${base}/api/room?code=TEST`, { signal: AbortSignal.timeout(5_000) }); ready = true; }
@@ -315,7 +315,12 @@ const freshDeal = { ...newRosterReview.data.review, opId: newRosterReview.data.r
 assert.equal((await hostDeck("deal", freshDeal)).status, 200);
 const dealtHost = (await deckRoom.read(deckRoom.hostToken)).data;
 assert.equal(dealtHost.manualV2, true);
-assert.equal(dealtHost.guided, undefined);
+assert.equal(dealtHost.legacyGuided, undefined);
+for (const action of ["guidedAnswer", "guidedNext"]) {
+  const old = await deckRoom.send(players[0].token, action, { gameNo: 1, turn: 1 });
+  assert.equal(old.status, 409);
+  assert.equal(old.data.error, "Ván này dùng chế độ cũ, hãy tạo ván mới.");
+}
 assert.equal((await hostDeck("updateDeck", { gameNo: 1, deckRevision: 1, config: deckConfig })).status, 409);
 assert.equal((await hostDeck("deal", freshDeal)).data.idempotent, true);
 assert.deepEqual((await deckRoom.read(deckRoom.hostToken)).data.room.roles, dealtHost.room.roles);

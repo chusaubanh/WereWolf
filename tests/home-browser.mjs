@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { base, noOverflow } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000";
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
-const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -102,6 +101,22 @@ try {
     assert.ok(await noOverflow(page), `Overflow at ${width}px`);
   }
   assert.deepEqual(errors, [], "no console errors");
+
+  // /play styles must not leak into the homepage after a client-side navigation (no full reload)
+  const heroBox = () => page.evaluate(() => {
+    const hero = document.querySelector(".home-hero"), content = document.querySelector(".home-hero-content");
+    return { pad: getComputedStyle(hero).padding, height: hero.getBoundingClientRect().height, contentPad: getComputedStyle(content).paddingLeft };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base);
+  await page.locator(".home-hero-content").waitFor();
+  const fresh = await heroBox();
+  await page.goto(base + "/play");
+  await page.locator(".entry-hero").waitFor();
+  await page.locator(".landing-nav").getByRole("link").first().click();
+  await page.waitForURL(base + "/");
+  await page.locator(".home-hero-content").waitFor();
+  assert.deepEqual(await heroBox(), fresh, "homepage hero is unchanged after navigating from /play");
 
   // reduced motion still shows the revealed card
   const calm = await browser.newPage({ reducedMotion: "reduce" });

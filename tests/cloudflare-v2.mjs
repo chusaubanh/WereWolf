@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prepareDeck } from "./deck-fixture.mjs";
+import { prepareDeck } from "./helpers.mjs";
 
 const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3267";
 const api = new URL("/api/room", base);

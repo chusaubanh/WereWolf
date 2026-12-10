@@ -3,22 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight } from "lucide-react";
+import { RoleCard } from "@/components/RoleCard";
+import { MoreLink } from "@/components/site/MoreLink";
+import { PlayActions } from "@/components/site/PlayActions";
 import { useTranslate } from "@/components/Language";
 import { TutorialStepper } from "@/components/TutorialStepper";
 import { DECK_COLLECTIONS, DECK_IDS, type DeckId } from "@/lib/deck-collections";
 import { searchable, translateEnglish } from "@/lib/translate";
 import { GENERAL_RULES, ROLES, ROLE_ORDER, TEAM_LABEL, roleArt, type RoleId, type Team } from "@/lib/roles";
-
-function PlayActions() {
-  const t = useTranslate();
-  return (
-    <div className="info-actions">
-      <Link className="btn primary" href="/play#host" scroll={false}>{t("Tạo phòng")} <ArrowRight size={17} aria-hidden="true" /></Link>
-      <Link className="btn" href="/play">{t("Tham gia phòng")}</Link>
-    </div>
-  );
-}
 
 const TEAMS: readonly Team[] = ["village", "wolf", "solo"];
 const FACTION_KEY: Record<Team, RoleId> = { village: "seer", wolf: "wolf", solo: "piper" };
@@ -48,7 +40,7 @@ function FactionExplorer() {
           <ul className="pub-chips">
             {reps.map((id) => <li key={id}><Link className="btn" href={`/roles/${id}`}>{t(ROLES[id].name)}</Link></li>)}
           </ul>
-          <Link className="landing-more" href={`/features?faction=${team}`}>{t("Xem tất cả nhân vật")} <ArrowRight size={17} aria-hidden="true" /></Link>
+          <MoreLink href={`/features?faction=${team}`}>{t("Xem tất cả nhân vật")}</MoreLink>
         </div>
       </div>
     </section>
@@ -86,16 +78,13 @@ export function AboutPage() {
         <h2 id="philosophy-title">{t("Điện thoại giữ bí mật, cái bàn giữ cuộc chơi")}</h2>
         <div className="info-reading">
           <p>{t("Mỗi thiết bị người chơi chỉ nhận vai của chính mình. Khi công bố kết quả, cả bàn thấy người bị loại. Quản trò có màn hình riêng để xem nguyên nhân và nhật ký.")}</p>
-          <Link className="landing-more" href="/how-to-play">{t("Đọc hướng dẫn đầy đủ")} <ArrowRight size={17} aria-hidden="true" /></Link>
+          <MoreLink href="/how-to-play">{t("Đọc hướng dẫn đầy đủ")}</MoreLink>
         </div>
-        <PlayActions />
+        <PlayActions className="info-actions" />
       </section>
     </article>
   );
 }
-
-const TEAM_VALUES = TEAMS as readonly string[];
-const roleCatalog = ROLE_ORDER;
 
 export function RolesPage() {
   const t = useTranslate();
@@ -109,7 +98,7 @@ export function RolesPage() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const f = params.get("faction") ?? "", d = params.get("deck") ?? "";
-    if (TEAM_VALUES.includes(f)) setFaction(f as Team);
+    if ((TEAMS as readonly string[]).includes(f)) setFaction(f as Team);
     if ((DECK_IDS as readonly string[]).includes(d)) setDeck(d as DeckId);
     ready.current = true;
   }, []);
@@ -122,7 +111,7 @@ export function RolesPage() {
   }, [faction, deck]);
 
   const query = searchable(search.trim());
-  const roles = roleCatalog.map((id) => ROLES[id]).filter((role) =>
+  const roles = ROLE_ORDER.map((id) => ROLES[id]).filter((role) =>
     (faction === "all" || role.team === faction) &&
     (deck === "all" || DECK_COLLECTIONS[deck].roles.includes(role.id)) &&
     searchable(`${role.name} ${translateEnglish(role.name)}`).includes(query),
@@ -167,14 +156,8 @@ export function RolesPage() {
       )}
       <ul className="role-library-grid">
         {roles.map((role, index) => (
-          <li key={role.id} className="role-library-card">
-            <Link href={`/roles/${role.id}`}>
-              <Image src={roleArt(role.id)} alt="" width={510} height={340} sizes="(max-width: 640px) 43vw, (max-width: 1024px) 30vw, 220px" quality={50}
-                {...(index < 4 ? { loading: "eager" as const, fetchPriority: index < 2 ? ("high" as const) : undefined } : {})} />
-              <span className={`tag ${role.team}`}>{t(TEAM_LABEL[role.team])}</span>
-              <h2>{t(role.name)}</h2>
-            </Link>
-          </li>
+          <RoleCard key={role.id} id={role.id} heading="h2" badge={<span className={`tag ${role.team}`}>{t(TEAM_LABEL[role.team])}</span>}
+            art={index < 4 ? { loading: "eager", fetchPriority: index < 2 ? "high" : undefined } : undefined} />
         ))}
       </ul>
     </article>
@@ -196,7 +179,7 @@ export function HowToPlayPage() {
       <header className="info-lead">
         <h1>{t("Hướng dẫn chơi WereWolf")}</h1>
         <p>{t("Chuẩn bị một điện thoại cho mỗi người chơi và một máy riêng cho quản trò. Bàn 3–20 người có thể bắt đầu, luật chuẩn phù hợp từ 5 người.")}</p>
-        <PlayActions />
+        <PlayActions className="info-actions" />
       </header>
       <TutorialStepper />
       <h2 className="guide-heading" id="full-guide">{t("Hướng dẫn đầy đủ")}</h2>

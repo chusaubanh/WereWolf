@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { base, noOverflow } from "./helpers.mjs";
 
-const base = process.env.WEREWOLF_TEST_URL ?? "http://localhost:3000";
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
 const problems = [];
 const watch = (page) => {
@@ -16,7 +16,6 @@ const mainText = (page) => page.evaluate(() => {
   copy.querySelectorAll("[lang=vi]").forEach((n) => n.remove());
   return copy.innerText;
 });
-const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 try {
   // ---- HTTP sweep: every role and deck from the sitemap, plus 404s ----

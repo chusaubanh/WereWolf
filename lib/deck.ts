@@ -1,5 +1,4 @@
 import { checkWinner, newGame, type Roles } from "./game.ts";
-import { GUIDED_ROLES } from "./guided.ts";
 import { DECK_COLLECTIONS, inferDeckId, type DeckId, type RulesetId } from "./deck-collections.ts";
 import { doubleFaceComposition } from "./double-face.ts";
 import {
@@ -85,7 +84,6 @@ export function readDeckConfig(value: unknown): DeckConfig | null {
   return { composition, mode, discussionMinutes, ...(typeof presetId === "string" && { presetId }) };
 }
 
-export const supportsGuided = (id: RoleId) => GUIDED_ROLES.includes(id);
 
 export function validateDeck(config: DeckConfig, expectedCards: number) {
   const counts = config.composition;
@@ -101,13 +99,8 @@ export function validateDeck(config: DeckConfig, expectedCards: number) {
   }
   const issues = compositionIssues(counts, expectedCards);
   const selected = ROLE_ORDER.filter((id) => (counts[id] ?? 0) > 0);
-  if (config.mode === "guided") {
-    const roleIds = selected.filter((id) => !supportsGuided(id));
-    if (roleIds.length) issues.push({ code: "guided_incompatible", severity: "error", message: "Các vai này cần chế độ Quản trò điều hành trực tiếp.", roleIds });
-  } else {
-    const roleIds = selected.filter((id) => !ROLES[id].auto);
-    if (roleIds.length) issues.push({ code: "host_action", severity: "warning", message: "Quản trò cần tự xử lý luật của các vai sau.", roleIds });
-  }
+  const roleIds = selected.filter((id) => !ROLES[id].auto);
+  if (roleIds.length) issues.push({ code: "host_action", severity: "warning", message: "Quản trò cần tự xử lý luật của các vai sau.", roleIds });
   if (!issues.some((issue) => issue.severity === "error")) {
     const roles: Roles = {};
     let seat = 1;

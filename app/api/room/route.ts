@@ -5,7 +5,6 @@ import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/
 import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
 import { dealDoubleFace, doubleFaceAbilities, doubleFaceFaction } from "@/lib/double-face";
 import { applyConsoleCommand, manualConsole, parseConsoleCommand } from "@/lib/manual-console";
-import { guidedAnswer, guidedPublic, nextGuided, tickGuided, type Guided } from "@/lib/guided";
 import {
   applyManualOverride,
   commitManualNight,
@@ -40,7 +39,7 @@ interface Room {
   seats: Record<string, Seat>;
   game: GameState | null;
   gameRevision: number;
-  guided?: Guided;
+  guided?: unknown; // legacy rooms only: detected, never read
   manualV2?: boolean;
   manualDraft?: ManualNightDraft | null;
   dayDraft?: DayDraft;
@@ -62,6 +61,7 @@ const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const reviewSecret = process.env.WEREWOLF_V2_SECRET ?? process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN ?? randomUUID();
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
+const LEGACY_GUIDED = "Ván này dùng chế độ cũ, hãy tạo ván mới.";
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const cleanCode = (value: unknown) => {
   const code = typeof value === "string" ? value.trim().toUpperCase() : "";
@@ -93,17 +93,9 @@ export async function GET(req: NextRequest) {
     if (!code) return fail("Mã phòng gồm 4 ký tự.");
     const key = roomKey(code);
     const store = kv();
-    let current: Room | undefined;
-    for (let attempt = 0; attempt < MAX_PLAYERS; attempt++) {
-      const raw = await store.read(key);
-      if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
-      const candidate = await loadRoom(raw, key);
-      if (!advanceClock(candidate, Date.now()) || await store.compareAndSet(key, raw, JSON.stringify(candidate), true)) {
-        current = candidate;
-        break;
-      }
-    }
-    if (!current) return fail("Phòng vừa thay đổi. Vui lòng thử lại.", 409);
+    const raw = await store.read(key);
+    if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
+    const current = await loadRoom(raw, key);
     const {
       seats, game, hostToken, gameRevision, guided, manualV2, manualDraft, dayDraft,
       dayReceipts: _dayReceipts, manualReceipts: _manualReceipts, publicState, lastOp: _lastOp, story, finished,
@@ -134,7 +126,7 @@ export async function GET(req: NextRequest) {
         seats: names,
         game: withGame ? game : undefined,
         gameRevision,
-        guided: withGame ? guided : undefined,
+        legacyGuided: guided ? true : undefined,
         manualV2: Boolean(manualV2),
         manualDraft: withGame ? manualDraft ?? null : undefined,
         nightConsole: withGame && game && room.roles && manualDraft && game.phase.kind === "night" ? manualConsole(game, room.roles, manualDraft) : undefined,
@@ -171,7 +163,7 @@ export async function GET(req: NextRequest) {
       myName: mine?.[1].name ?? null,
       ...(room.status === "lobby" && mine && { lobbySettings: publicLobbySettings(current) }),
       realtimeUrl,
-      guided: guided && game && room.roles ? guidedPublic(guided, game, room.roles, mySeat, names, serverNow) : undefined,
+      legacyGuided: guided ? true : undefined,
       publicState: manualV2 && room.status === "dealt" ? playerPublicState(publicState, game) : undefined,
       finished: mine && mySeat !== null && room.roles?.[String(mySeat)] ? recap() : undefined,
       myRole: room.status === "dealt" && mine && !doubleFace ? resolvePlayerRole(room.roles ?? null, game, mySeat) : null,
@@ -224,13 +216,11 @@ export async function POST(req: NextRequest) {
       const raw = await store.read(key);
       if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
-      const now = Date.now();
-      const clockAdvanced = advanceClock(room, now);
-      const result = mutate(room, body, token, now);
+      const result = mutate(room, body, token);
       if (result instanceof NextResponse) return result;
       const { _notify, _readOnly, ...payload } = result as Record<string, unknown> & { _notify?: boolean; _readOnly?: boolean };
-      if (_readOnly && !clockAdvanced) return json({ ok: true, ...payload });
-      const notify = clockAdvanced || Boolean(_notify) || ["seat", "leave", "config", "deal", "reset", "guidedNext"].includes(String(body.action));
+      if (_readOnly) return json({ ok: true, ...payload });
+      const notify = Boolean(_notify) || ["seat", "leave", "config", "deal", "reset"].includes(String(body.action));
       if (await store.compareAndSet(key, raw, JSON.stringify(room), notify)) return json({ ok: true, ...payload });
     }
     return fail("Phòng vừa thay đổi. Vui lòng thử lại.", 409);
@@ -294,20 +284,8 @@ function playerPublicState(snapshot: PublicGameState | null | undefined, game: G
   return { ...publicFields, announcement: publicAnnouncement, status: "playing" };
 }
 
-function advanceClock(room: Room, now: number) {
-  if (!room.guided || !room.game || !room.roles || room.guided.deadline == null || room.guided.deadline > now) return false;
-  room.game = tickGuided(room.guided, room.game, room.roles, now);
-  return true;
-}
-
-function mutate(room: Room, body: Record<string, unknown>, token: string, now: number) {
-  if (body.action === "guidedAnswer") {
-    if (!room.guided || !room.game || !room.roles || body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
-    const player = Object.entries(room.seats).find(([, seat]) => seat.token === token && token !== "");
-    if (!player) return fail("Bạn chưa có ghế trong ván này.", 403);
-    const error = guidedAnswer(room.guided, room.game, room.roles, Number(player[0]), body.turn, body.targets, body.save);
-    return error ? fail(error, 409) : {};
-  }
+function mutate(room: Room, body: Record<string, unknown>, token: string) {
+  if (body.action === "guidedAnswer" || body.action === "guidedNext") return fail(LEGACY_GUIDED, 409);
 
   if (body.action === "seat" || body.action === "leave") {
     if (!token || token.length > 128) return fail("Mã thiết bị không hợp lệ.");
@@ -455,14 +433,6 @@ function mutate(room: Room, body: Record<string, unknown>, token: string, now: n
       delete room.publicState;
       delete room.lastOp;
       return { _notify: true };
-    }
-    case "guidedNext": {
-      if (!room.guided || !room.game || !room.roles || body.gameNo !== room.gameNo || body.turn !== room.guided.turn)
-        return fail("Lượt chơi vừa thay đổi.", 409);
-      const next = nextGuided(room.guided, room.game, room.roles, now);
-      if (!next) return fail("Hãy chờ đồng hồ kết thúc.", 409);
-      room.game = next;
-      return {};
     }
     case "saveGame": {
       if (room.guided || room.manualV2) return fail("Ván này được điều khiển trên máy chủ.", 409);

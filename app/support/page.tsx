@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Download, Gamepad2, MessageSquare } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/SiteNav";
-import "../landing.css";
 import "../home.css";
 import { useTranslate } from "@/components/Language";
 import "./support.css";
@@ -12,7 +11,7 @@ export default function SupportPage() {
   const t = useTranslate();
 
   return (
-    <div className="landing site-home">
+    <div className="site-home">
       <SiteNav />
       <section className="support-page" aria-labelledby="support-title">
         <div className="support-copy">

@@ -4,7 +4,6 @@ import { DECK_COLLECTIONS, DECK_IDS } from "../lib/deck-collections.ts";
 import { dealDoubleFace, doubleFaceComposition } from "../lib/double-face.ts";
 import { checkWinner, hang, hasRolePower, isAlive, kill, newGame, seerSeesWolf, type GameState, type Roles } from "../lib/game.ts";
 import { dayVoters, parseDayDecision, resolveDayDecision, reviewDayAction } from "../lib/manual-day.ts";
-import { GUIDED_ROLES } from "../lib/guided.ts";
 import { MAX_PLAYERS, MIN_ROOM_PLAYERS, PRESETS, ROLE_ORDER, type Composition } from "../lib/roles.ts";
 
 const config = (composition: Composition, mode: DeckConfig["mode"] = "manual"): DeckConfig =>
@@ -15,8 +14,6 @@ for (const preset of PRESETS) {
   for (let n = MIN_ROOM_PLAYERS; n <= MAX_PLAYERS; n++) {
     const composition = preset.make(n);
     assert.equal(issues(composition, n).some((issue) => issue.severity === "error"), false, `${preset.id} · ${n}`);
-    const unsupported = ROLE_ORDER.some((id) => composition[id] && !GUIDED_ROLES.includes(id));
-    assert.equal(issues(composition, n, "guided").some((issue) => issue.code === "guided_incompatible"), unsupported);
   }
 }
 
@@ -84,4 +81,4 @@ assert.deepEqual(resolveDayDecision(day, roles, tally), { seat: 7, scapegoatVote
 const tied = reviewDayAction("day", day, roles, 7, {}, 1, 1, true, false, [3, 5]);
 assert.equal(tied.review?.deaths[0], 7);
 assert.deepEqual(dayVoters({ ...tied.game!, phase: { kind: "day", n: 2 } }, roles), [3, 5]);
-console.log("PASS deck unit tests: five presets across all playable sizes, Guided compatibility, invalid inputs, balance warnings, and explicit sizing");
+console.log("PASS deck unit tests: five presets across all playable sizes, invalid inputs, balance warnings, and explicit sizing");

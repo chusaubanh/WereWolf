@@ -1,9 +1,9 @@
-.wrap:has(> .home) {
+.wrap:has(> .entry-page) {
   width: 100%;
   padding: 0;
 }
 
-.home {
+.entry-page {
   --entry-edge: clamp(18px, 6vw, 128px);
   --bg: #0b0d0b;
   --panel2: #24231b;
@@ -26,7 +26,7 @@
   background: var(--bg);
 }
 
-.home-scene {
+.entry-scene {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -37,7 +37,7 @@
     #151b14 url("/forest-moon.webp") 48% 28% / cover no-repeat;
 }
 
-.home-hero {
+.entry-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(310px, 38vw, 420px);
   align-items: center;
@@ -46,7 +46,7 @@
   padding: clamp(26px, 6vh, 72px) var(--entry-edge) max(clamp(35px, 8vh, 112px), env(safe-area-inset-bottom));
 }
 
-.home-intro {
+.entry-intro {
   container-type: inline-size;
   align-self: end;
   min-width: 0;
@@ -58,22 +58,22 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.home-intro h1 {
+.entry-intro h1 {
   color: #f5d8b3;
   font: 800 clamp(2.1rem, 14cqi, 7.5rem)/.99 var(--heading);
   letter-spacing: .025em;
   text-wrap: nowrap;
   text-shadow: 0 3px 24px #0c0907;
 }
-.home-intro .blood-moon-lockup { margin-inline: 0; }
+.entry-intro .blood-moon-lockup { margin-inline: 0; }
 
-.home-intro p {
+.entry-intro p {
   color: #f6e3ca;
   font: 550 clamp(1rem, 1.85vw, 1.65rem)/1.4 var(--heading);
   text-shadow: 0 2px 12px #0c0907;
   margin-top: 12px;
 }
-.home-intro p::before {
+.entry-intro p::before {
   content: "";
   display: block;
   width: min(120px, 36%);
@@ -81,31 +81,31 @@
   margin-bottom: 12px;
   background: linear-gradient(90deg, #f2c68c, #f2c68c00);
 }
-.home-content { width: 100%; min-width: 0; }
-.home-content .entry-tabs {
+.entry-content { width: 100%; min-width: 0; }
+.entry-content .entry-tabs {
   background: #12140fdb;
   border-color: #756044;
 }
-.home-content .entry-tabs button[data-state=active] {
+.entry-content .entry-tabs button[data-state=active] {
   background: #372b1b;
   color: #ffe0b6;
   border-color: #9b7954;
 }
-.home-action { display: grid; gap: 11px; padding-top: clamp(19px, 3vw, 28px); }
-.home-action h2 { font-size: clamp(1.75rem, 3vw, 2.65rem); letter-spacing: -.025em; }
-.home-action label { font-size: .88rem; font-weight: 600; margin-top: 3px; }
+.entry-action { display: grid; gap: 11px; padding-top: clamp(19px, 3vw, 28px); }
+.entry-action h2 { font-size: clamp(1.75rem, 3vw, 2.65rem); letter-spacing: -.025em; }
+.entry-action label { font-size: .88rem; font-weight: 600; margin-top: 3px; }
 .entry-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .entry-seats { padding-block: 12px; border-block: 1px solid var(--line); }
 .code-input { text-transform: uppercase; letter-spacing: .22em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .code-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; }
-.home-primary {
+.entry-primary {
   position: relative;
   overflow: hidden;
   margin-top: 4px;
   justify-content: space-between;
   min-height: 51px;
 }
-.home-primary::after {
+.entry-primary::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -117,14 +117,14 @@
 @keyframes action-sheen { to { transform: translateX(100%); } }
 
 @media (max-width: 760px) {
-  .home { --entry-edge: clamp(16px, 5vw, 44px); }
-  .home-scene {
+  .entry-page { --entry-edge: clamp(16px, 5vw, 44px); }
+  .entry-scene {
     background:
       linear-gradient(180deg, #090b0a25 0, #090b0a10 120px, #090b0a94 305px, #090b0af8 470px, #090b0a 580px),
       radial-gradient(ellipse 100% 270px at 58% 100px, #862b2bcc, #68232347 64%, transparent),
       #090b0a url("/forest-moon.webp") 52% top / auto clamp(465px, 100vw, 625px) no-repeat;
   }
-  .home-hero {
+  .entry-hero {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     justify-items: center;
@@ -132,7 +132,7 @@
     padding-top: 0;
     padding-bottom: max(30px, env(safe-area-inset-bottom));
   }
-  .home-intro {
+  .entry-intro {
     display: grid;
     align-content: end;
     justify-items: center;
@@ -140,7 +140,7 @@
     min-height: clamp(204px, 37svh, 340px);
     text-align: center;
   }
-  .home-intro p { margin-top: 8px; }
-  .home-intro p::before { margin-inline: auto; background: linear-gradient(90deg, transparent, #f2c68c, transparent); }
-  .home-content { max-width: 460px; }
+  .entry-intro p { margin-top: 8px; }
+  .entry-intro p::before { margin-inline: auto; background: linear-gradient(90deg, transparent, #f2c68c, transparent); }
+  .entry-content { max-width: 460px; }
 }

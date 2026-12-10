@@ -5,11 +5,9 @@ import { KeyRound } from "lucide-react";
 import { useParams } from "next/navigation";
 import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
-import { GuidedPlayer } from "@/components/GuidedRoom";
 import { GameHud, GameShell } from "@/components/GameHud";
 import { FinishedGame } from "@/components/FinishedGame";
 import type { FinishedGameSnapshot } from "@/lib/recap";
-import type { GuidedView } from "@/lib/guided";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
 import { api, deviceToken, safeGet, safeSet, usePoll } from "@/lib/client";
@@ -31,7 +29,7 @@ interface PlayerState {
   ghostClue?: string;
   banished?: true;
   silenced?: true;
-  guided?: GuidedView;
+  legacyGuided?: true;
   publicState?: PublicGameState | null;
   finished?: FinishedGameSnapshot;
   realtimeUrl?: string;
@@ -85,8 +83,8 @@ export default function PlayerPage() {
   }, [load]);
 
   const interval = !token || !named || fatal ? null
-    : st?.guided && st.guided.stage !== "finished" ? 1500 : st?.status === "dealt" ? 15000 : 2000;
-  usePoll(load, interval, st?.guided, interval == null ? undefined : st?.realtimeUrl);
+    : st?.status === "dealt" ? 15000 : 2000;
+  usePoll(load, interval, undefined, interval == null ? undefined : st?.realtimeUrl);
 
   async function pick(seat: number) {
     if (!name.trim()) return setErr("Nhập tên trước rồi chọn ghế nhé.");
@@ -118,23 +116,9 @@ export default function PlayerPage() {
     }
   }
 
-  async function answer(turn: number, targets: number[], save: boolean) {
-    if (!st) return false;
-    setErr("");
-    try {
-      await api("POST", token, { action: "guidedAnswer", code, gameNo: st.gameNo, turn, targets, save });
-      await load();
-      return true;
-    } catch (error) {
-      setErr((error as Error).message);
-      await load();
-      return false;
-    }
-  }
-
   if (named === false) return <div className="player-view">
     <SiteNav roomContext={t(`Phòng ${code}`)} />
-    <form className="card stack guided-field paper" onSubmit={(event) => {
+    <form className="card stack name-field paper" onSubmit={(event) => {
       event.preventDefault();
       const clean = name.trim();
       if (!clean) return setErr("Nhập tên để mọi người nhận ra bạn.");
@@ -174,7 +158,6 @@ export default function PlayerPage() {
     gameNo: st.gameNo,
     mySeat: st.mySeat,
     publicState: st.publicState,
-    guided: st.guided,
   });
 
   return (
@@ -188,7 +171,7 @@ export default function PlayerPage() {
       />
 
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
-      {dealt && st.guided && <GuidedPlayer view={st.guided} seats={st.seats} mySeat={st.mySeat} answer={answer} />}
+      {st.legacyGuided && <div className="error notice" role="alert">{t("Ván này dùng chế độ cũ, hãy tạo ván mới.")}</div>}
       {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
       {!ended && st.ghostClue && <div className="notice card">{t("Manh mối của Hồn ma")} · <strong>{st.ghostClue}</strong></div>}
       {!ended && st.banished && <div className="notice warn">{t("Bạn tạm rời làng trong ngày này.")}</div>}
@@ -201,14 +184,9 @@ export default function PlayerPage() {
         </section>
       )}
       {!ended && dealt && st.myRole && st.mySeat != null && (
-        st.guided && st.guided.stage !== "ready" ? (
-          <details className="card">
-            <summary>{t("Xem lại thẻ vai")}</summary>
-            <RoleCard key={`${code}-${st.gameNo}-${st.myRole}-${st.myFaction}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} faction={st.myFaction} />
-          </details>
-        ) : (
+        (
           <div className="stack" style={st.publicState?.deadSeats.includes(st.mySeat) ? { filter: "saturate(0.5)", opacity: 0.88 } : undefined}>
-            {!st.guided && st.publicState && (
+            {st.publicState && (
               <MortalStatusBanner pub={st.publicState} mySeat={st.mySeat} seats={st.seats} />
             )}
             <RoleCard key={`${code}-${st.gameNo}-${st.myRole}-${st.myFaction}`} role={st.myRole} seat={st.mySeat} gameNo={st.gameNo} faction={st.myFaction} />
@@ -243,7 +221,7 @@ export default function PlayerPage() {
         </div>
       )}
 
-      {!ended && dealt && !st.myRole && !st.myHand && !st.guided && (
+      {!ended && dealt && !st.myRole && !st.myHand && (
         <div className="card center">
           <h1>{t("Ván đang diễn ra")}</h1>
           <p className="muted">{t("Bạn chưa có ghế trong ván này. Chờ quản trò mở ván mới nhé.")}</p>

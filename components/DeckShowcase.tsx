@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { RoleCard } from "@/components/RoleCard";
 import { ArrowRight } from "lucide-react";
 import { useTranslate } from "@/components/Language";
-import { DeckExplorer } from "@/components/home/HomeSections";
+import { Crumbs } from "@/components/site/Crumbs";
+import { DeckExplorer } from "@/components/site/DeckExplorer";
+import { MoreLink } from "@/components/site/MoreLink";
 import { DECK_COLLECTIONS, type DeckId } from "@/lib/deck-collections";
-import { PRESETS, ROLES, roleArt } from "@/lib/roles";
+import { PRESETS } from "@/lib/roles";
+import { WIDE_ART_SIZES } from "@/lib/site";
 
 export function DecksPage() {
   const t = useTranslate();
@@ -26,11 +30,9 @@ export function DeckDetail({ id }: { id: DeckId }) {
   const classic = DECK_COLLECTIONS.classic.roles;
   const presets = deck.presets.map((presetId) => PRESETS.find((preset) => preset.id === presetId)).filter((preset) => !!preset);
   return <article className="info-page pub-detail" data-deck={id}>
-    <nav className="pub-crumbs" aria-label={t("Đường dẫn")}>
-      <Link href="/decks">{t("Bộ bài")}</Link><span aria-hidden="true">/</span><span aria-current="page">{t(deck.name)}</span>
-    </nav>
+    <Crumbs href="/decks" parent={t("Bộ bài")} current={t(deck.name)} />
     <div className="pub-hero">
-      <Image className="deck-art" src={deck.artwork} width={1408} height={792} sizes="(max-width: 800px) 100vw, 55vw" quality={60} preload alt={t(deck.name)} />
+      <Image className="deck-art" src={deck.artwork} width={1408} height={792} sizes={WIDE_ART_SIZES} quality={60} preload alt={t(deck.name)} />
       <div className="pub-hero-copy">
         <h1>{t(deck.name)}</h1>
         <p className="home-faction">{t("Có thể chơi trong sảnh quản trò")}</p>
@@ -54,13 +56,7 @@ export function DeckDetail({ id }: { id: DeckId }) {
     <section className="pub-section" aria-labelledby="deck-roles">
       <h2 id="deck-roles">{t("Nhân vật trong bộ bài")} · {deck.roles.length}</h2>
       <ul className="role-library-grid">
-        {deck.roles.map((role) => <li key={role} className="role-library-card">
-          <Link href={`/roles/${role}`}>
-            <Image src={roleArt(role)} width={510} height={340} sizes="(max-width: 640px) 43vw, (max-width: 1024px) 30vw, 220px" quality={50} alt="" />
-            {id !== "classic" && !classic.includes(role) && <span className="tag">{t("Vai mở rộng")}</span>}
-            <strong>{t(ROLES[role].name)}</strong>
-          </Link>
-        </li>)}
+        {deck.roles.map((role) => <RoleCard key={role} id={role} badge={id !== "classic" && !classic.includes(role) ? <span className="tag">{t("Vai mở rộng")}</span> : null} />)}
       </ul>
     </section>
     {presets.length > 0 && <section className="pub-section" aria-labelledby="deck-presets">
@@ -70,17 +66,8 @@ export function DeckDetail({ id }: { id: DeckId }) {
       </ul>
     </section>}
     <div className="pub-more">
-      <Link className="landing-more" href="/decks">{t("Xem tất cả")} <ArrowRight size={17} aria-hidden="true" /></Link>
-      <Link className="landing-more" href="/how-to-play">{t("Đọc hướng dẫn đầy đủ")} <ArrowRight size={17} aria-hidden="true" /></Link>
+      <MoreLink href="/decks">{t("Xem tất cả")}</MoreLink>
+      <MoreLink href="/how-to-play">{t("Đọc hướng dẫn đầy đủ")}</MoreLink>
     </div>
-  </article>;
-}
-
-export function NotFoundBack({ href, title, back }: { href: string; title: string; back: string }) {
-  const t = useTranslate();
-  return <article className="info-page pub-missing">
-    <h1>{t(title)}</h1>
-    <p>{t("Đường dẫn này không có trong thư viện của WereWolf.")}</p>
-    <Link className="btn primary" href={href}>{t(back)}</Link>
   </article>;
 }

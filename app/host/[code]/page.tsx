@@ -7,12 +7,10 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, ClipboardList, Copy, Moon, Sun, UsersRound } from "lucide-react";
 import { SeatTable } from "@/components/SeatTable";
 import { SiteNav } from "@/components/SiteNav";
-import { GuidedHost } from "@/components/GuidedRoom";
 import { GameHud, GameShell } from "@/components/GameHud";
 import { ManualHost } from "@/components/ManualHost";
 import { FinishedGame } from "@/components/FinishedGame";
 import { DeckBuilder } from "@/components/DeckBuilder";
-import type { Guided } from "@/lib/guided";
 import { toHostHudState } from "@/lib/hud";
 import type { DayDecision, DayDraft, DayReview } from "@/lib/manual-day";
 import type { FinishedGameSnapshot } from "@/lib/recap";
@@ -82,7 +80,7 @@ export default function HostPage() {
   const [room, setRoom] = useState<RoomMeta | null>(null);
   const [seats, setSeats] = useState<Seats>({});
   const [game, setGame] = useState<Game | null>(null);
-  const [guided, setGuided] = useState<{ state: Guided; serverNow: number } | null>(null);
+  const [legacyGuided, setLegacyGuided] = useState(false);
   const [manualV2, setManualV2] = useState(false);
   const [manualDraft, setManualDraft] = useState<ManualNightDraft | null>(null);
   const [nightConsole, setNightConsole] = useState<ConsoleProjection | null>(null);
@@ -145,7 +143,7 @@ export default function HostPage() {
           seats: Seats;
           game: Game | null;
           gameRevision: number;
-          guided?: Guided;
+          legacyGuided?: true;
           manualV2?: boolean;
           manualDraft?: ManualNightDraft | null;
           nightConsole?: ConsoleProjection;
@@ -167,7 +165,7 @@ export default function HostPage() {
         setRoom(r.room);
         setSeats(r.seats);
         setRealtimeUrl(r.realtimeUrl);
-        setGuided(r.guided ? { state: r.guided, serverNow: r.serverNow } : null);
+        setLegacyGuided(Boolean(r.legacyGuided));
         setManualV2(Boolean(r.manualV2));
         setNightConsole(r.nightConsole ?? null);
         setNightReview(r.nightReview ?? null);
@@ -181,10 +179,10 @@ export default function HostPage() {
           setGame(normalize(r.game));
           setManualDraft(r.manualDraft ?? null);
           setSaveStatus("saved");
-        } else if (r.guided && r.game) {
+        } else if (r.legacyGuided) {
           progress.current = null;
           setManualDraft(null);
-          setGame(r.game);
+          setGame(null);
         } else if (r.room.status === "lobby") {
           progress.current = null;
           setManualDraft(null);
@@ -222,10 +220,8 @@ export default function HostPage() {
     void load();
   }, [load]);
 
-  const pollMs = !token || fatal ? null : guided && guided.state.stage !== "finished" ? 1500 : room?.status === "lobby" || manualV2 ? 2500 : null;
-  usePoll(load, pollMs, guided ? {
-    stage: guided.state.stage, deadline: guided.state.deadline, serverNow: guided.serverNow,
-  } : undefined, token && !fatal ? realtimeUrl : undefined, guided?.state.stage === "task" || guided?.state.stage === "vote");
+  const pollMs = !token || fatal ? null : room?.status === "lobby" || manualV2 ? 2500 : null;
+  usePoll(load, pollMs, undefined, token && !fatal ? realtimeUrl : undefined);
 
   const update: Update = useCallback((fn) => {
     const current = progress.current;
@@ -471,7 +467,6 @@ export default function HostPage() {
     seatedCount: Object.keys(seats).length,
     publicState,
     game,
-    guidedStage: guided?.state.stage,
   });
 
   const connState =
@@ -506,7 +501,7 @@ export default function HostPage() {
           {t(err)}
         </div>
       )}
-      {room.status === "dealt" && !guided && !manualV2 && (
+      {room.status === "dealt" && !legacyGuided && !manualV2 && (
         <div className="sync-status" role="status">
           {saveStatus === "saving" ? t("Đang lưu ván…") : saveStatus === "saved" ? t("Đã lưu ván") : t("Thay đổi đang lưu trên máy này")}
           {saveStatus === "error" && <button type="button" className="btn ghost sm" onClick={() => void save()}>{t("Thử lưu lại")}</button>}
@@ -519,9 +514,11 @@ export default function HostPage() {
       )}
       {room.status === "lobby" ? (
         <Lobby room={room} seats={seats} act={act} deckRequest={deckRequest} />
-      ) : guided && game && room.roles ? (
-        <GuidedHost key={room.gameNo} state={guided.state} serverNow={guided.serverNow} game={game} seats={seats} roles={room.roles}
-          next={(turn) => act({ action: "guidedNext", turn })} reset={() => void reset()} />
+      ) : legacyGuided ? (
+        <section className="card stack" role="alert">
+          <p>{t("Ván này dùng chế độ cũ, hãy tạo ván mới.")}</p>
+          <button type="button" className="btn primary" onClick={() => void reset()}>{t("Chơi ván mới")}</button>
+        </section>
       ) : manualV2 && finished?.gameNo === room.gameNo && publicState?.status === "finished" ? (
         <FinishedGame key={`finished-${room.gameNo}`} snapshot={finished}>
           <button type="button" className="btn primary" disabled={manualBusy} onClick={() => void rematch()}>{t("Chơi ván mới")}</button>

@@ -8,14 +8,7 @@ import { ForgedBrand, ForgedFrame } from "@/components/ForgedBrand";
 import { LanguageSwitch, useTranslate } from "@/components/Language";
 import { BrandLink } from "@/components/SeatTable";
 import { WolfHowl } from "@/components/WolfHowl";
-
-export const siteLinks = [
-  ["/about", "Thế giới"],
-  ["/decks", "Bộ bài"],
-  ["/features", "Nhân vật"],
-  ["/how-to-play", "Hướng dẫn"],
-  ["/support", "Ủng hộ"],
-] as const;
+import { siteLinks } from "@/lib/site";
 
 // Parent-route highlight; /roles/[id] belongs to the Characters tab.
 const isActive = (path: string, href: string) => {
