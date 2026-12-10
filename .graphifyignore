@@ -1,0 +1,8 @@
+# graphify: skip binary assets and generated output
+*.png
+*.jpg
+*.webp
+*.svg
+*.mp3
+public/fonts/
+graphify-out/

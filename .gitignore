@@ -14,3 +14,6 @@ next-env.d.ts
 /screenshots/spec10/
 *.rar
 *.zip
+
+# graphify output (regenerable)
+/graphify-out/
