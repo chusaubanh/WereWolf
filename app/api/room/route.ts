@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, randomInt, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { kv } from "@/lib/store";
 import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/roles";
 import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
@@ -58,7 +58,26 @@ interface Room {
 }
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const reviewSecret = process.env.WEREWOLF_V2_SECRET ?? process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN ?? randomUUID();
+// Stable across serverless instances: never a per-process random value.
+const reviewSecret = () => {
+  const secret = process.env.WEREWOLF_V2_SECRET ?? process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") throw new Error("Missing review secret");
+  return "werewolf-dev-review-secret";
+};
+const MAX_BODY = 262_144;
+const MAX_COMMAND = 32_768;
+const validToken = (value: string) => /^[A-Za-z0-9_-]{0,128}$/.test(value);
+function isHost(room: Room, token: string) {
+  const a = Buffer.from(token);
+  const b = Buffer.from(room.hostToken ?? "");
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+// Explicit allowlist: a new Room field never reaches the host by accident.
+const hostRoomView = (room: Room, lobbyDeck?: LobbyDeck) => ({
+  code: room.code, seatCount: room.seatCount, status: room.status, roles: room.roles, gameNo: room.gameNo,
+  createdAt: room.createdAt, lastSettings: room.lastSettings, ...(lobbyDeck && { lobbyDeck }),
+});
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const LEGACY_GUIDED = "Ván này dùng chế độ cũ, hãy tạo ván mới.";
@@ -89,6 +108,8 @@ async function loadRoom(raw: string, key: string): Promise<Room> {
 
 export async function GET(req: NextRequest) {
   try {
+    const token = req.headers.get("x-token") ?? "";
+    if (!validToken(token)) return fail("Mã thiết bị không hợp lệ.");
     const code = cleanCode(req.nextUrl.searchParams.get("code"));
     if (!code) return fail("Mã phòng gồm 4 ký tự.");
     const key = roomKey(code);
@@ -96,14 +117,9 @@ export async function GET(req: NextRequest) {
     const raw = await store.read(key);
     if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
     const current = await loadRoom(raw, key);
-    const {
-      seats, game, hostToken, gameRevision, guided, manualV2, manualDraft, dayDraft,
-      dayReceipts: _dayReceipts, manualReceipts: _manualReceipts, publicState, lastOp: _lastOp, story, finished,
-      rematchReceipt: _rematchReceipt, deckDraft: _deckDraft, deckRevision: _deckRevision,
-      rosterRevision: _rosterRevision, dealReceipt: _dealReceipt, ...room
-    } = current;
+    const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story, finished } = current;
+    const room = current;
     const serverNow = Date.now();
-    const token = req.headers.get("x-token") ?? "";
     const names = Object.fromEntries(Object.entries(seats).map(([id, seat]) => [id, seat.name]));
     const realtimeUrl = store.realtimeUrl?.(key);
     const version = { gameNo: room.gameNo, publicRevision: publicState?.publicRevision ?? 0 };
@@ -117,12 +133,12 @@ export async function GET(req: NextRequest) {
       return buildRecap(game, room.roles, names, undefined, publicState.announcement.winner, { ...version, publishedAt }, true);
     };
 
-    if (token === hostToken) {
+    if (isHost(current, token)) {
       const withGame = req.nextUrl.searchParams.get("game") === "1";
       const winner = withGame && manualV2 && !published && game && room.roles ? confirmedWinner(game, room.roles) : null;
       return json({
         as: "host",
-        room: { ...room, ...(room.status === "lobby" && { lobbyDeck: roomDeck(current) }) },
+        room: hostRoomView(current, room.status === "lobby" ? roomDeck(current) : undefined),
         seats: names,
         game: withGame ? game : undefined,
         gameRevision,
@@ -189,15 +205,23 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body: unknown = await req.json().catch(() => null);
-    if (!object(body)) return fail("Yêu cầu không hợp lệ.");
     const token = req.headers.get("x-token") ?? "";
+    if (!validToken(token)) return fail("Mã thiết bị không hợp lệ.");
+    if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return fail("Yêu cầu không hợp lệ.", 415);
+    if (Number(req.headers.get("content-length")) > MAX_BODY) return fail("Yêu cầu quá lớn.", 413);
+    const text = await req.text();
+    const size = Buffer.byteLength(text);
+    if (size > MAX_BODY) return fail("Yêu cầu quá lớn.", 413);
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return fail("Yêu cầu không hợp lệ."); }
+    if (!object(body)) return fail("Yêu cầu không hợp lệ.");
+    if (body.action !== "saveGame" && size > MAX_COMMAND) return fail("Yêu cầu quá lớn.", 413);
     const store = kv();
     if (body.action === "create") {
       if (body.mode !== undefined && body.mode !== "manual") return fail("Bộ bài không hợp lệ.");
       const seatCount = body.seatCount ?? 10;
       if (!validSeatCount(seatCount)) return fail(`Số ghế phải từ 3 đến ${MAX_PLAYERS}.`);
-      const hostToken = randomUUID();
+      const hostToken = randomBytes(32).toString("base64url");
       for (let i = 0; i < 20; i++) {
         const code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
         const room: Room = {
@@ -289,7 +313,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
 
   if (body.action === "seat" || body.action === "leave") {
     if (!token || token.length > 128) return fail("Mã thiết bị không hợp lệ.");
-    if (token === room.hostToken) return fail("Quản trò điều hành phòng và không nhận vai.", 403);
+    if (isHost(room, token)) return fail("Quản trò điều hành phòng và không nhận vai.", 403);
     if ((body.gameNo !== undefined || room.rematchReceipt) && body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
     if (room.status !== "lobby") return fail("Ván đang diễn ra. Chờ quản trò mở lại sảnh.", 409);
     if (body.action === "seat") {
@@ -310,7 +334,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
     return {};
   }
 
-  if (token !== room.hostToken) return fail("Chỉ quản trò mới làm được việc này.", 403);
+  if (!isHost(room, token)) return fail("Chỉ quản trò mới làm được việc này.", 403);
   switch (body.action) {
     case "config": {
       if (body.gameNo !== undefined && body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
@@ -363,7 +387,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       const { issues } = validateDeck(current, seats.length);
       const errors = issues.filter((issue) => issue.severity === "error");
       if (errors.length) return fail(errors.map((issue) => issue.message).join(" "));
-      const reference = createHmac("sha256", reviewSecret)
+      const reference = createHmac("sha256", reviewSecret())
         .update(JSON.stringify(["deck-review-v1", room.code, room.gameNo, deckRevision, rosterRevision, current, issues.map((issue) => issue.code)]))
         .digest("hex");
       if (!dealing) {
@@ -460,7 +484,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       }
       const command = parseConsoleCommand(body.command);
       if (!command || typeof body.opId !== "string" || !/^[\w-]{1,128}$/.test(body.opId)) return fail("Dữ liệu hành động không hợp lệ.");
-      const digest = createHmac("sha256", reviewSecret)
+      const digest = createHmac("sha256", reviewSecret())
         .update(JSON.stringify([body.gameNo, body.gameRevision, body.draftRevision, command])).digest("hex");
       if (Object.hasOwn(room.manualReceipts ?? {}, body.opId)) {
         if (room.manualReceipts?.[body.opId] !== digest) return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
@@ -591,7 +615,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       if (kind !== "note" && (room.game.winner || room.game.pendingHunter || room.game.phase.kind === "day")) {
         return fail("Không thể điều chỉnh trạng thái ở bước này.", 409);
       }
-      const reference = createHmac("sha256", reviewSecret).update(JSON.stringify([
+      const reference = createHmac("sha256", reviewSecret()).update(JSON.stringify([
         "override", room.code, room.gameNo, room.gameRevision, room.manualDraft?.revision, body.override,
       ])).digest("hex");
       if (!previewing && (body.reference !== undefined || room.manualDraft?.console) && body.reference !== reference) {
@@ -672,7 +696,7 @@ function rememberManualReceipt(room: Room, id: string, digest: string) {
 }
 
 function manualRequestDigest(body: Record<string, unknown>) {
-  return createHmac("sha256", reviewSecret).update(JSON.stringify(body, (_key, value) => object(value)
+  return createHmac("sha256", reviewSecret()).update(JSON.stringify(body, (_key, value) => object(value)
     ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)).digest("hex");
 }
 
@@ -757,7 +781,7 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   }
 
   const kind = hunter ? "hunter" : "day";
-  const reference = createHmac("sha256", reviewSecret)
+  const reference = createHmac("sha256", reviewSecret())
     .update(JSON.stringify(["manual-review", room.code, kind, room.gameNo, game.phase, room.gameRevision, draftRevision, seat, ...(sacrifice ? [true] : []), ...(scapegoatVoters ? [scapegoatVoters] : [])]))
     .digest("hex");
   if (publishing && (body.reference !== reference || body.opId !== reference)) {
