@@ -8,7 +8,7 @@
     "start": "next start",
     "test": "node --experimental-strip-types tests/roles.test.ts && node --experimental-strip-types tests/deck.test.ts && node --experimental-strip-types tests/manual.test.ts && node --experimental-strip-types tests/manual-console.test.ts && node --experimental-strip-types tests/hud.test.ts && node --experimental-strip-types tests/rate-limit.test.ts && node --experimental-strip-types tests/security-recovery.test.ts",
     "test:limits": "node tests/rate-limit-api.mjs",
-    "test:e2e": "node tests/e2e.mjs && node tests/security-api.mjs && node tests/recovery-api.mjs && node tests/site.mjs && node tests/deck-browser.mjs && node tests/manual-day-browser.mjs && node tests/double-face-browser.mjs && node tests/manual-console-browser.mjs && node tests/home-browser.mjs && node tests/pages-browser.mjs"
+    "test:e2e": "node tests/e2e.mjs && node tests/security-api.mjs && node tests/recovery-api.mjs && node tests/site.mjs && node tests/deck-browser.mjs && node tests/manual-day-browser.mjs && node tests/double-face-browser.mjs && node tests/manual-console-browser.mjs && node tests/recovery-browser.mjs && node tests/home-browser.mjs && node tests/pages-browser.mjs"
   },
   "dependencies": {
     "@radix-ui/react-radio-group": "^1.5.3",

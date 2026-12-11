@@ -12,6 +12,7 @@ next-env.d.ts
 
 # Handover-only artefacts (shipped in the zip package, too large for git)
 /screenshots/spec10/
+/screenshots/spec11/
 *.rar
 *.zip
 

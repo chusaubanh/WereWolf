@@ -11,6 +11,8 @@ import { HeroWordmark } from "@/components/HeroWordmark";
 import { useTranslate } from "@/components/Language";
 import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, writeHostStorage } from "@/lib/client";
 import { MAX_PLAYERS } from "@/lib/roles";
+import { RecoveryCodePanel } from "@/components/RecoveryPanel";
+import { RecoverHost } from "@/components/RecoverHost";
 
 export default function PlayPage() {
   const t = useTranslate();
@@ -25,9 +27,12 @@ export default function PlayPage() {
   const [joinError, setJoinError] = useState("");
   const [tab, setTab] = useState("player");
   const [lastHost, setLastHost] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ room: string; code: string } | null>(null);
+  const [recoverOpen, setRecoverOpen] = useState(false);
 
   useEffect(() => {
     if (location.hash === "#host") setTab("host");
+    if (location.hash === "#recover") { setTab("host"); setRecoverOpen(true); }
     setLastHost(readHostStorage("masoi:lastHost"));
     const saved = safeGet("masoi:name") ?? "";
     setName(saved);
@@ -42,7 +47,7 @@ export default function PlayPage() {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 15_000);
     try {
-      const room = await api<{ code: string; hostToken: string }>("POST", "", { action: "create", seatCount: seats }, "", controller.signal);
+      const room = await api<{ code: string; hostToken: string; recoveryCode?: string }>("POST", "", { action: "create", seatCount: seats }, "", controller.signal);
       if (!/^[A-Z0-9]{4}$/.test(room.code) || !room.hostToken) {
         throw new ApiError("Máy chủ chưa trả về mã phòng. Hãy thử lại.", 502);
       }
@@ -50,6 +55,8 @@ export default function PlayPage() {
         throw new ApiError("Trình duyệt đang chặn lưu quyền quản trò. Hãy mở WereWolf trong Chrome hoặc Safari rồi thử lại.", 400);
       }
       writeHostStorage("masoi:lastHost", room.code);
+      // The recovery code is shown exactly once, before leaving this page, and kept only in memory.
+      if (room.recoveryCode) return setIssued({ room: room.code, code: room.recoveryCode });
       window.location.assign(`/host/${room.code}`);
     } catch (error) {
       setCreateError(
@@ -122,6 +129,10 @@ export default function PlayPage() {
               </form>
             </Tabs.Content>
             <Tabs.Content value="host">
+              {issued ? <div className="entry-action">
+                <RecoveryCodePanel code={issued.code} room={issued.room} title="Phòng đã sẵn sàng. Lưu mã khôi phục"
+                  onDone={() => window.location.assign(`/host/${issued.room}`)} />
+              </div> : <>
               <form className="entry-action" onSubmit={create}>
                 <h2>{t("Tạo bàn chơi")}</h2>
                 <p className="muted small">{t("Chọn số ghế rồi gửi mã hoặc QR cho cả bàn.")}</p>
@@ -139,6 +150,11 @@ export default function PlayPage() {
                 </button>
                 {lastHost && <Link className="btn ghost block" href={`/host/${lastHost}`}>{t("Mở lại phòng") + " "}{lastHost}</Link>}
               </form>
+              <details className="recovery-entry" open={recoverOpen} onToggle={(event) => setRecoverOpen(event.currentTarget.open)}>
+                <summary>{t("Khôi phục quyền quản trò")}</summary>
+                <RecoverHost />
+              </details>
+              </>}
             </Tabs.Content>
           </Tabs.Root>
         </div>

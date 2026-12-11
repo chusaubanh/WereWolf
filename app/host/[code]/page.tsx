@@ -23,7 +23,9 @@ import type {
   PublicGameState,
 } from "@/lib/manual";
 import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
-import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage, type Realtime } from "@/lib/client";
+import { HostAccess, type HostAccessState } from "@/components/HostAccess";
+import { RecoverHost } from "@/components/RecoverHost";
+import { api, ApiError, clearHostData, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage, type Realtime } from "@/lib/client";
 import {
   GENERAL_RULES,
   MAX_PLAYERS,
@@ -72,6 +74,7 @@ type Game = GameState;
 type Progress = { gameNo: number; revision: number; game: Game; dirty: boolean };
 type Update = (fn: (g: Game) => Game) => void;
 type Nm = (s: number | null | undefined) => string;
+const NOT_HOST = "Chỉ quản trò mới làm được việc này.";
 
 export default function HostPage() {
   const t = useTranslate();
@@ -100,6 +103,39 @@ export default function HostPage() {
   const saving = useRef(false);
   const request = useRef(0);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error" | "conflict">("saved");
+  const [access, setAccess] = useState<HostAccessState>({ configured: false, transferExpiresAt: null, clockOffset: 0 });
+  const [lost, setLost] = useState(false);
+  const lostRef = useRef(false);
+
+  // Another device took over (or the token no longer works): drop every private thing this screen holds.
+  const loseAuthority = useCallback(() => {
+    if (lostRef.current) return;
+    lostRef.current = true;
+    request.current++;
+    progress.current = null;
+    manualInFlight.current = false;
+    clearHostData(code);
+    setLost(true);
+    setToken("");
+    setRoom(null);
+    setSeats({});
+    setGame(null);
+    setManualDraft(null);
+    setNightConsole(null);
+    setNightReview(null);
+    setRetryConsole(null);
+    setDayDraft(null);
+    setPublicState(null);
+    setFinished(null);
+    setFinishReview(null);
+    setRealtime(undefined);
+    setManualBusy(false);
+    setErr("");
+    setFatal("");
+  }, [code]);
+  const checkAuthority = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 403 && error.message === NOT_HOST) loseAuthority();
+  };
 
   const save = useCallback(async () => {
     if (!token || saving.current || !progress.current?.dirty) return;
@@ -119,12 +155,13 @@ export default function HostPage() {
       }
       setSaveStatus("saved");
     } catch (e) {
+      checkAuthority(e);
       setSaveStatus(e instanceof ApiError && e.status === 409 ? "conflict" : "error");
       setErr("Chưa lưu lên máy chủ: " + (e as Error).message);
     } finally {
       saving.current = false;
     }
-  }, [token, code]);
+  }, [token, code, loseAuthority]);
 
   useEffect(() => {
     const t = readHostStorage(hostKey(code));
@@ -134,7 +171,7 @@ export default function HostPage() {
 
   const load = useCallback(
     async (reloadGame = false) => {
-      if (!token) return;
+      if (!token || lostRef.current) return;
       const id = ++request.current;
       try {
         const r = await api<{
@@ -154,6 +191,8 @@ export default function HostPage() {
           finishReview?: FinishedGameSnapshot;
           serverNow: number;
           realtime?: Realtime;
+          recovery?: { configured: boolean };
+          transfer?: { expiresAt: number } | null;
         }>(
           "GET",
           token,
@@ -161,7 +200,8 @@ export default function HostPage() {
           `?code=${code}&game=1`,
         );
         if (id !== request.current) return;
-        if (r.as !== "host") return setFatal("Máy này không phải máy quản trò của phòng " + code + ".");
+        if (r.as !== "host") return loseAuthority();
+        setAccess({ configured: Boolean(r.recovery?.configured), transferExpiresAt: r.transfer?.expiresAt ?? null, clockOffset: r.serverNow - Date.now() });
         setRoom(r.room);
         setSeats(r.seats);
         setRealtime(r.realtime);
@@ -213,7 +253,7 @@ export default function HostPage() {
         else setErr(m);
       }
     },
-    [token, code, save],
+    [token, code, save, loseAuthority],
   );
 
   useEffect(() => {
@@ -242,6 +282,7 @@ export default function HostPage() {
       await load();
       return true;
     } catch (e) {
+      checkAuthority(e);
       setErr((e as Error).message);
       await load();
       return false;
@@ -260,6 +301,7 @@ export default function HostPage() {
       if (body.action === "deal" || body.action === "updateDeck") await load();
       return result;
     } catch (error) {
+      checkAuthority(error);
       await load();
       throw error;
     }
@@ -291,6 +333,7 @@ export default function HostPage() {
       ++request.current;
       return res;
     } catch (e) {
+      checkAuthority(e);
       setErr((e as Error).message);
       await load(true);
       return null;
@@ -319,6 +362,7 @@ export default function HostPage() {
       setRetryConsole(null);
       return true;
     } catch (error) {
+      checkAuthority(error);
       const uncertain = !(error instanceof ApiError) || error.status >= 500;
       setRetryConsole(uncertain ? payload : null);
       setErr((error as Error).message);
@@ -449,9 +493,16 @@ export default function HostPage() {
     return (
       <>
         <SiteNav roomContext={t(`Phòng ${code}`)} />
-        <div className="error">{t(fatal || `Máy này không giữ quyền quản trò của phòng ${code}. Hãy mở bằng máy đã tạo phòng hoặc tạo phòng mới.`)}</div>
-        <p />
-        <a className="btn block" href="/">{t("Về trang chủ")}</a>
+        <section className="lost-authority" aria-label={t(`Phòng ${code}`)}>
+          <div className="error" role={lost ? "alert" : undefined}>
+            {t(fatal || (lost ? `Máy này đã mất quyền quản trò của phòng ${code}.` : `Máy này không giữ quyền quản trò của phòng ${code}. Hãy mở bằng máy đã tạo phòng hoặc tạo phòng mới.`))}
+          </div>
+          {!fatal && <>
+            <h2>{t("Khôi phục quyền quản trò")}</h2>
+            <RecoverHost key={code} initialRoom={code} onClaimed={() => window.location.assign(`/host/${code}`)} />
+          </>}
+          <a className="btn block" href="/">{t("Về trang chủ")}</a>
+        </section>
       </>
     );
   if (!room) return (
@@ -570,6 +621,7 @@ export default function HostPage() {
       ) : (
         <p className="muted">{t("Đang tải ván…")}</p>
       )}
+      {token && <HostAccess code={code} token={token} state={access} onChanged={() => load()} />}
     </GameShell>
   );
 }

@@ -56,6 +56,7 @@ try {
   assert.equal(await create.evaluate(node => getComputedStyle(node).outlineStyle), "solid");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Tạo phòng", exact: true }).click();
+  await page.getByRole("button", { name: "Tôi đã lưu mã", exact: true }).click(); // the one-time recovery code panel
   await page.waitForURL(/\/host\/[A-Z0-9]{4}$/);
   await page.getByRole("heading", { name: "Sảnh chờ", exact: true }).waitFor();
   const code = new URL(page.url()).pathname.split("/").at(-1);

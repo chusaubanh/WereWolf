@@ -38,6 +38,24 @@ export function writeHostStorage(key: string, value: string): boolean {
   }
 }
 
+export function removeHostStorage(key: string) {
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try { store().removeItem(key); } catch {}
+  }
+}
+
+// Everything private a host device keeps for one room: its token and the offline game backups.
+export function clearHostData(code: string) {
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try {
+      const area = store();
+      for (const key of Object.keys(area)) if (key.startsWith(`masoi:game:${code}:`) || key.startsWith(`masoi:deck:${code}:`)) area.removeItem(key);
+      if (area.getItem("masoi:lastHost") === code) area.removeItem("masoi:lastHost");
+    } catch {}
+  }
+  removeHostStorage(hostKey(code));
+}
+
 let sessionToken: string | undefined;
 export function deviceToken(): string {
   let t = safeGet("masoi:device") ?? sessionToken;
