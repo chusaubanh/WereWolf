@@ -83,7 +83,8 @@ for (const potion of ["poison", "save"] as const) {
 const matrix = readFileSync("Spec/role-ability-matrix.md", "utf8");
 assert.deepEqual([...matrix.matchAll(/^\| `(\w+)`/gm)].map((match) => match[1]), ROLE_ORDER);
 // Every double-quoted Vietnamese literal in the console UI sources must have an English entry (dynamic template strings are covered by their quoted parts).
-for (const file of ["components/NightConsole.tsx", "components/ManualDay.tsx", "components/ManualHost.tsx", "lib/manual-console.ts"]) {
+for (const file of ["components/NightConsole.tsx", "components/ManualDay.tsx", "components/ManualHost.tsx", "lib/manual-console.ts",
+  "components/RecoveryPanel.tsx", "components/RecoverHost.tsx", "components/HostAccess.tsx"]) {
   const literals = [...readFileSync(file, "utf8").matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((match) => match[1]).filter((value) => /[À-ỹ]/.test(value));
   assert.ok(literals.length > 0, file);
   assert.deepEqual(literals.filter((value) => translateEnglish(value) === value), [], `${file} has strings without English translation`);

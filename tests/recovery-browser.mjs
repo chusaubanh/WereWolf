@@ -35,7 +35,8 @@ async function run(lang, viewport, label) {
   const mobile = viewport.width < 600;
   const shot = async (page, name) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} ${name}: no horizontal overflow`);
-    await page.screenshot({ path: join(shots, `${name}-${lang}-${mobile ? "mobile" : "desktop"}.png`), fullPage: mobile });
+    const size = viewport.width === 1280 ? "desktop" : viewport.width === 360 ? "mobile" : `w${viewport.width}`;
+    await page.screenshot({ path: join(shots, `${name}-${lang}-${size}.png`), fullPage: mobile });
   };
   const hostToken = (page, code) => page.evaluate((key) => localStorage.getItem(key), `masoi:host:${code}`);
 
@@ -203,6 +204,28 @@ async function extras() {
   assert.equal(await lost.page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("masoi:claim:")).length), 0);
   await lost.context.close();
 
+  // response lost BEFORE the commit: the request never reaches the server, the retry repeats the same claim
+  const early = await call("", { action: "create", seatCount: 5 });
+  const unsent = await device("vi", { width: 1280, height: 800 });
+  const bodies = [];
+  await unsent.page.route("**/api/room", (route) => {
+    if (route.request().method() === "POST" && route.request().postData()?.includes("recoverHost")) {
+      bodies.push(JSON.parse(route.request().postData()));
+      if (bodies.length === 1) return route.abort("connectionreset");
+    }
+    return route.continue();
+  });
+  await type(unsent.page, early.code, early.recoveryCode);
+  await unsent.page.getByRole("button", { name: "Nhận quyền quản trò" }).click();
+  await unsent.page.locator(".recovery-panel").waitFor({ timeout: 20_000 });
+  assert.equal(bodies.length, 2, "one dropped request, one retry");
+  for (const field of ["opId", "nextHostToken", "nextRecoveryCode", "recoveryCode"]) assert.equal(bodies[1][field], bodies[0][field], `${field} repeated exactly`);
+  const earlyToken = await unsent.page.evaluate((key) => localStorage.getItem(key), `masoi:host:${early.code}`);
+  const earlyView = await fetch(`${base}/api/room?code=${early.code}`, { headers: { "x-token": earlyToken } }).then((res) => res.json());
+  assert.equal(earlyView.as, "host");
+  assert.equal(earlyView.hostEpoch, 1, "exactly one rotation");
+  await unsent.context.close();
+
   // blocked storage: the new code must be acknowledged before any request is sent
   const second = await call("", { action: "create", seatCount: 5 });
   const blocked = await device("vi", { width: 360, height: 640 });
@@ -232,6 +255,7 @@ try {
   for (const [lang, viewport, label] of [
     ["vi", { width: 1280, height: 800 }, "vi desktop"], ["en", { width: 360, height: 640 }, "en 360x640"],
     ["en", { width: 1280, height: 800 }, "en desktop"], ["vi", { width: 360, height: 640 }, "vi 360x640"],
+    ["vi", { width: 390, height: 844 }, "vi 390x844"],
   ]) {
     await run(lang, viewport, label);
     console.log(`  ok ${label}`);

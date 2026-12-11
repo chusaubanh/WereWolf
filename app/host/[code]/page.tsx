@@ -621,7 +621,7 @@ export default function HostPage() {
       ) : (
         <p className="muted">{t("Đang tải ván…")}</p>
       )}
-      {token && <HostAccess code={code} token={token} state={access} onChanged={() => load()} />}
+      {token && <HostAccess code={code} token={token} state={access} onChanged={() => load()} onLostAuthority={loseAuthority} />}
     </GameShell>
   );
 }

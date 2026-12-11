@@ -82,9 +82,14 @@ export function RecoverHost({ initialRoom = "", onClaimed }: { initialRoom?: str
         }, "", controller.signal);
         return finish(claim);
       } catch (e) {
-        if (e instanceof ApiError && e.status < 500) {
-          // A definite answer. After an earlier unknown one, the first attempt may still have committed.
-          if (uncertain && await probeClaim(claim.room, pending.nextHostToken) === "host") return finish(claim);
+        // After an unknown outcome a 429 says nothing about the first attempt, so it is not a final answer.
+        if (e instanceof ApiError && e.status < 500 && !(uncertain && e.status === 429)) {
+          if (uncertain) {
+            // The first attempt may have committed: only a definite "no" lets the pending values go.
+            const probed = await probeClaim(claim.room, pending.nextHostToken);
+            if (probed === "host") return finish(claim);
+            if (probed === "unknown") return setStatus("stuck");
+          }
           clearPending(claim.room);
           held.current = null;
           setError(e.message);
@@ -93,7 +98,7 @@ export function RecoverHost({ initialRoom = "", onClaimed }: { initialRoom?: str
         uncertain = true;
         setStatus("unknown");
         if (await probeClaim(claim.room, pending.nextHostToken) === "host") return finish(claim);
-        await sleep(1_500 * (attempt + 1));
+        await sleep(e instanceof ApiError && e.retryAfter ? Math.min(e.retryAfter, 30) * 1_000 : 1_500 * (attempt + 1));
       } finally {
         window.clearTimeout(timeout);
       }

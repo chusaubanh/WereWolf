@@ -16,7 +16,9 @@ const clock = (ms: number) => {
 };
 
 /** Host-only credentials: recovery code and handing the room to another device. Nothing here is sent to players. */
-export function HostAccess({ code, token, state, onChanged }: { code: string; token: string; state: HostAccessState; onChanged: () => void | Promise<void> }) {
+export function HostAccess({ code, token, state, onChanged, onLostAuthority }: {
+  code: string; token: string; state: HostAccessState; onChanged: () => void | Promise<void>; onLostAuthority: () => void;
+}) {
   const t = useTranslate();
   const [busy, setBusy] = useState<"" | "rotate" | "transfer" | "cancel">("");
   const [error, setError] = useState("");
@@ -50,6 +52,7 @@ export function HostAccess({ code, token, state, onChanged }: { code: string; to
         return send();
       });
     } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && e.message === "Chỉ quản trò mới làm được việc này.") onLostAuthority();
       setError(e instanceof ApiError ? e.message : "Chưa xác định đã lưu. Kiểm tra mạng rồi thử lại.");
       return null;
     } finally {

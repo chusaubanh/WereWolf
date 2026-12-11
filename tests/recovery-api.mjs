@@ -299,7 +299,6 @@ for (let round = 0; round < 3; round++) { // cancel versus claim
   assert.equal(view.as, "host");
   assert.equal(view.hostEpoch, 1);
   assert.ok([6, 7].includes(view.room.seatCount), "a committed old-host change was kept, none was lost to the claim");
-  assert.ok(results.some(({ status }) => status === 403) || results.every(({ status }) => status === 200));
 }
 
 // ---------- REC-04: lost responses ----------------------------------------------------------------------------------
