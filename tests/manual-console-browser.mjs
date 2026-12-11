@@ -63,7 +63,11 @@ try {
     await trigger.and(page.locator('[aria-current="step"]')).waitFor();
   };
   const target = (n) => page.locator(`.gm-board [data-seat="${n}"]`);
-  const finish = () => btn("Finish call").click();
+  // Wait for the server to confirm the call: reading the draft revision before the write lands makes later commands stale.
+  const finish = () => Promise.all([
+    page.waitForResponse((res) => res.request().method() === "POST" && res.url().endsWith("/api/room") && res.request().postDataJSON()?.action === "manualConsole"),
+    btn("Finish call").click(),
+  ]);
   await open("wolfmeet");
   await finish();
   await open("seer");
