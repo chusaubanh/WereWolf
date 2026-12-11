@@ -10,10 +10,10 @@ export function fullJitter(attempt: number, rand: () => number = Math.random, ba
   return Math.max(250, Math.floor(rand() * Math.min(cap, base * 2 ** Math.min(attempt, 10))));
 }
 
-/** Delay before the next poll: the plain interval while healthy, then exponential with equal jitter, never below the interval and never above 10 s so recovery stays quick. */
+/** Delay before the next poll: the plain interval while healthy, then exponential with equal jitter, never below the interval and never above 4 s so recovery after an outage stays within about one extra interval. */
 export function pollDelay(interval: number, failures: number, rand: () => number = Math.random) {
   if (failures <= 0) return interval;
-  const ceiling = Math.min(10_000, interval * 2 ** Math.min(failures, 10));
+  const ceiling = Math.min(4_000, interval * 2 ** Math.min(failures, 10));
   return Math.max(interval, Math.floor(ceiling / 2 + (rand() * ceiling) / 2));
 }
 

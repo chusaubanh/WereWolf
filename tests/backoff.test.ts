@@ -9,10 +9,10 @@ assert.equal(pollDelay(2_500, 0), 2_500);
 for (let failures = 1; failures < 12; failures++) {
   const low = pollDelay(2_500, failures, () => 0);
   const high = pollDelay(2_500, failures, () => 0.999);
-  assert.ok(low >= 2_500 && high <= 10_000 && high >= low, `failures=${failures}`);
+  assert.ok(low >= 2_500 && high <= 4_000 && high >= low, `failures=${failures}`);
 }
-assert.ok(pollDelay(2_500, 3, () => 0) >= 5_000, "Backoff grows");
-assert.ok(pollDelay(2_500, 9, () => 0.999) <= 10_000, "and stays under 10 s");
+assert.ok(pollDelay(2_500, 3, () => 0.999) >= 3_900, "Backoff grows");
+assert.ok(pollDelay(2_500, 9, () => 0.999) <= 4_000, "and stays under 4 s");
 assert.equal(connectionOf("ok", false, false), "live");
 assert.equal(connectionOf("ok", true, false), "polling");
 assert.equal(connectionOf("ok", true, true), "live");

@@ -78,10 +78,12 @@ export class ApiError extends Error {
 }
 
 export async function api<T = unknown>(method: "GET" | "POST", token: string, body?: Record<string, unknown>, query = "", signal?: AbortSignal): Promise<T> {
+  // A connection that neither answers nor fails must not hold the screen in "saving" for ever: after 20 s it counts as a network error.
+  const limit = AbortSignal.timeout(20_000);
   const res = await fetch(`/api/room${query}`, {
     method,
     cache: "no-store",
-    signal,
+    signal: signal ? AbortSignal.any([signal, limit]) : limit,
     headers: { "Content-Type": "application/json", "x-token": token },
     body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
   });
@@ -296,6 +298,7 @@ export function usePoll(
 
   useEffect(() => {
     if (pollInterval == null) return;
+    // A live socket stretches the interval to 15 s, but once requests fail the socket proves nothing: retry at the base rate.
     const activeInterval = pollInterval;
     const due = remaining == null ? null : performance.now() + Math.max(0, remaining) + 150;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -304,7 +307,7 @@ export function usePoll(
 
     function schedule() {
       if (stopped || document.hidden || timer != null) return;
-      const delay = due == null || checkedDeadline ? (refresher.quick > 0 ? 800 + Math.random() * 700 : pollDelay(activeInterval, refresher.failures)) : Math.min(15_000, Math.max(0, due - performance.now()));
+      const delay = due == null || checkedDeadline ? (refresher.quick > 0 ? 800 + Math.random() * 700 : pollDelay(refresher.failures > 0 ? intervalMs ?? activeInterval : activeInterval, refresher.failures)) : Math.min(15_000, Math.max(0, due - performance.now()));
       timer = setTimeout(() => {
         timer = undefined;
         if (due != null && performance.now() >= due) checkedDeadline = true;
