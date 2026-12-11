@@ -84,6 +84,18 @@
 
 Chạy tại máy bằng `npm ci` và `npm run dev -- --webpack`, sau đó mở [localhost:3000/play](http://localhost:3000/play).
 
+## Khi mất kết nối
+
+- **Mã khôi phục quyền quản trò.** Khi quản trò tạo phòng, mã khôi phục chỉ hiện một lần. Hãy ghi lại. Nếu mất thiết bị hoặc xoá dữ liệu trình duyệt, mở `/play`, chọn "Khôi phục quyền quản trò", nhập mã phòng và mã khôi phục. Sau mỗi lần khôi phục sẽ có mã mới. Muốn chuyển quyền sang thiết bị thứ hai, tạo mã chuyển quyền trong phần cài đặt của quản trò; mã dùng được một lần và hết hạn sau 5 phút.
+- **Phòng hết hạn sau 24 giờ kể từ thay đổi cuối cùng.** Phòng không có hoạt động trong một ngày sẽ bị xoá.
+- **Trạng thái kết nối.** "Đã đồng bộ": màn hình khớp với máy chủ. "Đang kết nối lại": ứng dụng đang thử lại và giữ dữ liệu đã xác nhận lần cuối. "Mất kết nối": không tới được mạng hoặc máy chủ; thay đổi tạm dừng cho đến khi có mạng.
+- **Trạng thái lưu (quản trò).** "Đã lưu": máy chủ đã xác nhận. "Đang lưu": đang gửi. "Chưa xác định đã lưu": mất phản hồi; gửi lại đúng thao tác là an toàn vì máy chủ bỏ qua thao tác trùng. "Cần đồng bộ lại": hãy tải lại trạng thái phòng. "Mất quyền quản trò": một thiết bị khác đã nhận quyền.
+- **Mỗi phòng một tab.** Mở cùng một phòng ở tab thứ hai trên một thiết bị sẽ có thông báo. Hãy thao tác ở một tab để tránh xung đột.
+
+## Ghi chú triển khai
+
+Dành cho người vận hành: biến môi trường, thứ tự triển khai, kiểm tra sau triển khai và cách hoàn tác nằm trong [Spec/spec-11-verification.md](Spec/spec-11-verification.md).
+
 ## Ủng hộ và ghi nhận
 
 Nếu WereWolf giúp buổi chơi vui hơn, bạn có thể [mời tác giả một ly cà phê hoặc gửi góp ý](https://were-wolf-oo.vercel.app/support).

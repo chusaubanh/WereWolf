@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkLimit, clientIp, limiterKey, limitFor, memoryAdapter, type LimitAdapter } from "../lib/rate-limit.ts";
+import { DEFAULT_LIMITS, MAX_LIMIT, checkLimit, clientIp, limiterKey, limitFor, memoryAdapter, type LimitAdapter } from "../lib/rate-limit.ts";
 
 const dev = { NODE_ENV: "development" };
 const prod = { NODE_ENV: "production", WEREWOLF_V2_SECRET: "test-secret" };
@@ -12,6 +12,14 @@ assert.deepEqual(limitFor("seat", { ...dev, WEREWOLF_RATE_LIMITS: '{"create":[3,
 for (const bad of ["not json", '{"create":[0,60]}', '{"create":[1.5,60]}', '{"create":"x"}', '{"create":[1]}']) {
   assert.deepEqual(limitFor("create", { ...dev, WEREWOLF_RATE_LIMITS: bad }), [1000, 600], bad);
 }
+
+// Every computed limit fits the Worker's validation (limit <= 10000), including the non-production x100 defaults
+for (const bucket of Object.keys(DEFAULT_LIMITS) as (keyof typeof DEFAULT_LIMITS)[]) {
+  assert.ok(limitFor(bucket, dev)[0] <= MAX_LIMIT, `${bucket} dev limit within the Worker cap`);
+  assert.ok(limitFor(bucket, prod)[0] <= MAX_LIMIT, `${bucket} prod limit within the Worker cap`);
+}
+assert.equal(limitFor("guestRead", dev)[0], MAX_LIMIT, "900 x 100 is clamped");
+assert.equal(limitFor("create", { ...dev, WEREWOLF_RATE_LIMITS: '{"create":[99999,60]}' })[0], MAX_LIMIT, "overrides are clamped too");
 
 // Memory adapter: fixed window, blocked requests keep counting, retryAfter
 const memory = memoryAdapter();

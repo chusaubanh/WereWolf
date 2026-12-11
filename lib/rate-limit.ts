@@ -17,6 +17,8 @@ export const DEFAULT_LIMITS = {
   recoveryIp: [30, 900], // per IP, against one source sweeping many rooms
 } as const satisfies Record<string, readonly [number, number]>;
 export type Bucket = keyof typeof DEFAULT_LIMITS;
+// Mirrors the Worker's `limit <= 10000` validation in /api/limits; a larger value would be rejected (400).
+export const MAX_LIMIT = 10_000;
 
 export interface LimitAdapter {
   hit(key: string, limit: number, windowSec: number): Promise<{ ok: boolean; retryAfter: number }>;
@@ -27,10 +29,10 @@ export type LimitResult = { ok: true } | { ok: false; retryAfter: number; unavai
 export function limitFor(bucket: Bucket, env: Env = process.env): readonly [number, number] {
   try {
     const override = JSON.parse(env.WEREWOLF_RATE_LIMITS ?? "null")?.[bucket];
-    if (Array.isArray(override) && override.every((n) => Number.isInteger(n) && n >= 1) && override.length === 2) return [override[0], override[1]];
+    if (Array.isArray(override) && override.every((n) => Number.isInteger(n) && n >= 1) && override.length === 2) return [Math.min(override[0], MAX_LIMIT), override[1]];
   } catch {}
   const [limit, windowSec] = DEFAULT_LIMITS[bucket];
-  return [env.NODE_ENV === "production" ? limit : limit * 100, windowSec];
+  return [Math.min(env.NODE_ENV === "production" ? limit : limit * 100, MAX_LIMIT), windowSec];
 }
 
 // Hashed so neither raw IPs nor tokens ever leave this process.
@@ -62,13 +64,13 @@ export function memoryAdapter(): LimitAdapter {
   };
 }
 
-export function durableAdapter(base: string, secret: string): LimitAdapter {
+export function durableAdapter(base: string, secret: string, timeoutMs = 2_000): LimitAdapter {
   const url = new URL("/api/limits?managed=1", base);
   url.protocol = url.protocol === "wss:" || url.protocol === "https:" ? "https:" : "http:";
   return {
     async hit(key, limit, windowSec) {
       const response = await fetch(url, {
-        method: "POST", cache: "no-store", signal: AbortSignal.timeout(2_000),
+        method: "POST", cache: "no-store", signal: AbortSignal.timeout(timeoutMs),
         headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
         body: JSON.stringify({ key, limit, windowSec }),
       });
@@ -80,7 +82,11 @@ export function durableAdapter(base: string, secret: string): LimitAdapter {
 }
 
 function defaultAdapter(env: Env): LimitAdapter | undefined {
-  if (env.WEREWOLF_V2_SECRET && env.NEXT_PUBLIC_WS_URL) return durableAdapter(env.NEXT_PUBLIC_WS_URL, env.WEREWOLF_V2_SECRET);
+  // WEREWOLF_LIMITER_TIMEOUT_MS is for local wrangler only: creating a Durable Object takes 0.5-2.5 s on a Windows workerd.
+  const timeout = Number(env.WEREWOLF_LIMITER_TIMEOUT_MS);
+  if (env.WEREWOLF_V2_SECRET && env.NEXT_PUBLIC_WS_URL) {
+    return durableAdapter(env.NEXT_PUBLIC_WS_URL, env.WEREWOLF_V2_SECRET, timeout >= 500 && timeout <= 30_000 ? timeout : undefined);
+  }
   return env.NODE_ENV === "production" ? undefined : memoryAdapter();
 }
 

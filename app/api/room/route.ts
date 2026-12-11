@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { kv } from "@/lib/store";
 import { realtimeTicket } from "@/lib/realtime-ticket";
-import { checkLimit, clientIp, type LimitResult } from "@/lib/rate-limit";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { checkLimit, clientIp, type Bucket, type LimitResult } from "@/lib/rate-limit";
+import { recoveryLine, roomApiLine } from "@/lib/telemetry";
 import { reviewSecret } from "@/lib/secret";
 import { generateCode, isHostToken, isOpId, normalizeCode } from "@/lib/recovery-code";
 import { makeVerifier, matchesVerifier, newInstanceId, recoveryKeys, transferTtl, type RecoveryVerifier } from "@/lib/recovery";
@@ -84,13 +86,17 @@ const hostRoomView = (room: Room, lobbyDeck?: LobbyDeck) => ({
 });
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
+// Per-request counters for the structured log line (lib/telemetry.ts); never holds request content.
+const requestMeta = new AsyncLocalStorage<{ cas: number; limited?: Bucket }>();
 const NO_RECOVERY = "Chưa bật khôi phục quyền quản trò trên máy chủ.";
 const DENIED = "Mã không đúng hoặc đã hết hạn.";
 const LEGACY_GUIDED = "Ván này dùng chế độ cũ, hãy tạo ván mới.";
 const fail = (message: string, status = 400) => json({ error: message }, status);
 // null when allowed. A limited request is never reported as "room not found".
-function blocked(result: LimitResult) {
+function blocked(result: LimitResult, bucket: Bucket) {
   if (result.ok) return null;
+  const meta = requestMeta.getStore();
+  if (meta) meta.limited = bucket;
   if (result.unavailable) return fail("Hệ thống tạm bận, thử lại sau ít phút.", 503);
   return NextResponse.json({ error: `Bạn thao tác quá nhanh. Thử lại sau ${result.retryAfter} giây.`, retryAfter: result.retryAfter },
     { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(result.retryAfter) } });
@@ -120,6 +126,28 @@ async function loadRoom(raw: string, key: string): Promise<Room> {
 }
 
 export async function GET(req: NextRequest) {
+  return observed(req, undefined, () => readRoom(req));
+}
+
+export async function POST(req: NextRequest) {
+  // Peek at the action only to name the log line; the handler parses the body itself and the line allowlists the value.
+  const action = await req.clone().json().then((body) => (object(body) ? body.action : undefined), () => undefined);
+  return observed(req, action, () => writeRoom(req));
+}
+
+async function observed(req: NextRequest, action: unknown, run: () => Promise<NextResponse>) {
+  const started = Date.now();
+  const meta: { cas: number; limited?: Bucket } = { cas: 0 };
+  const response = await requestMeta.run(meta, run);
+  console.info(roomApiLine({ method: req.method, action, status: response.status, ms: Date.now() - started, ...meta }));
+  if (action === "recoverHost" || action === "claimHostTransfer") {
+    const idempotent = response.status === 200 && await response.clone().json().then((body) => body?.idempotent === true, () => false);
+    console.info(recoveryLine(action, response.status, idempotent));
+  }
+  return response;
+}
+
+async function readRoom(req: NextRequest) {
   try {
     const token = req.headers.get("x-token") ?? "";
     if (!validToken(token)) return fail("Mã thiết bị không hợp lệ.");
@@ -128,12 +156,13 @@ export async function GET(req: NextRequest) {
     const key = roomKey(code);
     const store = kv();
     const ip = clientIp(req.headers);
-    // The per-token limiter runs alongside the read so authenticated polls stay fast.
-    const [raw, tokenLimit] = await Promise.all([store.read(key), token ? checkLimit("authRead", [token, code]) : undefined]);
-    const limited = tokenLimit && blocked(tokenLimit);
-    if (limited) return limited;
-    if (raw === null) return blocked(await checkLimit("lookupMiss", [ip])) ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
+    const raw = await store.read(key);
+    if (raw === null) return blocked(await checkLimit("lookupMiss", [ip]), "lookupMiss") ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
     const current = await loadRoom(raw, key);
+    // One limiter call per read: authRead for the host and seated players, guestRead for everyone else.
+    const known = isHost(current, token) || Object.values(current.seats).some((seat) => token && seat.token === token);
+    const readLimited = blocked(await checkLimit(known ? "authRead" : "guestRead", known ? [token, code] : [ip, code]), known ? "authRead" : "guestRead");
+    if (readLimited) return readLimited;
     const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story, finished } = current;
     const room = current;
     const serverNow = Date.now();
@@ -183,10 +212,6 @@ export async function GET(req: NextRequest) {
     }
 
     const mine = Object.entries(seats).find(([, seat]) => token && seat.token === token);
-    if (!mine) {
-      const guestLimited = blocked(await checkLimit("guestRead", [ip, code]));
-      if (guestLimited) return guestLimited;
-    }
     const mySeat = mine ? Number(mine[0]) : null;
     const inCupidFaction = mySeat !== null && room.status === "dealt" && game && room.roles
       && activeCupidFaction(game, room.roles).includes(mySeat);
@@ -232,7 +257,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function writeRoom(req: NextRequest) {
   try {
     const token = req.headers.get("x-token") ?? "";
     if (!validToken(token)) return fail("Mã thiết bị không hợp lệ.");
@@ -247,7 +272,7 @@ export async function POST(req: NextRequest) {
     if (body.action !== "saveGame" && size > MAX_COMMAND) return fail("Yêu cầu quá lớn.", 413);
     const store = kv();
     if (body.action === "create") {
-      const createLimited = blocked(await checkLimit("create", [clientIp(req.headers)]));
+      const createLimited = blocked(await checkLimit("create", [clientIp(req.headers)]), "create");
       if (createLimited) return createLimited;
       if (body.mode !== undefined && body.mode !== "manual") return fail("Bộ bài không hợp lệ.");
       const seatCount = body.seatCount ?? 10;
@@ -274,7 +299,7 @@ export async function POST(req: NextRequest) {
     const key = roomKey(code);
     if ((body.action === "seat" || body.action === "leave") && token) {
       const [perDevice, perRoom] = await Promise.all([checkLimit("seat", [token]), checkLimit("seatRoom", [code])]);
-      const seatLimited = blocked(perDevice) ?? blocked(perRoom);
+      const seatLimited = blocked(perDevice, "seat") ?? blocked(perRoom, "seatRoom");
       if (seatLimited) return seatLimited;
     }
     const claim = body.action === "recoverHost" || body.action === "claimHostTransfer";
@@ -285,20 +310,20 @@ export async function POST(req: NextRequest) {
       const [perRoomIp, perRoom, perIp] = await Promise.all([
         checkLimit("recovery", [code, ip]), checkLimit("recoveryRoom", [code]), checkLimit("recoveryIp", [ip]),
       ]);
-      const claimLimited = blocked(perRoomIp) ?? blocked(perRoom) ?? blocked(perIp);
+      const claimLimited = blocked(perRoomIp, "recovery") ?? blocked(perRoom, "recoveryRoom") ?? blocked(perIp, "recoveryIp");
       if (claimLimited) return claimLimited;
     }
     for (let attempt = 0; attempt < MAX_PLAYERS; attempt++) {
       const raw = await store.read(key);
       // A claim never learns whether the room exists: a missing room looks like a wrong code.
       if (raw === null && claim) return fail(DENIED, 403);
-      if (raw === null) return blocked(await checkLimit("lookupMiss", [clientIp(req.headers)])) ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
+      if (raw === null) return blocked(await checkLimit("lookupMiss", [clientIp(req.headers)]), "lookupMiss") ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
       if (attempt === 0 && body.action !== "seat" && body.action !== "leave" && !claim) {
         // Host actions from non-hosts end in 403, which would reveal live codes, so they share the enumeration bucket.
         const hostLimited = isHost(room, token)
-          ? blocked(await checkLimit("hostMutation", [token, code]))
-          : body.action === "guidedAnswer" || body.action === "guidedNext" ? null : blocked(await checkLimit("lookupMiss", [clientIp(req.headers)]));
+          ? blocked(await checkLimit("hostMutation", [token, code]), "hostMutation")
+          : body.action === "guidedAnswer" || body.action === "guidedNext" ? null : blocked(await checkLimit("lookupMiss", [clientIp(req.headers)]), "lookupMiss");
         if (hostLimited) return hostLimited;
       }
       const result = mutate(room, body, token);
@@ -309,6 +334,8 @@ export async function POST(req: NextRequest) {
       if (!room.roomInstanceId && isHost(room, token)) room.roomInstanceId = newInstanceId();
       const notify = Boolean(_notify) || ["seat", "leave", "config", "deal", "reset"].includes(String(body.action));
       if (await store.compareAndSet(key, raw, JSON.stringify(room), notify)) return json({ ok: true, ...payload });
+      const meta = requestMeta.getStore();
+      if (meta) meta.cas++;
     }
     return fail("Phòng vừa thay đổi. Vui lòng thử lại.", 409);
   } catch (error) {

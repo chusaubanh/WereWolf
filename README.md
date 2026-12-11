@@ -88,6 +88,18 @@ To run locally, use `npm ci` and `npm run dev -- --webpack`, then open [localhos
 
 [Double Face house rules](Spec/double-face-rules.md) · [Role coverage](Spec/role-coverage.md) · [Artwork](Spec/artwork-spec08.md)
 
+## If the connection drops
+
+- **Host recovery code.** When the host creates a room, a recovery code is shown once. Write it down. If the host loses the device or clears the browser, open `/play`, choose "Recover host access", and enter the room code and the recovery code. A new code is issued after each recovery. To move hosting to a second device on purpose, create a transfer code in the host settings; it works once and expires after 5 minutes.
+- **Rooms expire 24 hours after the last change.** A room with no activity for a day is deleted.
+- **Connection status.** "Synced" means the screen matches the server. "Reconnecting" means the app is retrying and keeps showing the last confirmed data. "Disconnected" means the network or server is unreachable; changes are paused until it returns.
+- **Save status (host).** "Saved" was confirmed by the server. "Saving" is in flight. "Not confirmed as saved" appears when the answer was lost; sending the same action again is safe because the server ignores duplicates. "Needs resync" asks you to reload the room state. "Host access lost" means another device took over.
+- **One tab per room.** Opening the same room in a second tab on one device shows a notice. Work in one tab to avoid conflicts.
+
+## Deploy notes
+
+Operators: the environment variables, deploy order, smoke checks and rollback are in [Spec/spec-11-verification.md](Spec/spec-11-verification.md).
+
 ## Support and credits
 
 If WereWolf has made your game night more fun, you can [buy the maker a coffee or share feedback](https://were-wolf-oo.vercel.app/support).
