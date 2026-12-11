@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { InspectList } from "@/components/Inspection";
 import { RoleCard } from "@/components/RoleCard";
 import { MoreLink } from "@/components/site/MoreLink";
 import { PlayActions } from "@/components/site/PlayActions";
@@ -38,7 +39,7 @@ function FactionExplorer() {
           <p>{t(FACTION_GOAL[team])}</p>
           {team === "solo" && <p className="pub-hint">{t("Nhóm này chỉ để trình bày: các vai trong đó không thắng cùng nhau.")}</p>}
           <ul className="pub-chips">
-            {reps.map((id) => <li key={id}><Link className="btn" href={`/roles/${id}`}>{t(ROLES[id].name)}</Link></li>)}
+            {reps.map((id) => <li key={id}><a className="btn" href={`/roles/${id}`}>{t(ROLES[id].name)}</a></li>)}
           </ul>
           <MoreLink href={`/features?faction=${team}`}>{t("Xem tất cả nhân vật")}</MoreLink>
         </div>
@@ -103,11 +104,13 @@ export function RolesPage() {
     ready.current = true;
   }, []);
   useEffect(() => {
-    if (!ready.current) return;
+    // Only the source page owns this URL; never write while the overlay shows /roles/[id].
+    if (!ready.current || location.pathname !== "/features") return;
     const params = new URLSearchParams();
     if (faction !== "all") params.set("faction", faction);
     if (deck !== "all") params.set("deck", deck);
-    history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : ""));
+    const url = location.pathname + (params.size ? `?${params}` : "");
+    if (url !== location.pathname + location.search) history.replaceState(null, "", url);
   }, [faction, deck]);
 
   const query = searchable(search.trim());
@@ -154,12 +157,12 @@ export function RolesPage() {
           <p>{t("Không có lá bài nào khớp với bộ lọc.")}</p>
         </div>
       )}
-      <ul className="role-library-grid">
+      <InspectList ids={roles.map((role) => role.id)}><ul className="role-library-grid">
         {roles.map((role, index) => (
           <RoleCard key={role.id} id={role.id} heading="h2" badge={<span className={`tag ${role.team}`}>{t(TEAM_LABEL[role.team])}</span>}
             art={index < 4 ? { loading: "eager", fetchPriority: index < 2 ? "high" : undefined } : undefined} />
         ))}
-      </ul>
+      </ul></InspectList>
     </article>
   );
 }

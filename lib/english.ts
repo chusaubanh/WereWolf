@@ -1245,5 +1245,8 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Chưa chắc thao tác này đã được lưu. Máy chủ chặn xử lý trùng nên gửi lại đúng thao tác này là an toàn.": "It is not certain this action was saved. The server blocks duplicates, so sending the same action again is safe.",
   "Tạo phòng mới": "Create a new room",
   "Phòng này không còn nữa. Hãy tạo phòng mới, mã cũ không dùng lại được.": "This room no longer exists. Create a new room; the old code cannot be reused.",
-  "Mất kết nối. Đang hiển thị dữ liệu lần cuối đã xác nhận.": "Connection lost. Showing the last confirmed data."
+  "Mất kết nối. Đang hiển thị dữ liệu lần cuối đã xác nhận.": "Connection lost. Showing the last confirmed data.",
+  "Đóng": "Close",
+  "Mở trang đầy đủ": "Open full page",
+  "Không sao chép được, hãy dùng liên kết Mở trang đầy đủ.": "Could not copy. Use the Open full page link instead."
 };

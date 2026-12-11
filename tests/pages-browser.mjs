@@ -63,9 +63,14 @@ try {
   const first = page.locator(".role-library-card a").first();
   const roleHref = await first.getAttribute("href");
   assert.match(roleHref, /^\/roles\/[a-z]+$/);
+  await page.waitForFunction(() => Object.keys(document.querySelector(".role-library-card a")).some((k) => k.startsWith("__react"))); // hydrated: the click is intercepted
   await first.click();
   await page.waitForURL(new URL(roleHref, base).href);
-  await page.getByRole("heading", { level: 1 }).waitFor();
+  // SPEC-10A: a card click opens the role as an overlay on the deck page; the full page is asserted via direct URLs below
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.waitForURL(/\/decks\/classic$/);
+  await page.getByRole("heading", { level: 1, name: "Ma Sói Truyền Thống" }).waitFor();
 
   // ---- role detail ----
   await page.goto(base + "/roles/witch");

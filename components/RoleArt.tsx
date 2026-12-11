@@ -5,7 +5,7 @@ import { WIDE_ART_SIZES } from "@/lib/site";
 
 // The art is 510x340 landscape, but cards crop it to a 2:3 portrait, so the image is drawn ~2.25x wider than
 // the card. `sizes` must describe the drawn image, not the card, or next/image picks a variant that is too small.
-const SIZES = { card: "510px", thumb: "510px", hero: WIDE_ART_SIZES };
+const SIZES = { card: "510px", thumb: "510px", hero: WIDE_ART_SIZES, modal: "(min-width: 900px) 420px, 100vw" };
 
 type Props = Omit<ImageProps, "src" | "width" | "height" | "sizes" | "quality" | "alt"> & {
   id: RoleId;

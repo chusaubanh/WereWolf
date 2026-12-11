@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { InspectList } from "@/components/Inspection";
 import { RoleCard } from "@/components/RoleCard";
 import { ArrowRight } from "lucide-react";
 import { useTranslate } from "@/components/Language";
@@ -55,9 +56,9 @@ export function DeckDetail({ id }: { id: DeckId }) {
     </section>}
     <section className="pub-section" aria-labelledby="deck-roles">
       <h2 id="deck-roles">{t("Nhân vật trong bộ bài")} · {deck.roles.length}</h2>
-      <ul className="role-library-grid">
+      <InspectList ids={deck.roles}><ul className="role-library-grid">
         {deck.roles.map((role) => <RoleCard key={role} id={role} badge={id !== "classic" && !classic.includes(role) ? <span className="tag">{t("Vai mở rộng")}</span> : null} />)}
-      </ul>
+      </ul></InspectList>
     </section>
     {presets.length > 0 && <section className="pub-section" aria-labelledby="deck-presets">
       <h2 id="deck-presets">{t("Bộ mẫu gợi ý")}</h2>
