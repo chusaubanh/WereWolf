@@ -261,10 +261,13 @@ export async function POST(req: NextRequest) {
     }
     for (let attempt = 0; attempt < MAX_PLAYERS; attempt++) {
       const raw = await store.read(key);
-      if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
+      if (raw === null) return blocked(await checkLimit("lookupMiss", [clientIp(req.headers)])) ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
-      if (attempt === 0 && body.action !== "seat" && body.action !== "leave" && isHost(room, token)) {
-        const hostLimited = blocked(await checkLimit("hostMutation", [token, code]));
+      if (attempt === 0 && body.action !== "seat" && body.action !== "leave") {
+        // Host actions from non-hosts end in 403, which would reveal live codes, so they share the enumeration bucket.
+        const hostLimited = isHost(room, token)
+          ? blocked(await checkLimit("hostMutation", [token, code]))
+          : body.action === "guidedAnswer" || body.action === "guidedNext" ? null : blocked(await checkLimit("lookupMiss", [clientIp(req.headers)]));
         if (hostLimited) return hostLimited;
       }
       const result = mutate(room, body, token);

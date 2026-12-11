@@ -52,10 +52,14 @@ for (let i = 0; i < 3; i++) assert.equal((await call("POST", token, { action: "s
 expectLimited(await call("POST", token, { action: "seat", code, seat: 1, name: "Người 1" }), "seat");
 assert.equal((await call("POST", randomUUID(), { action: "leave", code })).status, 200, "other devices are unaffected");
 
-// lookupMiss: only "room not found" counts, and a limited lookup is never a 404
-for (let i = 0; i < 5; i++) assert.equal((await call("GET", "", undefined, `?code=ZZZ${i}`)).status, 404);
-expectLimited(await call("GET", "", undefined, "?code=ZZZ9"), "lookup miss");
-expectLimited(await call("GET", "", undefined, "?code=ZZZ8", spoofed()), "lookup miss with spoofed x-forwarded-for");
+// lookupMiss (5 per window) is shared by GET misses, POST to missing rooms and non-host host actions
+for (let i = 0; i < 2; i++) assert.equal((await call("GET", "", undefined, `?code=ZZZ${i}`)).status, 404);
+for (let i = 0; i < 2; i++) assert.equal((await call("POST", "", { action: "config", code: `ZZY${i}`, seatCount: 5 })).status, 404);
+assert.equal((await call("POST", randomUUID(), { action: "config", code, seatCount: 5 })).status, 403);
+expectLimited(await call("POST", "", { action: "config", code: "ZZY9", seatCount: 5 }), "POST to a missing room");
+expectLimited(await call("POST", randomUUID(), { action: "config", code, seatCount: 5 }, "", spoofed()), "non-host host action");
+expectLimited(await call("GET", "", undefined, "?code=ZZZ9", spoofed()), "lookup miss with spoofed x-forwarded-for");
 assert.equal((await call("GET", devices[0], undefined, `?code=${code}`)).status, 200, "live rooms still load");
+assert.equal((await call("POST", hostToken, { action: "config", code, seatCount: 20 })).status, 200, "the host is unaffected");
 
-console.log("PASS: create, seat and lookup limits, Retry-After, no-store, EN message, spoofed headers, 20-device lobby");
+console.log("PASS: create, seat, lookup and POST enumeration limits, Retry-After, no-store, EN message, spoofed headers, 20-device lobby");
