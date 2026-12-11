@@ -19,6 +19,8 @@ const ok = (result) => (assert.equal(result.status, 200, result.text), result.da
 const created = ok(await call("POST", "", { action: "create", seatCount: 8 }));
 const { code, hostToken } = created;
 assert.ok(/^[A-Za-z0-9_-]{43}$/.test(hostToken), "new host tokens are 256-bit base64url");
+assert.match(created.recoveryCode, /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/);
+assert.deepEqual(Object.keys(created).sort(), ["code", "hostToken", "recoveryCode", "recoveryConfigured"]);
 const send = (token, action, fields = {}) => call("POST", token, { action, code, ...fields });
 const read = (token, game = true) => call("GET", token, undefined, `?code=${code}${game ? "&game=1" : ""}`);
 const players = Array.from({ length: 7 }, (_, i) => ({ token: randomUUID(), seat: i + 1, name: `Người ${i + 1}` }));
@@ -30,7 +32,7 @@ const everyToken = [hostToken, ...players.map((p) => p.token)];
 const HOST_ROOM = ["code", "createdAt", "gameNo", "lobbyDeck", "roles", "seatCount", "status"];
 const checkNoLeak = (result, label) => {
   assert.equal(result.cache, "no-store", `${label}: no-store`);
-  for (const secret of ["hostToken", "manualReceipts", "dealReceipt", ...everyToken.filter((t) => t !== hostToken || label !== "host")]) {
+  for (const secret of ["hostToken", "manualReceipts", "dealReceipt", "verifier", "roomInstanceId", created.recoveryCode, ...everyToken.filter((t) => t !== hostToken || label !== "host")]) {
     assert.ok(!result.text.includes(secret), `${label}: leaked ${secret.slice(0, 8)}`);
   }
 };
@@ -44,7 +46,10 @@ checkNoLeak(playerLobby, "player lobby");
 same(playerLobby.data, ["as", "gameNo", "lobbySettings", "mySeat", "myName", "myRole", "seatCount", "seats", "status"]);
 const hostLobby = await read(hostToken, false);
 checkNoLeak(hostLobby, "host");
-same(hostLobby.data, ["as", "gameRevision", "manualV2", "publicState", "room", "seats", "serverNow"]);
+same(hostLobby.data, ["as", "gameRevision", "hostEpoch", "manualV2", "publicState", "recovery", "room", "seats", "serverNow", "transfer"]);
+assert.deepEqual(hostLobby.data.recovery, { configured: true });
+assert.equal(hostLobby.data.hostEpoch, 0);
+assert.equal(hostLobby.data.transfer, null);
 same(hostLobby.data.room, HOST_ROOM);
 
 // empty/invalid tokens are never host
@@ -74,7 +79,7 @@ checkNoLeak(playerA, "player A dealt");
 same(playerA.data, ["as", "gameNo", "mySeat", "myName", "myRole", "publicState", "seatCount", "seats", "status"]);
 const hostDealt = await read(hostToken);
 checkNoLeak(hostDealt, "host dealt");
-same(hostDealt.data, ["as", "game", "gameRevision", "manualDraft", "manualV2", "nightConsole", "publicState", "room", "seats", "serverNow"]);
+same(hostDealt.data, ["as", "game", "gameRevision", "hostEpoch", "manualDraft", "manualV2", "nightConsole", "publicState", "recovery", "room", "seats", "serverNow", "transfer"]);
 same(hostDealt.data.room, ["code", "createdAt", "gameNo", "lastSettings", "roles", "seatCount", "status"]);
 const roleOfA = hostDealt.data.room.roles[String(a.seat)];
 assert.equal(playerA.data.myRole, roleOfA);

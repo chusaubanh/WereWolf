@@ -4,6 +4,8 @@ import { kv } from "@/lib/store";
 import { realtimeTicket } from "@/lib/realtime-ticket";
 import { checkLimit, clientIp, type LimitResult } from "@/lib/rate-limit";
 import { reviewSecret } from "@/lib/secret";
+import { generateCode, isHostToken, isOpId, normalizeCode } from "@/lib/recovery-code";
+import { makeVerifier, matchesVerifier, newInstanceId, recoveryKeys, transferTtl, type RecoveryVerifier } from "@/lib/recovery";
 import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/roles";
 import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
 import { dealDoubleFace, doubleFaceAbilities, doubleFaceFaction } from "@/lib/double-face";
@@ -58,6 +60,11 @@ interface Room {
   dealReceipt?: string;
   rematchReceipt?: string;
   lastOp?: { id: string; action: string; gameRevision: number } | null;
+  // Host credentials. Never part of any game revision or receipt; none of it is sent to clients except the allowlisted GET fields.
+  roomInstanceId?: string;
+  hostEpoch?: number;
+  recovery?: RecoveryVerifier;
+  transfer?: { verifier: string; expiresAt: number };
 }
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -76,6 +83,8 @@ const hostRoomView = (room: Room, lobbyDeck?: LobbyDeck) => ({
 });
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
+const NO_RECOVERY = "Chưa bật khôi phục quyền quản trò trên máy chủ.";
+const DENIED = "Mã không đúng hoặc đã hết hạn.";
 const LEGACY_GUIDED = "Ván này dùng chế độ cũ, hãy tạo ván mới.";
 const fail = (message: string, status = 400) => json({ error: message }, status);
 // null when allowed. A limited request is never reported as "room not found".
@@ -166,6 +175,9 @@ export async function GET(req: NextRequest) {
         finishReview: winner && game && room.roles ? buildRecap(game, room.roles, names, story, winner, version) : undefined,
         serverNow,
         realtime: realtimeFor(),
+        recovery: { configured: Boolean(current.recovery) },
+        hostEpoch: current.hostEpoch ?? 0,
+        transfer: current.transfer && current.transfer.expiresAt > serverNow ? { expiresAt: current.transfer.expiresAt } : null,
       });
     }
 
@@ -240,13 +252,18 @@ export async function POST(req: NextRequest) {
       const seatCount = body.seatCount ?? 10;
       if (!validSeatCount(seatCount)) return fail(`Số ghế phải từ 3 đến ${MAX_PLAYERS}.`);
       const hostToken = randomBytes(32).toString("base64url");
+      const roomInstanceId = newInstanceId();
+      const recoveryCode = recoveryKeys() ? generateCode() : undefined;
+      const recovery = recoveryCode ? makeVerifier("recovery", roomInstanceId, recoveryCode) ?? undefined : undefined;
       for (let i = 0; i < 20; i++) {
         const code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
         const room: Room = {
           code, hostToken, seatCount, status: "lobby", roles: null, gameNo: 0, createdAt: Date.now(),
-          seats: {}, game: null, gameRevision: 0,
+          seats: {}, game: null, gameRevision: 0, roomInstanceId, hostEpoch: 0, ...(recovery && { recovery }),
         };
-        if (await store.compareAndSet(roomKey(code), null, JSON.stringify(room))) return json({ code, hostToken });
+        if (await store.compareAndSet(roomKey(code), null, JSON.stringify(room))) {
+          return json({ code, hostToken, recoveryConfigured: Boolean(recovery), ...(recovery && { recoveryCode }) });
+        }
       }
       return fail("Không tạo được mã phòng, thử lại.", 503);
     }
@@ -259,11 +276,24 @@ export async function POST(req: NextRequest) {
       const seatLimited = blocked(perDevice) ?? blocked(perRoom);
       if (seatLimited) return seatLimited;
     }
+    const claim = body.action === "recoverHost" || body.action === "claimHostTransfer";
+    if (claim) {
+      if (!recoveryKeys()) return fail(NO_RECOVERY, 503);
+      // Every attempt counts, successful or not; the three buckets fail closed.
+      const ip = clientIp(req.headers);
+      const [perRoomIp, perRoom, perIp] = await Promise.all([
+        checkLimit("recovery", [code, ip]), checkLimit("recoveryRoom", [code]), checkLimit("recoveryIp", [ip]),
+      ]);
+      const claimLimited = blocked(perRoomIp) ?? blocked(perRoom) ?? blocked(perIp);
+      if (claimLimited) return claimLimited;
+    }
     for (let attempt = 0; attempt < MAX_PLAYERS; attempt++) {
       const raw = await store.read(key);
+      // A claim never learns whether the room exists: a missing room looks like a wrong code.
+      if (raw === null && claim) return fail(DENIED, 403);
       if (raw === null) return blocked(await checkLimit("lookupMiss", [clientIp(req.headers)])) ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
-      if (attempt === 0 && body.action !== "seat" && body.action !== "leave") {
+      if (attempt === 0 && body.action !== "seat" && body.action !== "leave" && !claim) {
         // Host actions from non-hosts end in 403, which would reveal live codes, so they share the enumeration bucket.
         const hostLimited = isHost(room, token)
           ? blocked(await checkLimit("hostMutation", [token, code]))
@@ -274,6 +304,8 @@ export async function POST(req: NextRequest) {
       if (result instanceof NextResponse) return result;
       const { _notify, _readOnly, ...payload } = result as Record<string, unknown> & { _notify?: boolean; _readOnly?: boolean };
       if (_readOnly) return json({ ok: true, ...payload });
+      // Old rooms get their instance id inside a committed host mutation, never on a read.
+      if (!room.roomInstanceId && isHost(room, token)) room.roomInstanceId = newInstanceId();
       const notify = Boolean(_notify) || ["seat", "leave", "config", "deal", "reset"].includes(String(body.action));
       if (await store.compareAndSet(key, raw, JSON.stringify(room), notify)) return json({ ok: true, ...payload });
     }
@@ -364,8 +396,34 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
     return {};
   }
 
+  if (body.action === "recoverHost" || body.action === "claimHostTransfer") return claimHost(room, body, token);
   if (!isHost(room, token)) return fail("Chỉ quản trò mới làm được việc này.", 403);
   switch (body.action) {
+    case "rotateRecovery":
+    case "createHostTransfer":
+    case "cancelHostTransfer": {
+      if (body.action === "cancelHostTransfer") {
+        if (!isOpId(body.opId)) return fail("Yêu cầu không hợp lệ.");
+        if (!room.transfer) return { _readOnly: true, idempotent: true };
+        delete room.transfer;
+        return { _notify: true };
+      }
+      if (!recoveryKeys()) return fail(NO_RECOVERY, 503);
+      if (!isOpId(body.opId)) return fail("Yêu cầu không hợp lệ.");
+      room.roomInstanceId ??= newInstanceId();
+      const rotating = body.action === "rotateRecovery";
+      const code = rotating ? normalizeCode(body.nextRecoveryCode) : generateCode();
+      const verifier = code && makeVerifier(rotating ? "recovery" : "transfer", room.roomInstanceId, code);
+      if (!code || !verifier) return fail("Mã khôi phục không hợp lệ.");
+      if (!rotating) {
+        const expiresAt = Date.now() + transferTtl();
+        room.transfer = { verifier: verifier.verifier, expiresAt };
+        return { transferCode: code, expiresAt };
+      }
+      if (matchesVerifier(room.recovery, "recovery", room.roomInstanceId, code)) return { _readOnly: true, idempotent: true };
+      room.recovery = verifier;
+      return {};
+    }
     case "config": {
       if (body.gameNo !== undefined && body.gameNo !== room.gameNo) return fail("Ván đã thay đổi.", 409);
       if (room.status !== "lobby") return fail("Chỉ đổi số ghế khi đang ở sảnh.", 409);
@@ -713,6 +771,33 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
     default:
       return fail("Hành động không hợp lệ.");
   }
+}
+
+// Runs before the host-only branch: the credential in the body, not the x-token, is what authorises it.
+function claimHost(room: Room, body: Record<string, unknown>, token: string) {
+  const transferring = body.action === "claimHostTransfer";
+  const code = normalizeCode(transferring ? body.transferCode : body.recoveryCode);
+  const nextCode = normalizeCode(body.nextRecoveryCode);
+  const next = body.nextHostToken;
+  if (!code || !nextCode || !isHostToken(next) || !isOpId(body.opId)) return fail("Yêu cầu không hợp lệ.");
+  const id = room.roomInstanceId;
+  // A lost response: the claim already committed if the stored credentials are exactly the ones this request asked for.
+  if (isHost(room, next) && matchesVerifier(room.recovery, "recovery", id, nextCode)) return { _readOnly: true, idempotent: true, hostEpoch: room.hostEpoch ?? 0 };
+  const valid = transferring
+    ? Boolean(room.transfer && room.transfer.expiresAt > Date.now()) && matchesVerifier(room.transfer, "transfer", id, code)
+    : matchesVerifier(room.recovery, "recovery", id, code);
+  if (!valid || !id || isHost(room, next) || nextCode === code) return fail(DENIED, 403);
+  if (Object.values(room.seats).some((seat) => seat.token === next)) return fail(DENIED, 403);
+  if (transferring && room.status === "dealt" && token && Object.values(room.seats).some((seat) => seat.token === token)) {
+    return fail("Thiết bị này đang giữ một ghế trong ván. Hãy nhận quyền trên thiết bị khác.", 409);
+  }
+  const recovery = makeVerifier("recovery", id, nextCode);
+  if (!recovery) return fail(NO_RECOVERY, 503);
+  room.hostToken = next;
+  room.recovery = recovery;
+  room.hostEpoch = (room.hostEpoch ?? 0) + 1;
+  delete room.transfer;
+  return { _notify: true, hostEpoch: room.hostEpoch };
 }
 
 function removeDevice(room: Room, token: string) {

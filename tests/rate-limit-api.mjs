@@ -1,10 +1,11 @@
 // Needs a server started with:
-//   WEREWOLF_RATE_LIMITS='{"create":[3,60],"lookupMiss":[5,60],"seat":[4,60]}'
+//   WEREWOLF_RATE_LIMITS='{"create":[3,60],"lookupMiss":[5,60],"seat":[4,60],"recovery":[3,60]}'
 // and a fresh limiter window (restart it, or wait 60 s, between runs).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { base } from "./helpers.mjs";
 import { translateEnglish } from "../lib/translate.ts";
+import { generateCode, generateToken } from "../lib/recovery-code.ts";
 
 async function call(method, token, body, query = "", headers = {}) {
   const response = await fetch(`${base}/api/room${query}`, {
@@ -61,5 +62,14 @@ expectLimited(await call("POST", randomUUID(), { action: "config", code, seatCou
 expectLimited(await call("GET", "", undefined, "?code=ZZZ9", spoofed()), "lookup miss with spoofed x-forwarded-for");
 assert.equal((await call("GET", devices[0], undefined, `?code=${code}`)).status, 200, "live rooms still load");
 assert.equal((await call("POST", hostToken, { action: "config", code, seatCount: 20 })).status, 200, "the host is unaffected");
+
+// recovery (3 per window per room+IP) counts failed attempts, ignores spoofed headers and never touches the enumeration bucket
+const claim = (target = code, headers = {}) => call("POST", randomUUID(), { action: "recoverHost", code: target, recoveryCode: generateCode(),
+  nextHostToken: generateToken(), nextRecoveryCode: generateCode(), opId: randomUUID() }, "", headers);
+for (let i = 0; i < 3; i++) assert.equal((await claim()).status, 403);
+expectLimited(await claim(), "recovery");
+expectLimited(await claim(code, spoofed()), "recovery with spoofed x-forwarded-for");
+assert.equal((await claim("ZZY8")).status, 403, "another room is counted separately and a missing room is not a lookup miss");
+assert.equal((await call("POST", hostToken, { action: "config", code, seatCount: 20 })).status, 200, "the host is unaffected by recovery limits");
 
 console.log("PASS: create, seat, lookup and POST enumeration limits, Retry-After, no-store, EN message, spoofed headers, 20-device lobby");

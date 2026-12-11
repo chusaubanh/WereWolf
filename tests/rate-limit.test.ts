@@ -47,6 +47,9 @@ const warn = console.warn;
 console.warn = (...args: unknown[]) => warnings.push(args);
 try {
   assert.deepEqual(await checkLimit("create", ["ip"], { adapter: broken, env: prod }), { ok: false, retryAfter: 0, unavailable: true });
+  for (const bucket of ["recovery", "recoveryRoom", "recoveryIp"] as const) {
+    assert.deepEqual(await checkLimit(bucket, ["x"], { adapter: broken, env: prod }), { ok: false, retryAfter: 0, unavailable: true }, `${bucket} fails closed`);
+  }
   for (const bucket of ["lookupMiss", "guestRead", "seat", "seatRoom", "authRead", "hostMutation"] as const) {
     assert.deepEqual(await checkLimit(bucket, ["x"], { adapter: broken, env: prod }), { ok: true }, `${bucket} fails open`);
   }
@@ -55,7 +58,7 @@ try {
 } finally {
   console.warn = warn;
 }
-assert.ok(warnings.length >= 7);
+assert.ok(warnings.length >= 10);
 assert.ok(!JSON.stringify(warnings).includes("ip\""), "warnings carry only bucket and reason");
 const counted: string[] = [];
 const spy: LimitAdapter = { async hit(id, limit, windowSec) { counted.push(`${id.length}:${limit}:${windowSec}`); return { ok: false, retryAfter: 7 }; } };

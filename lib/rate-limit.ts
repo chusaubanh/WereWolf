@@ -3,7 +3,7 @@ import { reviewSecret } from "./secret.ts";
 
 type Env = Record<string, string | undefined>;
 
-// [limit, windowSec]. Phase B adds "recovery" and "transfer" here.
+// [limit, windowSec].
 export const DEFAULT_LIMITS = {
   create: [10, 600], // per IP
   lookupMiss: [30, 60], // per IP; only requests that end in "room not found"
@@ -12,6 +12,9 @@ export const DEFAULT_LIMITS = {
   seatRoom: [120, 60], // per room
   authRead: [240, 60], // per token + room
   hostMutation: [120, 60], // per host token + room
+  recovery: [5, 900], // per room + IP: recoverHost / claimHostTransfer, failed or not
+  recoveryRoom: [20, 900], // per room, against attackers spread over many IPs
+  recoveryIp: [30, 900], // per IP, against one source sweeping many rooms
 } as const satisfies Record<string, readonly [number, number]>;
 export type Bucket = keyof typeof DEFAULT_LIMITS;
 
@@ -82,9 +85,10 @@ function defaultAdapter(env: Env): LimitAdapter | undefined {
 }
 
 /**
- * Failure policy: if the limiter errors or is unavailable, "create" fails closed (unavailable: true,
- * callers answer 503) and every other bucket fails open with a redacted warning.
+ * Failure policy: if the limiter errors or is unavailable, "create" and the recovery buckets fail closed
+ * (unavailable: true, callers answer 503) and every other bucket fails open with a redacted warning.
  */
+const FAIL_CLOSED: readonly Bucket[] = ["create", "recovery", "recoveryRoom", "recoveryIp"];
 export async function checkLimit(
   bucket: Bucket, parts: string[], options: { adapter?: LimitAdapter; env?: Env } = {},
 ): Promise<LimitResult> {
@@ -97,6 +101,6 @@ export async function checkLimit(
     return result.ok ? { ok: true } : { ok: false, retryAfter: result.retryAfter };
   } catch (error) {
     console.warn("rate limiter unavailable", { bucket, reason: error instanceof Error ? error.message : "error" });
-    return bucket === "create" ? { ok: false, retryAfter: 0, unavailable: true } : { ok: true };
+    return FAIL_CLOSED.includes(bucket) ? { ok: false, retryAfter: 0, unavailable: true } : { ok: true };
   }
 }
