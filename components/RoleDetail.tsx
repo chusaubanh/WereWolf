@@ -75,10 +75,21 @@ export function RoleView({ id, variant, artProps, infoRef, footer }: {
   </>;
 
   if (modal) return <div className="ci-body">
-    <div className="ci-art" key={`art-${id}`} {...artProps}><Art id={id} variant="modal" /></div>
+    <div className="ci-card" data-team={role.team} key={`art-${id}`}>
+      <div className="ci-art" {...artProps}><Art id={id} variant="modal" /></div>
+      <div className="ci-card-identity" aria-hidden="true">
+        <span className="ci-card-icon">{role.icon}</span>
+        <strong data-label={t(role.name)} />
+        {other !== t(role.name) && <span className="ci-card-alt" data-label={other} />}
+        <span className="ci-card-faction" data-label={t(TEAM_LABEL[role.team])} />
+      </div>
+    </div>
     <div className="ci-info" key={id} ref={infoRef}>
       {faction}{name}{alt}
-      <p className="ci-short">{t(role.short)}</p>
+      <section className="pub-section ci-ability" aria-labelledby="ci-ability">
+        <Section id="ci-ability">{t("Năng lực")}</Section>
+        <p className="ci-short">{t(role.short)}</p>
+      </section>
       {sections}
       {footer}
     </div>

@@ -89,7 +89,8 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
     setAnnouncement(inList ? t(`${name}, lá ${index + 1} / ${ids.length}`) : name);
     // the focused Prev/Next may have just become disabled at an edge
     if (document.activeElement === document.body) {
-      dialog.current?.querySelector<HTMLElement>(".ci-nav:not(:disabled)")?.focus() ?? closeButton.current?.focus();
+      const fallback = dialog.current?.querySelector<HTMLElement>(".ci-nav:not(:disabled)");
+      if (fallback) fallback.focus(); else closeButton.current?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce on card change only, not on language change
   }, [id]);

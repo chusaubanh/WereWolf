@@ -159,8 +159,8 @@ Lượt duyệt cuối (Opus tự chạy lại, không dựa vào báo cáo củ
 5. `npm run test:limits` với server `WEREWOLF_RATE_LIMITS='{"create":[3,60],"lookupMiss":[5,60],"seat":[4,60],"recovery":[3,60]}'`: exit 0, "PASS: create, seat, lookup and POST enumeration limits, ...".
 6. `node tests/recovery-api.mjs` với `WEREWOLF_TRANSFER_TTL_MS=1500`: "PASS: recovery API incl. transfer expiry".
 7. Backend managed (WL), một lần chạy sạch:
-   - Worker: `cd cloudflare/werewolf-ws && npx wrangler dev --port 8788 --var WEREWOLF_V2_SECRET:<test> --var ALLOWED_ORIGINS:http://127.0.0.1:3000`.
-   - Next: `WEREWOLF_V2_SECRET=<test> NEXT_PUBLIC_WS_URL=ws://127.0.0.1:8788 WEREWOLF_LIMITER_TIMEOUT_MS=15000 next dev --hostname 127.0.0.1 --port 3000`.
+   - Worker: `cd cloudflare/werewolf-ws && npx wrangler dev --port 8788 --var WEREWOLF_V2_SECRET:<test> --var ALLOWED_ORIGINS:http://127.0.0.1:3100`.
+   - Next: `WEREWOLF_V2_SECRET=<test> NEXT_PUBLIC_WS_URL=ws://127.0.0.1:8788 WEREWOLF_LIMITER_TIMEOUT_MS=15000 next dev --hostname 127.0.0.1 --port 3100`.
    - `node tests/cloudflare-v2.mjs`: exit 0, "PASS: V2 private drafts and review, minimal WebSocket invalidation, verified recap access and rematch".
    - `npm run test:e2e`: exit 0, 13/13 PASS; không dòng "rate limiter unavailable" nào trong log Next.
    - Trước khi sửa D1, `recovery-api.mjs` trên WL thất bại: lần đầu 500 do timeout đọc store, sau khi clamp vẫn 503 do limiter timeout 2 s ("replay of a used code: 503 !== 403"); với timeout 15 s thì PASS.

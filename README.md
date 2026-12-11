@@ -84,7 +84,7 @@ The screenshots show sample games with the interface set to English.
 3. The host chooses a deck, reviews the setup, and confirms the deal.
 4. Players hold their cards to check their roles. The host starts the first night.
 
-To run locally, use `npm ci` and `npm run dev -- --webpack`, then open [localhost:3000/play](http://localhost:3000/play).
+To run locally, use `npm ci` and `npm run dev -- --webpack`, then open [localhost:3100/play](http://localhost:3100/play).
 
 [Double Face house rules](Spec/double-face-rules.md) · [Role coverage](Spec/role-coverage.md) · [Artwork](Spec/artwork-spec08.md)
 

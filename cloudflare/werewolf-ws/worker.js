@@ -8,7 +8,7 @@ const SUBPROTOCOL = "werewolf-v1";
 const MAX_SOCKETS = 40;
 const MAX_FRAME_BYTES = 64;
 const MAX_TICKET_LIFETIME_MS = 10 * 60_000;
-const DEV_ORIGINS = ["http://127.0.0.1:3000", "http://localhost:3000"];
+const DEV_ORIGINS = ["http://127.0.0.1:3100", "http://localhost:3100"];
 const encoder = new TextEncoder();
 
 const respond = (body, status = 200, headers = {}) =>

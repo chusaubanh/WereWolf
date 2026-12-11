@@ -82,7 +82,7 @@
 3. **Quản trò** chọn bộ bài, xem lại cấu hình rồi xác nhận **Chia vai ngẫu nhiên**.
 4. Người chơi bấm giữ lá bài để xem vai. Quản trò bắt đầu **Đêm 1**.
 
-Chạy tại máy bằng `npm ci` và `npm run dev -- --webpack`, sau đó mở [localhost:3000/play](http://localhost:3000/play).
+Chạy tại máy bằng `npm ci` và `npm run dev -- --webpack`, sau đó mở [localhost:3100/play](http://localhost:3100/play).
 
 ## Khi mất kết nối
 

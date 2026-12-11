@@ -90,7 +90,7 @@ Next chặn mọi soft navigation tới `/roles/[id]` từ trong `(info)`, và c
 
 ## 4. Ma trận kiểm thử
 
-Lệnh: `WEREWOLF_TEST_URL=http://127.0.0.1:3000 node tests/card-inspection-browser.mjs` (nằm trong `npm run test:e2e`). Dòng PASS duy nhất của file: `PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles`.
+Lệnh: `WEREWOLF_TEST_URL=http://127.0.0.1:3100 node tests/card-inspection-browser.mjs` (nằm trong `npm run test:e2e`). Dòng PASS duy nhất của file: `PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles`.
 
 | ID | Kết quả | Chứng cứ |
 |---|---|---|
@@ -124,7 +124,7 @@ Kiểm thử bổ sung đã chạy:
 - `npx tsc --noEmit`: exit 0 (trước mỗi commit).
 - `npm test`: 8 dòng PASS (deck, manual, console matrix, hud, rate limit, recovery, backoff, telemetry), trước và sau.
 - `npm run build`: exit 0 ở A, B, C, D, E; bảng route như mục 3.1.
-- `WEREWOLF_TEST_URL=http://127.0.0.1:3000 npm run test:e2e`: baseline EXIT 0 (13 dòng PASS riêng biệt); sau C và sau D EXIT 0 (14 dòng PASS riêng biệt, thêm dòng card inspection); lần cuối ở E xem `.handoff/spec10a-e2e-after-E.txt`.
+- `WEREWOLF_TEST_URL=http://127.0.0.1:3100 npm run test:e2e`: baseline EXIT 0 (13 dòng PASS riêng biệt); sau C và sau D EXIT 0 (14 dòng PASS riêng biệt, thêm dòng card inspection); lần cuối ở E xem `.handoff/spec10a-e2e-after-E.txt`.
 - `tests/card-inspection-browser.mjs` cũng PASS trên bản build production (`next start -p 3100`, đã tắt sau khi xong).
 - CI GitHub run 48775059408 trên `spec-10a`: 3 job xanh (limits, verify, managed).
 - Sau khi merge: `WEREWOLF_TEST_URL=https://were-wolf-oo.vercel.app node tests/card-inspection-browser.mjs` PASS trên production thật (Vercel deployment ma-18pkn9bsv). Log: `.handoff/spec10a-prod-smoke.txt`.

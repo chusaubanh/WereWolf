@@ -41,7 +41,7 @@ Same setup as the baseline: production build, Lighthouse 13.7.0 mobile, median o
 - `npx tsc --noEmit`: clean.
 - `npm test`: exit 0.
 - `npm run build`: exit 0, 71 prerendered pages, with /decks/[id] and /roles/[id] as SSG plus sitemap.xml.
-- `WEREWOLF_TEST_URL=http://127.0.0.1:3000 npm run test:e2e`: all 8 suites PASS. These are e2e, site, deck-browser, manual-day-browser, double-face-browser, manual-console-browser, home-browser (new) and pages-browser (new).
+- `WEREWOLF_TEST_URL=http://127.0.0.1:3100 npm run test:e2e`: all 8 suites PASS. These are e2e, site, deck-browser, manual-day-browser, double-face-browser, manual-console-browser, home-browser (new) and pages-browser (new).
 - Earlier in the day the full suite also passed twice on freshly started dev servers.
 
 ### Checklist (§13)

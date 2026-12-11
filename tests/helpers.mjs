@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export const base = (process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
+export const base = (process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
 
 // Asserting room API call: POST when there is a body, otherwise GET the room with its game for `code`.
 export async function api(token, body, code) {

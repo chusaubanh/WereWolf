@@ -81,7 +81,7 @@ assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code, Da
 const tampered = mint(code).replace(/.$/, (c) => (c === "A" ? "B" : "A"));
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${tampered}` })).status, 401, "Tampered signature");
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "https://evil.example" })).status, 403, "Wrong Origin");
-const accepted = await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "http://127.0.0.1:3000" });
+const accepted = await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "http://127.0.0.1:3100" });
 assert.equal(accepted.status, 101, "Valid ticket and allowed Origin");
 assert.equal(accepted.headers["sec-websocket-protocol"], "werewolf-v1");
 accepted.socket.destroy();

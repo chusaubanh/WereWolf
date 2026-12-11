@@ -52,6 +52,7 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
   const [ack, setAck] = useState("");
   const [review, setReview] = useState<DeckReview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
   const [error, setError] = useState("");
   const { composition } = config;
   const collection = DECK_COLLECTIONS[config.deckId];
@@ -127,15 +128,33 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
   }
 
   useEffect(() => {
-    if (!edited || busy || conflict || error) return;
-    const timer = setTimeout(() => void run(async () => {
-      const deck = await save();
-      if (ack === version && deck.rosterRevision === server.rosterRevision) {
-        setAck(`${deck.rosterRevision}:${deck.deckRevision}`);
-      }
-    }), 450);
+    if (!edited || autoSaving || conflict || error) return;
+    const draft = config;
+    const draftRevision = saved.revision;
+    const timer = setTimeout(() => {
+      setAutoSaving(true);
+      void (async () => {
+        try {
+          const { deck } = await request<{ deck: LobbyDeck }>({
+            action: "updateDeck", deckRevision: draftRevision, config: draft,
+          });
+          setSaved({ config: deck.config, revision: deck.deckRevision });
+          // Keep edits made while the request was in flight. The next effect
+          // pass will persist them against the revision returned above.
+          setConfig((current) => JSON.stringify(current) === JSON.stringify(draft)
+            ? (deck.config ?? current) : current);
+          if (ack === version && deck.rosterRevision === server.rosterRevision) {
+            setAck(`${deck.rosterRevision}:${deck.deckRevision}`);
+          }
+        } catch (failure) {
+          setError((failure as Error).message);
+        } finally {
+          setAutoSaving(false);
+        }
+      })();
+    }, 450);
     return () => clearTimeout(timer);
-  });
+  }, [ack, autoSaving, config, conflict, edited, error, request, saved.revision, server.rosterRevision, version]);
 
   async function prepare() {
     const deck = edited ? await save() : { ...server, deckRevision: saved.revision };
@@ -302,10 +321,10 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
         </section>
         <footer className="match-actions stack">
           <div className="deck-buttons">
-            <button type="button" className="btn ghost" disabled={(!edited && !!saved.config) || busy} onClick={() => void run(async () => { await save(); })}>{t(error && edited ? "Thử lưu lại" : "Lưu bản nháp")}</button>
-            {errors.length === 0 && <button type="button" className="btn primary" disabled={busy || !confirmed} onClick={() => void run(prepare)}>{t("Xem lại để chia bài")}</button>}
+            <button type="button" className="btn ghost" disabled={(!edited && !!saved.config) || busy || autoSaving} onClick={() => void run(async () => { await save(); })}>{t(error && edited ? "Thử lưu lại" : "Lưu bản nháp")}</button>
+            {errors.length === 0 && <button type="button" className="btn primary" disabled={busy || autoSaving || !confirmed} onClick={() => void run(prepare)}>{t("Xem lại để chia bài")}</button>}
           </div>
-          <p className="small muted" role="status">{t(busy && edited ? "Đang lưu bộ bài…" : edited ? "Có thay đổi chưa lưu" : saved.config ? "Đã lưu cấu hình" : "Chưa lưu cấu hình")}</p>
+          <p className="small muted" role="status">{t(busy || autoSaving ? "Đang lưu bộ bài…" : edited ? "Có thay đổi chưa lưu" : saved.config ? "Đã lưu cấu hình" : "Chưa lưu cấu hình")}</p>
         </footer>
       </>}
       {error && <p className="error" role="alert">{t(error)}</p>}

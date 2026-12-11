@@ -1,4 +1,4 @@
-/* Card inspection overlay (SPEC-10A). Everything is scoped under .card-inspect; no gradients, glows or blur. */
+/* Card inspection overlay (SPEC-10A/10B). Everything is scoped under .card-inspect. */
 .card-inspect {
   --ci-line: #b98c5366;
   box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: 0;
@@ -27,9 +27,11 @@
 .card-inspect :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
 .ci-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+.ci-card { min-width: 0; }
 .ci-art { margin-bottom: 14px; touch-action: pan-y; }
 .ci-art img, .ci-art .pub-art-missing { display: block; width: 100%; height: auto; max-height: 38dvh; object-fit: contain; border: 1px solid var(--ci-line); border-radius: 6px; background: var(--charcoal); }
 .ci-art .pub-art-missing { aspect-ratio: 3 / 2; }
+.ci-card-identity { display: none; }
 .ci-info { min-width: 0; }
 .ci-info h2 { margin: 2px 0 0; font: 700 clamp(1.7rem, 6vw, 2.5rem) / 1.1 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .ci-info .home-faction { margin: 0; }
@@ -37,6 +39,8 @@
 .ci-short { margin: 12px 0 0; line-height: 1.65; color: var(--landing-muted); }
 .ci-info .pub-section { margin-top: 22px; padding-top: 16px; }
 .ci-info .pub-section h3 { margin: 0 0 12px; font: 700 1.3rem/1.2 var(--serif); }
+.ci-ability { margin-top: 22px; }
+.ci-ability .ci-short { margin: 0; }
 .ci-info .pub-rules { padding-inline-start: 20px; }
 .ci-info .role-library-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
 .ci-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--site-line); }
@@ -53,20 +57,39 @@
     inset: 0; margin: auto; width: min(1000px, calc(100vw - 48px)); height: auto; max-height: min(88vh, 860px); max-height: min(88dvh, 860px);
     border: 1px solid var(--ci-line); border-radius: 10px; box-shadow: 0 18px 48px #000c;
   }
-  .ci-body { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 28px; overflow: hidden; padding: 22px 28px 24px; }
-  .ci-art { margin: 0; align-self: center; }
-  .ci-art img, .ci-art .pub-art-missing { max-height: none; }
+  .ci-body { display: grid; grid-template-columns: minmax(0, 43%) minmax(0, 57%); gap: clamp(24px, 3vw, 40px); overflow: hidden; padding: 22px 28px 24px; }
+  .ci-card { align-self: start; position: sticky; top: 0; padding: 10px; border: 1px solid var(--ci-line); border-radius: 9px; background: #201c17; box-shadow: 0 12px 24px #0008, inset 0 0 0 1px #e7c6811a; transform: perspective(1000px) rotateX(0deg) rotateY(0deg); transition: transform 220ms ease, box-shadow 220ms ease; }
+  .ci-card::before { content: ""; position: absolute; inset: 7px; pointer-events: none; border: 1px solid #e6c2765c; border-radius: 6px; }
+  .ci-card:hover { transform: perspective(1000px) rotateX(.4deg) rotateY(-.7deg) translateY(-2px); box-shadow: 0 16px 30px #000a, inset 0 0 0 1px #e7c6812d; }
+  .ci-card .ci-art { margin: 0; }
+  .ci-card .ci-art img, .ci-card .ci-art .pub-art-missing { max-height: none; border: 0; border-radius: 4px; }
+  .ci-card-identity { display: grid; justify-items: center; gap: 5px; padding: 16px 10px 8px; text-align: center; }
+  .ci-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e6c27680; border-radius: 50%; background: #4a493d; font-size: 1.25rem; box-shadow: 0 0 0 4px #201c17; }
+  .ci-card-identity strong, .ci-card-alt, .ci-card-faction { display: block; }
+  .ci-card-identity strong::before, .ci-card-alt::before, .ci-card-faction::before { content: attr(data-label); }
+  .ci-card-identity strong { margin-top: 4px; color: var(--parchment); font: 700 clamp(1.45rem, 2.6vw, 2.2rem)/1.05 var(--serif); letter-spacing: .02em; text-transform: uppercase; }
+  .ci-card-alt { margin: 0; color: var(--landing-muted); font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; }
+  .ci-card-faction { width: 100%; margin-top: 8px; padding-top: 10px; border-top: 1px solid #e6c27666; color: var(--landing-muted); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; }
+  .ci-card[data-team="wolf"] { --ci-team: #c86e5a; }
+  .ci-card[data-team="solo"] { --ci-team: #b6a0c9; }
+  .ci-card[data-team="village"] { --ci-team: #b7ac72; }
+  .ci-card[data-team] { border-color: color-mix(in srgb, var(--ci-team) 65%, transparent); }
+  .ci-card[data-team] .ci-card-icon { border-color: color-mix(in srgb, var(--ci-team) 75%, transparent); }
+  .ci-card[data-team] .ci-card-faction { color: color-mix(in srgb, var(--ci-team) 85%, var(--parchment)); }
   .ci-info { overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 8px; }
+  .ci-info > .home-faction, .ci-info > h2, .ci-info > .pub-alt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .ci-ability { margin-top: 2px; padding-top: 0; border-top: 0; }
+  .ci-ability h3 { font-size: clamp(1.45rem, 2.5vw, 2rem); }
 }
 
 /* Card change: content only, opacity + a short slide in the press direction; the dialog itself does not re-animate. */
-.card-inspect[data-swap] .ci-art, .card-inspect[data-swap] .ci-info { animation: ci-swap-fade 160ms ease-out; }
-.card-inspect[data-swap="next"] .ci-art, .card-inspect[data-swap="next"] .ci-info { animation-name: ci-swap-next; }
-.card-inspect[data-swap="prev"] .ci-art, .card-inspect[data-swap="prev"] .ci-info { animation-name: ci-swap-prev; }
+.card-inspect[data-swap] .ci-card, .card-inspect[data-swap] .ci-info { animation: ci-swap-fade 160ms ease-out; }
+.card-inspect[data-swap="next"] .ci-card, .card-inspect[data-swap="next"] .ci-info { animation-name: ci-swap-next; }
+.card-inspect[data-swap="prev"] .ci-card, .card-inspect[data-swap="prev"] .ci-info { animation-name: ci-swap-prev; }
 @keyframes ci-swap-fade { from { opacity: 0; } }
 @keyframes ci-swap-next { from { opacity: 0; transform: translateX(20px); } }
 @keyframes ci-swap-prev { from { opacity: 0; transform: translateX(-20px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .card-inspect[open], .card-inspect[open]::backdrop, .card-inspect[data-swap] .ci-art, .card-inspect[data-swap] .ci-info { animation: none; }
+  .card-inspect[open], .card-inspect[open]::backdrop, .card-inspect[data-swap] .ci-card, .card-inspect[data-swap] .ci-info, .ci-card { animation: none; transition: none; }
 }
