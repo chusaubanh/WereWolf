@@ -59,6 +59,7 @@ interface Room {
   rosterRevision?: number;
   dealReceipt?: string;
   rematchReceipt?: string;
+  rematchRevision?: number;
   lastOp?: { id: string; action: string; gameRevision: number } | null;
   // Host credentials. Never part of any game revision or receipt; none of it is sent to clients except the allowlisted GET fields.
   roomInstanceId?: string;
@@ -462,6 +463,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
     case "deal": {
       const dealing = body.action === "deal";
       if (dealing && room.status === "dealt" && body.gameNo === room.gameNo - 1 && room.dealReceipt && body.opId === room.dealReceipt) {
+        if (body.deckRevision !== (room.deckRevision ?? 0) || body.rosterRevision !== (room.rosterRevision ?? 0)) return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
         return { _readOnly: true, idempotent: true, gameNo: room.gameNo };
       }
       if (JSON.stringify(body).length > 4096) return fail("Bộ bài không hợp lệ.", 413);
@@ -506,6 +508,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       room.dealReceipt = reference;
       delete room.deckDraft;
       delete room.rematchReceipt;
+      delete room.rematchRevision;
       delete room.finished;
       delete room.dayDraft;
       delete room.dayReceipts;
@@ -522,6 +525,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       const rematch = body.action === "rematch";
       const receipt = typeof body.opId === "string" && /^[\w-]{1,128}$/.test(body.opId) ? body.opId : null;
       if (rematch && room.status === "lobby" && body.gameNo === room.gameNo && receipt && receipt === room.rematchReceipt) {
+        if (body.gameRevision !== room.rematchRevision) return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
         return { _readOnly: true, idempotent: true };
       }
       if (room.status !== "dealt" || body.gameNo !== room.gameNo) return fail("Ván đã thay đổi. Hãy tải lại phòng.", 409);
@@ -532,7 +536,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       room.status = "lobby";
       room.roles = null;
       room.game = null;
-      if (rematch && receipt) room.rematchReceipt = receipt;
+      if (rematch && receipt) { room.rematchReceipt = receipt; room.rematchRevision = Number(body.gameRevision); }
       delete room.guided;
       delete room.manualV2;
       delete room.manualDraft;
