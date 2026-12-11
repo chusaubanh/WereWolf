@@ -58,8 +58,6 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
   const nextId = inList ? ids[index + 1] : undefined;
   const name = t(ROLES[id].name);
 
-  useScrollLock(sourcePath);
-
   useEffect(() => {
     const d = dialog.current!;
     if (!d.open) d.showModal();
@@ -75,6 +73,10 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once per mount; session only matters at unmount
   }, []);
+
+  // Declared after the dialog effect on purpose: cleanups run in declaration order, so close() and the preventScroll
+  // refocus happen while the body is still locked, and the scroll is restored last (a native refocus would scroll it).
+  useScrollLock(sourcePath);
 
   // A new card: remember it as the way back from related cards, start at the top, announce it, recover lost focus.
   useEffect(() => {

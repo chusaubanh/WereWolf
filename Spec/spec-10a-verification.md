@@ -117,7 +117,7 @@ Kiểm thử bổ sung đã chạy:
 - Tên EN dài nhất ("pi", 23 ký tự) ở 390 px, ngôn ngữ EN: không tràn.
 - JavaScript tắt (`javaScriptEnabled: false`): link thẻ `seer` tới `/roles/seer` và trang có "Luật chi tiết".
 - Neighbour preload: thêm đúng 2 ảnh kề; 0 khi `navigator.connection.saveData`.
-- **WebKit của Playwright** (`WEREWOLF_BROWSER=webkit`, bản đã cài sẵn webkit-2388): PASS hai lần liền ở lần chạy cuối. Một lần trước đó thấy `scrollY` sau khi đóng lệch (1739 so với 1917) ở bước T02 và không tái hiện trong hai lần chạy sau; coi là flake chưa giải thích, ghi vào rủi ro còn lại. Safari không focus nút khi click nên assertion "focus ở lại nút Tiếp" chỉ chạy trên Chromium.
+- **WebKit của Playwright** (`WEREWOLF_BROWSER=webkit`, bản đã cài sẵn webkit-2388): PASS hai lần liền ở lần chạy cuối. Một lần trước đó thấy `scrollY` sau khi đóng lệch (1739 so với 1917) ở bước T02 ; nguyên nhân đã tìm ra ở mục 9, điểm 9 (thứ tự cleanup) và đã sửa. Safari không focus nút khi click nên assertion "focus ở lại nút Tiếp" chỉ chạy trên Chromium.
 
 ## 5. Lệnh đã chạy và kết quả
 
@@ -168,11 +168,12 @@ Bộ đầy đủ (không commit, `screenshots/spec10a/`): `before/` (features, 
 6. `body` có thuộc tính `style=""` rỗng sau khi mở/đóng thay vì không có thuộc tính; test so sánh chuỗi style hiệu dụng.
 7. Release khóa cuộn là cleanup của effect, WebKit chạy chậm hơn một nhịp: test phải poll, không lấy mẫu.
 8. Safari không focus nút khi click: logic dời focus khi nút Prev/Next bị disabled ở biên chỉ kích hoạt khi focus rơi về `body`.
+9. **Lỗi CI thật: cuộn trang lệch sau mở/Next/đóng nhanh** (GitHub CI báo `tests/card-inspection-browser.mjs` dòng ~417, `scrollY` = 41 thay vì 0). Nguyên nhân: `useScrollLock` được khai báo TRƯỚC effect của dialog, mà cleanup chạy theo thứ tự khai báo. Khóa cuộn được nhả và `scrollTo(0, y)` chạy trước; sau đó `d.close()` mới trả focus về link thẻ mà không có `preventScroll`, nên trình duyệt cuộn link đó vào khung nhìn. Đây cũng là nguyên nhân rất có khả năng của flake WebKit lệch 178 px ở mục 4. Sửa: đặt `useScrollLock` SAU effect của dialog, nên `close()` và `focus({ preventScroll: true })` chạy khi body còn bị khóa, còn khôi phục cuộn chạy cuối cùng. Sau sửa: Chromium PASS 3/3, WebKit PASS 3/3, `test:e2e` xem `.handoff/spec10a-e2e-after-E2.txt`.
 
 ## 10. Rủi ro còn lại và việc chưa làm
 
 - Chưa kiểm trên iPhone/Safari thật (khóa cuộn bằng `position: fixed`, `dvh`, safe-area, thanh địa chỉ động) và trên màn hình cảm ứng thật (swipe, cử chỉ back mép màn hình).
-- Flake WebKit đã thấy một lần ở khôi phục cuộn (mục 4).
+- Flake WebKit về khôi phục cuộn đã có nguyên nhân và đã sửa (mục 9, điểm 9); sau sửa WebKit PASS 3/3.
 - Số request `/features@1440` +5 chưa giải thích.
 - Chưa đo mạng chậm và thiết bị yếu.
 - Chưa có tilt, shared-element.
