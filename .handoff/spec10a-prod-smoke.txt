@@ -1,0 +1,1 @@
+PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles

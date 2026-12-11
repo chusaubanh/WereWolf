@@ -4,10 +4,10 @@
 
 Mọi kiểm thử tự động chạy được ở máy local đều PASS (Chromium trên dev server và trên bản build production; WebKit của Playwright). SPEC-10A chưa đóng vì:
 
-- Chưa thử trên thiết bị cảm ứng thật và iOS Safari thật. Swipe (T09) chỉ được kiểm bằng PointerEvent giả lập; WebKit của Playwright không phải Safari trên iPhone.
+- Chủ dự án đã thử 6 bước trên điện thoại thật qua bản preview (lọc, mở lá, vuốt, Tiếp, đóng giữ vị trí cuộn, cử chỉ back) và báo ổn. Chưa ghi lại model máy và trình duyệt, nên chưa coi là đã kiểm iOS Safari một cách có hệ thống.
 - T16 đã có số đo trước/sau thật, không có regression ở JS hay ảnh, nhưng số request của `/features` ở 1440 tăng 103 -> 108 và chưa tìm ra nguyên nhân chắc chắn (mục 6).
 - Chưa làm shared-element expand và tilt (mục 3, 5). Đây là polish tùy chọn, core không phụ thuộc.
-- Chưa deploy, chưa push, chưa merge. Không đánh dấu SPEC-10 hay SPEC-11 là COMPLETE.
+- Đã merge vào `main` (595eae6) và deploy production sau khi chủ dự án đồng ý. Không đánh dấu SPEC-10 hay SPEC-11 là COMPLETE.
 
 ## 1. Commit và phạm vi diff
 
@@ -126,6 +126,8 @@ Kiểm thử bổ sung đã chạy:
 - `npm run build`: exit 0 ở A, B, C, D, E; bảng route như mục 3.1.
 - `WEREWOLF_TEST_URL=http://127.0.0.1:3000 npm run test:e2e`: baseline EXIT 0 (13 dòng PASS riêng biệt); sau C và sau D EXIT 0 (14 dòng PASS riêng biệt, thêm dòng card inspection); lần cuối ở E xem `.handoff/spec10a-e2e-after-E.txt`.
 - `tests/card-inspection-browser.mjs` cũng PASS trên bản build production (`next start -p 3100`, đã tắt sau khi xong).
+- CI GitHub run 48775059408 trên `spec-10a`: 3 job xanh (limits, verify, managed).
+- Sau khi merge: `WEREWOLF_TEST_URL=https://were-wolf-oo.vercel.app node tests/card-inspection-browser.mjs` PASS trên production thật (Vercel deployment ma-18pkn9bsv). Log: `.handoff/spec10a-prod-smoke.txt`.
 
 ## 6. Hiệu năng (T16)
 
@@ -172,11 +174,11 @@ Bộ đầy đủ (không commit, `screenshots/spec10a/`): `before/` (features, 
 
 ## 10. Rủi ro còn lại và việc chưa làm
 
-- Chưa kiểm trên iPhone/Safari thật (khóa cuộn bằng `position: fixed`, `dvh`, safe-area, thanh địa chỉ động) và trên màn hình cảm ứng thật (swipe, cử chỉ back mép màn hình).
+- Chỉ có một lần thử tay trên điện thoại của chủ dự án (báo ổn); chưa có ma trận thiết bị (iPhone Safari, Android Chrome) cho khóa cuộn `position: fixed`, `dvh`, safe-area, thanh địa chỉ động.
 - Lệch cuộn 178 px đã thấy một lần ở WebKit chưa có nguyên nhân được chứng minh (mục 9, điểm 9); sau các sửa WebKit PASS liên tiếp, không tái hiện.
 - Số request `/features@1440` +5 chưa giải thích.
 - Chưa đo mạng chậm và thiết bị yếu.
 - Chưa có tilt, shared-element.
 - Ảnh art là landscape được hiển thị đầy đủ (contain), chưa có phương án portrait/crop khác.
 - Trình duyệt không có JS vẫn tới được trang chi tiết đầy đủ (đã test); không test trình đọc màn hình thật ngoài kiểm tra cây accessibility của Chromium.
-- Không deploy; không push; không merge.
+- Đã merge và deploy production (595eae6). Rollback: promote deployment production trước (ma-cyqscq6k2) trên Vercel.
