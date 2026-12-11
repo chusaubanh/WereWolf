@@ -37,6 +37,9 @@ SPEC-11 chưa đóng. Mọi test chạy được ở máy local đều PASS (b�
 | 14 | GET của người lạ có token gọi hai lần limiter (`authRead` rồi `guestRead`) | Phát hiện ở D1 | Sửa: đọc phòng trước, rồi đúng một lần gọi: `authRead` cho host/người đã ngồi ghế, `guestRead` cho người còn lại. Đổi lại GET của host/người chơi nối tiếp (đọc rồi limiter) thay vì song song, thêm một RTT KV, và token ngẫu nhiên không còn mở được bucket `authRead` riêng để né `guestRead` |
 | 15 | Mỗi request gọi limiter qua mạng tới DO (chi phí) | Ghi nhận | GET 1 lần; seat 2; claim khôi phục 3; host mutation 1 (xem Quyết định) |
 
+| 16 | Dòng "Bước chưa ghi nhận" ở màn xem trước kết quả đêm in mã vai thô (`guard, wolf, seer`) thay vì tên vai, kể cả khi giao diện tiếng Việt (`components/ManualHost.tsx:193`) | Có từ trước SPEC-11 (giống hệt trên `main`) | Ngoài phạm vi SPEC-11, chưa sửa; ghi lại để xử lý riêng |
+| 17 | Thứ tự deploy: Next cũ (`main`) chạy với Worker mới | Kiểm ở bước duyệt cuối | `main` chỉ gọi Worker qua `?managed=1` với bearer, và `lib/store.ts` không đổi giữa `main` và `spec-11`, nên đọc/ghi phòng vẫn chạy. WebSocket của client cũ không có ticket nên nhận 401; client cũ đóng socket, gọi một GET rồi thử lại theo backoff 1, 2, 4, 8, 16, 30 s, vẫn poll bình thường. Không có cơn dồn kết nối. Chưa chạy thử thật bản `main` với Worker mới; kết luận này dựa trên đọc code |
+
 Chưa phát hiện thêm vấn đề nào ngoài bảng này.
 
 ## 3. File đã đổi
@@ -135,6 +138,9 @@ Thứ tự và kết quả thật:
 1. `npx tsc --noEmit`: exit 0.
 2. `npm test`: exit 0, in PASS cho các suite deck, manual, console, hud, rate limit, recovery, backoff, telemetry (và roles).
 3. `npm run build`: exit 0 (đã dừng dev server trước, khởi động lại sau).
+
+Lượt duyệt cuối (Opus tự chạy lại, không dựa vào báo cáo của agent): `tsc` exit 0; `npm test` exit 0 với 8 dòng PASS; `npm run build` exit 0; `npm run test:e2e` trên server bộ nhớ exit 0, 13/13 PASS; `npm run test:limits` với server giới hạn thấp như bước 5: PASS.
+
 4. `npm run test:e2e` trên dev server mặc định (bộ nhớ): exit 0, 13/13 dòng PASS (e2e, security-api, recovery-api, reliability-api, site, deck-browser, manual-day-browser, double-face-browser, manual-console-browser, recovery-browser, reliability-browser, home-browser, pages-browser).
 5. `npm run test:limits` với server `WEREWOLF_RATE_LIMITS='{"create":[3,60],"lookupMiss":[5,60],"seat":[4,60],"recovery":[3,60]}'`: exit 0, "PASS: create, seat, lookup and POST enumeration limits, ...".
 6. `node tests/recovery-api.mjs` với `WEREWOLF_TRANSFER_TTL_MS=1500`: "PASS: recovery API incl. transfer expiry".
@@ -148,7 +154,7 @@ Thứ tự và kết quả thật:
 
 ## 7. Ảnh chụp
 
-`screenshots/spec11/` (gitignored, không commit; chạy lại bằng `node tests/recovery-browser.mjs` và `WEREWOLF_RELIABILITY_SCREENSHOTS=screenshots/spec11 node tests/reliability-browser.mjs`). Đã tạo lại bộ cuối ở Phase D: 68 ảnh, gồm create-panel, recovery-form(-filled), recovery-claimed, host-settings, host-transfer, lost-authority (VI/EN, desktop, mobile, w390), storage-blocked, và {360, 390, desktop} x {VI, EN} x {connection-lost, reconnecting, not-confirmed, conflict, multi-tab}. Đã xem tận mắt: `360-vi-not-confirmed.png`, `create-panel-vi-w390.png`, `lost-authority-en-mobile.png`: không vỡ bố cục, không tràn ngang, mã khôi phục chỉ hiện ở panel của host (mã trong ảnh là mã test). Các ảnh còn lại chưa xem từng ảnh.
+Bộ ảnh chọn lọc được commit ở `Spec/spec-11-screenshots/` (9 ảnh: mất kết nối, chưa xác định đã lưu, xung đột, nhiều tab ở 360 px; host mất kết nối ở desktop; panel mã khôi phục, form khôi phục, màn mất quyền, chuyển quyền trên mobile). Bộ đầy đủ ở `screenshots/spec11/` (gitignored, không commit; chạy lại bằng `node tests/recovery-browser.mjs` và `WEREWOLF_RELIABILITY_SCREENSHOTS=screenshots/spec11 node tests/reliability-browser.mjs`). Đã tạo lại bộ cuối ở Phase D: 68 ảnh, gồm create-panel, recovery-form(-filled), recovery-claimed, host-settings, host-transfer, lost-authority (VI/EN, desktop, mobile, w390), storage-blocked, và {360, 390, desktop} x {VI, EN} x {connection-lost, reconnecting, not-confirmed, conflict, multi-tab}. Đã xem tận mắt: `360-vi-not-confirmed.png`, `create-panel-vi-w390.png`, `lost-authority-en-mobile.png`: không vỡ bố cục, không tràn ngang, mã khôi phục chỉ hiện ở panel của host (mã trong ảnh là mã test). Ở lượt duyệt cuối đã xem thêm `360-vi-connection-lost.png`, `360-en-conflict.png`, `offline-check-host.png`: không vỡ bố cục. Ở 360 px, khi nhãn "Mất kết nối" dài, biểu tượng "Đã lưu" (chỉ icon, nhãn nằm trong `title` và cho trình đọc màn hình) xuống một dòng riêng; chấp nhận. Các ảnh còn lại chưa xem từng ảnh.
 
 ## 8. Quyết định khác spec
 
@@ -162,6 +168,7 @@ Thứ tự và kết quả thật:
 - Lỗi 429 hiện là "Mất kết nối" ở client (kèm tôn trọng Retry-After), vì với người dùng đó là tình trạng không đồng bộ được.
 - Backoff khi poll lỗi: equal jitter, trần 4 s; người chơi poll 2,5 s khi socket đứt; request timeout 20 s.
 - Ngoài production, mặc định limiter x100 để test không bị chặn, nay bị chặn ở 10000.
+- GET của khách không có token giờ đọc phòng (một lần đọc KV/DO) trước khi `guestRead` có thể chặn. Một trận spam GET từ người lạ vì vậy vẫn tốn một lần đọc store mỗi request cho tới khi bị 429. Chấp nhận vì `guestRead` gắn theo `[ip, code]` và mã không tồn tại đã bị `lookupMiss` chặn sớm.
 - Chi phí: mỗi request qua limiter là một lần gọi HTTP tới một Durable Object (GET 1, seat 2, claim 3, host mutation 1). Trên production DO nằm gần Worker nên là vài ms; ở local đo được 0,2 đến 2,5 s.
 
 ## 9. Rủi ro còn lại
@@ -209,7 +216,7 @@ TTL: phòng hết hạn 24 giờ sau lần ghi cuối (DO `expiresAt`, Redis TTL
 ## 11. Definition of Done (spec §8)
 
 - [ ] P0 legacy routes và socket cũ bị vô hiệu hóa theo rollout xác minh. Code đã chặn và test local PASS; chưa deploy nên chưa xác minh ở production.
-- [x] Auth projection, ticket/limiter, privacy test pass; không làm chậm đáng kể luồng 20 người cùng Wi-Fi. PASS trên Mem và WL cho privacy/limiter. Về độ chậm: Mem p95 23 ms; WL p95 2356 ms là hạn chế của Worker local, chưa có số production, vì vậy mục "không làm chậm" chỉ được chứng minh trên Mem.
+- [ ] (một phần) Auth projection, ticket/limiter, privacy test pass; không làm chậm đáng kể luồng 20 người cùng Wi-Fi. PASS trên Mem và WL cho privacy/limiter. Về độ chậm: Mem p95 23 ms; WL p95 2356 ms là hạn chế của Worker local, chưa có số production, vì vậy mục "không làm chậm" chỉ được chứng minh trên Mem.
 - [x] Recovery/transfer không cần account, credential rotate atomic, mất response xử lý an toàn (REC-01 đến REC-05 PASS trên Mem và WL).
 - [x] Reconnect + multi-tab conflict + idempotency hoạt động đúng, không false saved (NET, CON PASS trên Mem và WL).
 - [ ] Regression unit/build/browser/API và backend-specific test pass hoặc blocker được ghi. Mem và WL PASS; Redis, staging, production BLOCKED và TTL-01 chưa chạy: blocker quan trọng, nên OPEN.
