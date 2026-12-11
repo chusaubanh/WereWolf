@@ -16,7 +16,9 @@ async function call(method, token, body, query = "") {
     headers: { "content-type": "application/json", "x-token": token },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { status: response.status, cache: response.headers.get("cache-control"), data: await response.json() };
+  const data = await response.json();
+  delete data.realtime; // managed backends add a ticket that changes on every read
+  return { status: response.status, cache: response.headers.get("cache-control"), data };
 }
 
 async function fixture(seatCount = 8) {

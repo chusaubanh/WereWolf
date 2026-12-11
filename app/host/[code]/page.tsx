@@ -23,7 +23,7 @@ import type {
   PublicGameState,
 } from "@/lib/manual";
 import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
-import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage } from "@/lib/client";
+import { api, ApiError, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage, type Realtime } from "@/lib/client";
 import {
   GENERAL_RULES,
   MAX_PLAYERS,
@@ -93,7 +93,7 @@ export default function HostPage() {
   const [finishReview, setFinishReview] = useState<FinishedGameSnapshot | null>(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [gameRevision, setGameRevision] = useState(0);
-  const [realtimeUrl, setRealtimeUrl] = useState<string>();
+  const [realtime, setRealtime] = useState<Realtime>();
   const [err, setErr] = useState("");
   const [fatal, setFatal] = useState("");
   const progress = useRef<Progress | null>(null);
@@ -153,7 +153,7 @@ export default function HostPage() {
           finished?: FinishedGameSnapshot;
           finishReview?: FinishedGameSnapshot;
           serverNow: number;
-          realtimeUrl?: string;
+          realtime?: Realtime;
         }>(
           "GET",
           token,
@@ -164,7 +164,7 @@ export default function HostPage() {
         if (r.as !== "host") return setFatal("Máy này không phải máy quản trò của phòng " + code + ".");
         setRoom(r.room);
         setSeats(r.seats);
-        setRealtimeUrl(r.realtimeUrl);
+        setRealtime(r.realtime);
         setLegacyGuided(Boolean(r.legacyGuided));
         setManualV2(Boolean(r.manualV2));
         setNightConsole(r.nightConsole ?? null);
@@ -221,7 +221,7 @@ export default function HostPage() {
   }, [load]);
 
   const pollMs = !token || fatal ? null : room?.status === "lobby" || manualV2 ? 2500 : null;
-  usePoll(load, pollMs, undefined, token && !fatal ? realtimeUrl : undefined);
+  usePoll(load, pollMs, undefined, token && !fatal ? realtime : undefined);
 
   const update: Update = useCallback((fn) => {
     const current = progress.current;

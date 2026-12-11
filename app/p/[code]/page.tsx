@@ -10,7 +10,7 @@ import { FinishedGame } from "@/components/FinishedGame";
 import type { FinishedGameSnapshot } from "@/lib/recap";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
-import { api, deviceToken, safeGet, safeSet, usePoll } from "@/lib/client";
+import { api, deviceToken, safeGet, safeSet, usePoll, type Realtime } from "@/lib/client";
 import { FACTION_LABEL, roleArt, ROLES, type GameFaction, type RoleId } from "@/lib/roles";
 import { DECK_COLLECTIONS } from "@/lib/deck-collections";
 import type { PublicLobbySettings } from "@/lib/deck";
@@ -32,7 +32,7 @@ interface PlayerState {
   legacyGuided?: true;
   publicState?: PublicGameState | null;
   finished?: FinishedGameSnapshot;
-  realtimeUrl?: string;
+  realtime?: Realtime;
   lobbySettings?: PublicLobbySettings;
   myHand?: DoubleFaceHand;
   publicRoles?: Record<string, RoleId>;
@@ -84,7 +84,7 @@ export default function PlayerPage() {
 
   const interval = !token || !named || fatal ? null
     : st?.status === "dealt" ? 15000 : 2000;
-  usePoll(load, interval, undefined, interval == null ? undefined : st?.realtimeUrl);
+  usePoll(load, interval, undefined, interval == null ? undefined : st?.realtime);
 
   async function pick(seat: number) {
     if (!name.trim()) return setErr("Nhập tên trước rồi chọn ghế nhé.");

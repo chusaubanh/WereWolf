@@ -71,6 +71,8 @@ export async function api<T = unknown>(method: "GET" | "POST", token: string, bo
   return data as T;
 }
 
+export type Realtime = { url: string; ticket: string; expiresAt: number };
+
 type PollPhase = { stage: string; deadline: number | null; serverNow: number };
 
 /** Timed phases without player actions can run their clocks locally until the next server deadline. */
@@ -78,11 +80,15 @@ export function usePoll(
   fn: () => void | Promise<void>,
   intervalMs: number | null,
   phase?: PollPhase,
-  realtimeUrl?: string,
+  realtime?: Realtime,
   keepPolling = false,
 ) {
   const ref = useRef(fn);
   ref.current = fn;
+  const realtimeUrl = realtime?.url;
+  // The effect below is keyed on the stable URL; the ticket only matters when (re)connecting.
+  const ticketRef = useRef(realtime);
+  ticketRef.current = realtime;
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const live = Boolean(realtimeUrl && liveUrl === realtimeUrl);
   const pollInterval = live && !keepPolling && intervalMs != null ? Math.max(intervalMs, 15_000) : intervalMs;
@@ -96,9 +102,20 @@ export function usePoll(
     let attempts = 0;
     let disposed = false;
 
-    function connect() {
+    async function connect() {
       if (disposed || !realtimeUrl) return;
-      const connection = new WebSocket(realtimeUrl);
+      if ((ticketRef.current?.expiresAt ?? 0) - Date.now() < 30_000) {
+        // The loader refreshes the ticket; give React a moment to pass it down.
+        try { await ref.current(); } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (disposed) return;
+      }
+      const ticket = ticketRef.current?.ticket;
+      if (!ticket) {
+        retry = setTimeout(connect, Math.min(30_000, 1_000 * 2 ** Math.min(attempts++, 5)));
+        return;
+      }
+      const connection = new WebSocket(realtimeUrl, ["werewolf-v1", ticket]);
       socket = connection;
       connection.addEventListener("message", (event) => {
         if (disposed || socket !== connection || typeof event.data !== "string") return;

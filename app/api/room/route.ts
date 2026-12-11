@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { kv } from "@/lib/store";
+import { realtimeTicket } from "@/lib/realtime-ticket";
 import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/roles";
 import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
 import { dealDoubleFace, doubleFaceAbilities, doubleFaceFaction } from "@/lib/double-face";
@@ -121,7 +122,12 @@ export async function GET(req: NextRequest) {
     const room = current;
     const serverNow = Date.now();
     const names = Object.fromEntries(Object.entries(seats).map(([id, seat]) => [id, seat.name]));
-    const realtimeUrl = store.realtimeUrl?.(key);
+    // Only the host and seated players get a socket ticket; guests keep polling.
+    const realtimeFor = () => {
+      const url = store.realtimeUrl?.(key);
+      const secret = process.env.WEREWOLF_V2_SECRET;
+      return url && secret ? { url, ...realtimeTicket(code, secret) } : undefined;
+    };
     const version = { gameNo: room.gameNo, publicRevision: publicState?.publicRevision ?? 0 };
     const published = manualV2 && room.status === "dealt" && publicState?.gameNo === room.gameNo
       && publicState.status === "finished" && publicState.announcement?.kind === "win" && !game?.pendingHunter;
@@ -153,7 +159,7 @@ export async function GET(req: NextRequest) {
         finished: withGame ? recap() : undefined,
         finishReview: winner && game && room.roles ? buildRecap(game, room.roles, names, story, winner, version) : undefined,
         serverNow,
-        realtimeUrl,
+        realtime: realtimeFor(),
       });
     }
 
@@ -178,7 +184,7 @@ export async function GET(req: NextRequest) {
       mySeat,
       myName: mine?.[1].name ?? null,
       ...(room.status === "lobby" && mine && { lobbySettings: publicLobbySettings(current) }),
-      realtimeUrl,
+      realtime: mine ? realtimeFor() : undefined,
       legacyGuided: guided ? true : undefined,
       publicState: manualV2 && room.status === "dealt" ? playerPublicState(publicState, game) : undefined,
       finished: mine && mySeat !== null && room.roles?.[String(mySeat)] ? recap() : undefined,
