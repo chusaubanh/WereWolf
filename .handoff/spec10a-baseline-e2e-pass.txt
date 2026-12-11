@@ -1,0 +1,13 @@
+PASS console at 360/390/768/1280/1440, private Seer, lost response, idempotency, stale tab, Witch, fake wake, Hunter, day vote, 20 seats and VI/EN
+PASS: API projection, host auth, token and body hygiene
+PASS: Double Face browser setup, two clients, both privacy modes, hold to reveal, and two-card recap
+PASS: atomic deck review and deal, public lobby privacy, both Double Face deals, Hunter precedence, frozen recap and rematch
+PASS: create code panel, recovery on a second device, lost-authority screen, transfer, VI/EN, 360 and 1280 wide, keyboard path
+PASS: decks, deck/role detail + 404, archive filters and query, about factions, tutorial, support, English, overflow
+PASS: homepage hero toggle, draw card, decks, characters, seer demo, English, reduced motion, overflow
+PASS: match setup at 320/390/768/1440, VI/EN search, preset preview, warnings, stale roster, persisted draft and lost deal response
+PASS: mobile reflow, room entry, keyboard focus, reduced motion, quiet audio, bilingual controls and role search
+PASS: recovery API (transfer expiry skipped: start the server with WEREWOLF_TRANSFER_TTL_MS=1500 to run it)
+PASS: reliability fault injection {"pollingSyncMs":818}
+PASS: replay, eviction, payload mismatch, token loss and refresh
+PASS: vote and recap at 390/768/1440, VI/EN, keyboard, post-game reconnect, and lost-response recovery at publish and rematch

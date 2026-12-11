@@ -18,3 +18,4 @@ next-env.d.ts
 
 # graphify output (regenerable)
 /graphify-out/
+/screenshots/spec10a/

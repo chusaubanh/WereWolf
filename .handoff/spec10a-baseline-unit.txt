@@ -1,0 +1,8 @@
+PASS deck unit tests: five presets across all playable sizes, invalid inputs, balance warnings, and explicit sizing
+PASS manual mode unit tests: A01-A09, A16, allowlist projection, and invariants
+PASS console matrix, English coverage, authorization inputs, fake wake, inherited roles, target eligibility, corrections, dependent potions and Hunter preview
+PASS hud tests: phase mapping, dead overlay, host counts, and monotonic snapshot guard
+PASS rate limit tests: windows, overrides, hashed keys, trusted IP and failure policy
+PASS recovery tests: alphabet, unbiased sampling, strict format, tokens, verifier separation, key rotation, fail closed
+PASS: backoff and connection status
+PASS telemetry tests: allowlisted fields, no request content, recovery outcomes
