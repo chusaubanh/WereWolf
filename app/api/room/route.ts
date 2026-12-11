@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { kv } from "@/lib/store";
 import { realtimeTicket } from "@/lib/realtime-ticket";
+import { checkLimit, clientIp, type LimitResult } from "@/lib/rate-limit";
+import { reviewSecret } from "@/lib/secret";
 import { MAX_PLAYERS, MIN_ROOM_PLAYERS, shuffleRoles, type RoleId } from "@/lib/roles";
 import { activeCupidFaction, addLog, newGame, normalize, type GameState, type Roles } from "@/lib/game";
 import { dealDoubleFace, doubleFaceAbilities, doubleFaceFaction } from "@/lib/double-face";
@@ -59,13 +61,6 @@ interface Room {
 }
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-// Stable across serverless instances: never a per-process random value.
-const reviewSecret = () => {
-  const secret = process.env.WEREWOLF_V2_SECRET ?? process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (secret) return secret;
-  if (process.env.NODE_ENV === "production") throw new Error("Missing review secret");
-  return "werewolf-dev-review-secret";
-};
 const MAX_BODY = 262_144;
 const MAX_COMMAND = 32_768;
 const validToken = (value: string) => /^[A-Za-z0-9_-]{0,128}$/.test(value);
@@ -83,6 +78,13 @@ const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const LEGACY_GUIDED = "Ván này dùng chế độ cũ, hãy tạo ván mới.";
 const fail = (message: string, status = 400) => json({ error: message }, status);
+// null when allowed. A limited request is never reported as "room not found".
+function blocked(result: LimitResult) {
+  if (result.ok) return null;
+  if (result.unavailable) return fail("Hệ thống tạm bận, thử lại sau ít phút.", 503);
+  return NextResponse.json({ error: `Bạn thao tác quá nhanh. Thử lại sau ${result.retryAfter} giây.`, retryAfter: result.retryAfter },
+    { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(result.retryAfter) } });
+}
 const cleanCode = (value: unknown) => {
   const code = typeof value === "string" ? value.trim().toUpperCase() : "";
   return /^[A-Z0-9]{4}$/.test(code) ? code : "";
@@ -115,8 +117,12 @@ export async function GET(req: NextRequest) {
     if (!code) return fail("Mã phòng gồm 4 ký tự.");
     const key = roomKey(code);
     const store = kv();
-    const raw = await store.read(key);
-    if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
+    const ip = clientIp(req.headers);
+    // The per-token limiter runs alongside the read so authenticated polls stay fast.
+    const [raw, tokenLimit] = await Promise.all([store.read(key), token ? checkLimit("authRead", [token, code]) : undefined]);
+    const limited = tokenLimit && blocked(tokenLimit);
+    if (limited) return limited;
+    if (raw === null) return blocked(await checkLimit("lookupMiss", [ip])) ?? fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
     const current = await loadRoom(raw, key);
     const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story, finished } = current;
     const room = current;
@@ -164,6 +170,10 @@ export async function GET(req: NextRequest) {
     }
 
     const mine = Object.entries(seats).find(([, seat]) => token && seat.token === token);
+    if (!mine) {
+      const guestLimited = blocked(await checkLimit("guestRead", [ip, code]));
+      if (guestLimited) return guestLimited;
+    }
     const mySeat = mine ? Number(mine[0]) : null;
     const inCupidFaction = mySeat !== null && room.status === "dealt" && game && room.roles
       && activeCupidFaction(game, room.roles).includes(mySeat);
@@ -224,6 +234,8 @@ export async function POST(req: NextRequest) {
     if (body.action !== "saveGame" && size > MAX_COMMAND) return fail("Yêu cầu quá lớn.", 413);
     const store = kv();
     if (body.action === "create") {
+      const createLimited = blocked(await checkLimit("create", [clientIp(req.headers)]));
+      if (createLimited) return createLimited;
       if (body.mode !== undefined && body.mode !== "manual") return fail("Bộ bài không hợp lệ.");
       const seatCount = body.seatCount ?? 10;
       if (!validSeatCount(seatCount)) return fail(`Số ghế phải từ 3 đến ${MAX_PLAYERS}.`);
@@ -242,10 +254,19 @@ export async function POST(req: NextRequest) {
     const code = cleanCode(body.code);
     if (!code) return fail("Mã phòng gồm 4 ký tự.");
     const key = roomKey(code);
+    if ((body.action === "seat" || body.action === "leave") && token) {
+      const [perDevice, perRoom] = await Promise.all([checkLimit("seat", [token]), checkLimit("seatRoom", [code])]);
+      const seatLimited = blocked(perDevice) ?? blocked(perRoom);
+      if (seatLimited) return seatLimited;
+    }
     for (let attempt = 0; attempt < MAX_PLAYERS; attempt++) {
       const raw = await store.read(key);
       if (raw === null) return fail("Không tìm thấy phòng. Kiểm tra lại mã.", 404);
       const room = await loadRoom(raw, key);
+      if (attempt === 0 && body.action !== "seat" && body.action !== "leave" && isHost(room, token)) {
+        const hostLimited = blocked(await checkLimit("hostMutation", [token, code]));
+        if (hostLimited) return hostLimited;
+      }
       const result = mutate(room, body, token);
       if (result instanceof NextResponse) return result;
       const { _notify, _readOnly, ...payload } = result as Record<string, unknown> & { _notify?: boolean; _readOnly?: boolean };

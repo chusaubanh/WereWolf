@@ -53,7 +53,7 @@ export function deviceToken(): string {
 export const hostKey = (code: string) => `masoi:host:${code}`;
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly retryAfter?: number) {
     super(message);
   }
 }
@@ -67,7 +67,7 @@ export async function api<T = unknown>(method: "GET" | "POST", token: string, bo
     body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
   });
   const data = await res.json().catch(() => ({ error: "Lỗi mạng" }));
-  if (!res.ok) throw new ApiError(data.error ?? `Lỗi ${res.status}`, res.status);
+  if (!res.ok) throw new ApiError(data.error ?? `Lỗi ${res.status}`, res.status, Number(res.headers.get("Retry-After") ?? data.retryAfter) || undefined);
   return data as T;
 }
 

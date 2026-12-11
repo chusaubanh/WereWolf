@@ -1078,6 +1078,8 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Không tải được phòng. Kiểm tra kết nối rồi thử lại.": "Couldn’t load the room. Check your connection and try again.",
   "Yêu cầu không hợp lệ.": "Invalid request.",
   "Yêu cầu quá lớn.": "Request too large.",
+  "Bạn thao tác quá nhanh. Thử lại sau {0} giây.": "You're going too fast. Try again in {0} seconds.",
+  "Hệ thống tạm bận, thử lại sau ít phút.": "The system is busy. Try again in a few minutes.",
   "Số ghế phải từ 3 đến {0}.": "The number of seats must be between 3 and {0}.",
   "Không tạo được mã phòng, thử lại.": "Couldn’t create a room code. Please try again.",
   "Không lưu được thay đổi. Kiểm tra kết nối rồi thử lại.": "Couldn’t save the change. Check your connection and try again.",
