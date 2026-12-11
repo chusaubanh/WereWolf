@@ -20,7 +20,7 @@ SPEC-11 chưa đóng. Mọi test chạy được ở máy local đều PASS (b�
 - `WEREWOLF_RECOVERY_KEY` do chủ tự đặt trên Vercel (Production, Secret); không ai khác thấy giá trị.
 - Nhánh `spec-11` đã push; GitHub Actions run 48748392205 xanh cả `verify`, `limits`, `managed` (log có đủ dòng PASS của cloudflare-v2, security-api, recovery-api, reliability-api, rate-limit-api).
 - `main` fast-forward lên `d1f16c9`; Vercel production Ready.
-- Smoke test site thật (một phòng thử, tự hết hạn 24 h): tạo phòng có mã khôi phục 12 ký tự, token host 43 ký tự; host nhận ticket WS; `recover.configured: true`; `recoverHost` 200; token cũ mất quyền, token mới có quyền; dùng lại mã cũ 403.
+- Smoke test site thật (một phòng thử, tự hết hạn 24 h): tạo phòng có mã khôi phục 12 ký tự, token host 43 ký tự; host nhận ticket WS; `recovery.configured: true`; `recoverHost` 200; token cũ mất quyền, token mới có quyền; dùng lại mã cũ 403.
 - Log Vercel: dòng `room_api` chỉ có `evt, method, action, status, ms, cas`; tạo phòng 476 ms, đọc phòng 251 ms.
 - Chưa làm trên production: thử tắt mạng 20 s với host + người chơi, tải 20 người.
 
