@@ -1248,5 +1248,10 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Mất kết nối. Đang hiển thị dữ liệu lần cuối đã xác nhận.": "Connection lost. Showing the last confirmed data.",
   "Đóng": "Close",
   "Mở trang đầy đủ": "Open full page",
-  "Không sao chép được, hãy dùng liên kết Mở trang đầy đủ.": "Could not copy. Use the Open full page link instead."
+  "Không sao chép được, hãy dùng liên kết Mở trang đầy đủ.": "Could not copy. Use the Open full page link instead.",
+  "Lá trước": "Previous card",
+  "Lá sau": "Next card",
+  "Ngoài danh sách đang xem": "Outside the list you are browsing",
+  "Quay về {0}": "Back to {0}",
+  "{0}, lá {1} / {2}": "{0}, card {1} of {2}"
 };

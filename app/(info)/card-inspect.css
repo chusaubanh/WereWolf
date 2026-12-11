@@ -43,6 +43,11 @@
 .ci-links .btn { min-height: 44px; }
 .ci-copy { flex-basis: 100%; min-height: 1.2em; margin: 0; font-size: .9rem; color: var(--landing-muted); }
 
+.ci-foot { justify-content: space-between; gap: 12px; padding-bottom: max(6px, env(safe-area-inset-bottom)); padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); border-top: 1px solid var(--site-line); }
+.ci-nav { min-width: 120px; min-height: 48px; }
+.ci-nav:disabled { opacity: .4; cursor: default; }
+.ci-back { margin-inline: auto; max-width: 100%; }
+
 @media (min-width: 900px) {
   .card-inspect {
     inset: 0; margin: auto; width: min(1000px, calc(100vw - 48px)); height: auto; max-height: min(88vh, 860px); max-height: min(88dvh, 860px);

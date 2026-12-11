@@ -174,12 +174,15 @@ try {
   await soft.getByRole("heading", { level: 1 }).waitFor();
   await soft.locator("dialog").waitFor({ state: "detached" });
   assert.equal(await lockedStyle(soft), bodyStyle);
-  await soft.evaluate(() => window.next.router.push("/features"));
-  await open(soft, "wolf");
-  await soft.evaluate(() => window.next.router.push("/roles/nope"));
-  await soft.waitForURL(`${base}/roles/nope`);
-  await soft.getByText(/404|could not be found|Không tìm thấy/i).first().waitFor();
   await soft.close();
+  // not watched: a soft navigation to a bad id is a 404 fetch, which production logs as a console error
+  const bad = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await openList(bad);
+  await open(bad, "wolf");
+  await bad.evaluate(() => window.next.router.push("/roles/nope"));
+  await bad.waitForURL(`${base}/roles/nope`);
+  await bad.getByText(/404|could not be found|Không tìm thấy/i).first().waitFor();
+  await bad.close();
   // links to /roles from outside the list do a full navigation, not an overlay
   const about = await newPage();
   await about.goto(base + "/about");
@@ -239,8 +242,249 @@ try {
   assert.equal(await lang.evaluate(() => document.documentElement.lang), "en");
   await lang.close();
 
+  // ================= Phase C: browse =================
+  const cardIds = (page) => page.locator(".role-library-card").evaluateAll((els) => els.map((el) => el.getAttribute("data-role-id")));
+  const count = (page) => dialog(page).locator(".ci-count");
+  const nextBtn = (page) => dialog(page).getByRole("button", { name: "Lá sau" });
+  const prevBtn = (page) => dialog(page).getByRole("button", { name: "Lá trước" });
+  const currentId = (page) => new URL(page.url()).pathname.split("/").pop();
+  const historyLength = (page) => page.evaluate(() => history.length);
+
+  // ---- T03: every deck browses exactly its own roles, in deck order ----
+  for (const deckId of ["classic", "expanded", "double-face"]) {
+    const p = await newPage();
+    await openList(p, `/decks/${deckId}`);
+    const expected = await cardIds(p);
+    await open(p, expected[0]);
+    await count(p).filter({ hasText: `1 / ${expected.length}` }).waitFor();
+    assert.equal(await prevBtn(p).isDisabled(), true, `${deckId}: no previous at the start`);
+    const seen = [expected[0]];
+    for (let i = 1; i < expected.length; i++) {
+      await nextBtn(p).click();
+      await p.waitForURL(`${base}/roles/${expected[i]}`);
+      await count(p).filter({ hasText: `${i + 1} / ${expected.length}` }).waitFor();
+      seen.push(currentId(p));
+    }
+    assert.deepEqual(seen, expected, `${deckId}: deck order, nothing from outside the deck`);
+    assert.equal(await nextBtn(p).isDisabled(), true, `${deckId}: no wrap at the end`);
+    await p.keyboard.press("ArrowRight");
+    assert.equal(currentId(p), expected.at(-1), "ArrowRight at the end stays put");
+    await p.close();
+  }
+
+  // ---- T04: many Next/Prev presses are one history entry; Back returns to the source, Forward reopens the last card ----
+  const hist = await newPage();
+  await openList(hist);
+  const before = await historyLength(hist);
+  await open(hist, "villager");
+  assert.equal(await historyLength(hist), before + 1, "opening adds one entry");
+  for (let i = 0; i < 6; i++) await nextBtn(hist).click(), await hist.waitForFunction((n) => document.querySelector(".ci-count")?.textContent.startsWith(`${n} / `), i + 2);
+  for (let i = 0; i < 2; i++) await prevBtn(hist).click(), await hist.waitForFunction((n) => document.querySelector(".ci-count")?.textContent.startsWith(`${n} / `), 6 - i);
+  assert.equal(await historyLength(hist), before + 1, "Prev/Next replace the entry");
+  const lastId = currentId(hist);
+  await hist.goBack();
+  await hist.waitForURL(`${base}/features`);
+  await dialog(hist).waitFor({ state: "detached" });
+  await hist.goForward();
+  await hist.waitForURL(`${base}/roles/${lastId}`);
+  await dialog(hist).waitFor();
+  await count(hist).filter({ hasText: "5 / 53" }).waitFor();
+  await nextBtn(hist).click();
+  await count(hist).filter({ hasText: "6 / 53" }).waitFor();
+  assert.equal(await historyLength(hist), before + 1);
+  await hist.keyboard.press("ArrowLeft");
+  await count(hist).filter({ hasText: "5 / 53" }).waitFor();
+  await hist.close();
+
+  // ---- T07: one result, edges, related outside the list ----
+  const one = await newPage();
+  await openList(one);
+  await one.getByRole("searchbox", { name: "Tìm lá bài" }).fill("tien tri");
+  await one.waitForFunction(() => document.querySelectorAll(".role-library-card").length < 53);
+  const narrowed = await cardIds(one);
+  assert.ok(narrowed.includes("seer") && narrowed.length >= 1);
+  await open(one, "seer");
+  assert.equal(await dialog(one).locator(".ci-foot").count(), narrowed.length > 1 ? 1 : 0);
+  // related card is not in the filtered list: same overlay, no fake index, a way back, one history entry
+  const relatedIds = await dialog(one).locator(".pub-related li").evaluateAll((els) => els.map((el) => el.getAttribute("data-role-id")));
+  const outside = relatedIds.find((id) => !narrowed.includes(id));
+  assert.ok(outside, "a related card outside the filtered list");
+  const histBefore = await historyLength(one);
+  await dialog(one).locator(`[data-role-id="${outside}"] a`).click();
+  await one.waitForURL(`${base}/roles/${outside}`);
+  assert.equal(await one.locator("dialog").count(), 1, "no stacked modal");
+  await dialog(one).getByText("Ngoài danh sách đang xem").waitFor();
+  assert.equal(await count(one).innerText(), "Ngoài danh sách đang xem", "no fake index");
+  assert.equal(await dialog(one).getByRole("button", { name: "Lá sau" }).count(), 0);
+  assert.equal(await historyLength(one), histBefore, "related replaces the entry");
+  assert.equal(await one.locator("[data-role-id]:not(dialog [data-role-id])").count(), narrowed.length, "filters untouched behind the overlay");
+  await dialog(one).getByRole("button", { name: /^Quay về Tiên tri/ }).click();
+  await one.waitForURL(`${base}/roles/seer`);
+  await count(one).filter({ hasText: `/ ${narrowed.length}` }).waitFor();
+  await one.keyboard.press("Escape");
+  await one.waitForURL(`${base}/features`);
+  assert.equal(await one.getByRole("searchbox", { name: "Tìm lá bài" }).inputValue(), "tien tri");
+  assert.deepEqual(await cardIds(one), narrowed);
+  await one.close();
+  // a list with exactly one card has no Prev/Next at all
+  const single = await newPage();
+  await openList(single);
+  await single.getByRole("searchbox", { name: "Tìm lá bài" }).fill("piper");
+  await single.waitForFunction(() => document.querySelectorAll(".role-library-card").length === 1);
+  await open(single, "piper");
+  assert.equal(await single.locator("dialog .ci-nav").count(), 0);
+  await single.keyboard.press("ArrowRight");
+  assert.equal(currentId(single), "piper");
+  await single.close();
+  // edges of a filtered list
+  const edge = await newPage();
+  await openList(edge, "/features?faction=solo");
+  await edge.waitForFunction(() => document.querySelectorAll(".role-library-card").length < 53); // ?faction= is applied after hydration
+  const solo = await cardIds(edge);
+  await open(edge, solo[0]);
+  assert.equal(await prevBtn(edge).isDisabled(), true);
+  await edge.keyboard.press("ArrowLeft");
+  assert.equal(currentId(edge), solo[0]);
+  await edge.keyboard.press("ArrowRight");
+  await edge.waitForURL(`${base}/roles/${solo[1]}`);
+  await edge.close();
+
+  // ---- T08 (arrows): not captured while typing ----
+  // the dialog has no text field, so assert the guard directly: an input inside the dialog must keep its arrow keys
+  const keys = await newPage();
+  await openList(keys);
+  await open(keys, "seer");
+  await keys.evaluate(() => { const i = document.createElement("input"); i.id = "probe"; document.querySelector("dialog .ci-info").prepend(i); i.focus(); });
+  await keys.keyboard.press("ArrowRight");
+  assert.equal(currentId(keys), "seer", "arrow keys in an input do not change the card");
+  await keys.close();
+
+  // ---- T09: swipe on the art changes the card; vertical gestures, text and the screen edge do not ----
+  const touch = await newPage({ width: 390, height: 844 }, { hasTouch: true });
+  await openList(touch);
+  await open(touch, "seer");
+  const gesture = (page, selector, points, pointerType = "touch") => page.evaluate(([sel, pts, type]) => {
+    const el = document.querySelector(sel);
+    const fire = (kind, [x, y]) => el.dispatchEvent(new PointerEvent(kind, { bubbles: true, pointerId: 7, pointerType: type, isPrimary: true, clientX: x, clientY: y }));
+    fire("pointerdown", pts[0]);
+    for (const p of pts.slice(1)) fire("pointermove", p);
+    fire("pointerup", pts.at(-1));
+  }, [selector, points, pointerType]);
+  const art = "dialog .ci-art img";
+  await gesture(touch, art, [[200, 200], [180, 202], [140, 205], [100, 205]]);
+  await touch.waitForURL(`${base}/roles/guard`);
+  await gesture(touch, art, [[100, 200], [140, 203], [200, 205], [260, 205]]);
+  await touch.waitForURL(`${base}/roles/seer`);
+  await gesture(touch, art, [[200, 200], [200, 140], [198, 90]]);
+  await gesture(touch, art, [[200, 200], [190, 215], [150, 280], [130, 300]]);
+  await gesture(touch, art, [[8, 200], [60, 200], [120, 200]]);
+  await gesture(touch, art, [[382, 200], [330, 200], [250, 200]]);
+  await gesture(touch, art, [[200, 200], [195, 200], [180, 201]]);
+  await gesture(touch, art, [[200, 200], [100, 200], [60, 200]], "mouse");
+  await gesture(touch, "dialog .ci-info .ci-short", [[300, 500], [200, 500], [100, 500]]);
+  assert.equal(currentId(touch), "seer", "vertical, edge, short, mouse and text gestures did not move");
+  // real vertical scrolling of the rules still works
+  await touch.locator("dialog .ci-body").evaluate((el) => { el.scrollTop = 300; });
+  assert.ok(await touch.locator("dialog .ci-body").evaluate((el) => el.scrollTop > 0));
+  await touch.close();
+
+  // ---- T12: reduced motion has no animation; fast open / next / close leaves no lock or stuck focus ----
+  const fast = await newPage();
+  await openList(fast);
+  const y0 = await fast.evaluate(() => scrollY);
+  const idsFast = await cardIds(fast);
+  await card(fast, idsFast[2]).click();
+  await dialog(fast).waitFor();
+  assert.equal(await dialog(fast).evaluate((el) => getComputedStyle(el).animationName), "none", "reduced motion: no open animation");
+  await fast.keyboard.press("ArrowRight");
+  await fast.keyboard.press("ArrowRight");
+  await fast.keyboard.press("ArrowRight");
+  await fast.keyboard.press("Escape");
+  await fast.keyboard.press("Escape");
+  await fast.waitForURL(`${base}/features`);
+  await fast.locator("dialog").waitFor({ state: "detached" });
+  assert.equal(await lockedStyle(fast), bodyStyle);
+  assert.equal(await fast.evaluate(() => scrollY), y0);
+  assert.equal(await fast.evaluate(() => document.activeElement?.closest("[data-role-id]")?.getAttribute("data-role-id")), idsFast[2], "focus on the card that opened it");
+  await fast.close();
+  const animated = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+  watch(animated);
+  await openList(animated);
+  await card(animated, "seer").click();
+  await dialog(animated).waitFor();
+  assert.equal(await dialog(animated).evaluate((el) => getComputedStyle(el).animationName), "ci-in", "normal motion: 200 ms open animation");
+  await animated.close();
+
+  // ---- T13: broken art falls back to the name, the rules stay readable, and a good card recovers ----
+  const broken = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }); // not watched: the aborted image is the point
+  await broken.route((url) => url.href.includes("witch.webp"), (route) => route.abort());
+  await openList(broken);
+  const order = await cardIds(broken);
+  const w = order.indexOf("witch");
+  await open(broken, order[w - 1]);
+  await nextBtn(broken).click();
+  await broken.waitForURL(`${base}/roles/witch`);
+  await dialog(broken).locator(".pub-art-missing").waitFor();
+  assert.equal(await dialog(broken).locator(".ci-art img").count(), 0);
+  assert.ok((await dialog(broken).locator(".pub-rules li").count()) >= 1, "rules still readable");
+  await nextBtn(broken).click();
+  await broken.waitForURL(`${base}/roles/${order[w + 1]}`);
+  await broken.waitForFunction(() => { const img = document.querySelector("dialog .ci-art img"); return img?.complete && img.naturalWidth > 0; });
+  assert.equal(await dialog(broken).locator(".pub-art-missing").count(), 0, "next card does not inherit the failure");
+  await prevBtn(broken).click();
+  await dialog(broken).locator(".pub-art-missing").waitFor();
+  await broken.close();
+
+  // ---- T14: repeated open/close, Back during the animation, no listener leak, no history growth ----
+  const loop = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+  watch(loop);
+  await loop.addInitScript(() => {
+    const balance = (window.__listeners = {});
+    for (const [name, target] of [["window", window], ["document", document]]) {
+      const add = target.addEventListener.bind(target), remove = target.removeEventListener.bind(target);
+      target.addEventListener = (type, fn, opts) => { balance[`${name}:${type}`] = (balance[`${name}:${type}`] ?? 0) + 1; return add(type, fn, opts); };
+      target.removeEventListener = (type, fn, opts) => { balance[`${name}:${type}`] = (balance[`${name}:${type}`] ?? 0) - 1; return remove(type, fn, opts); };
+    }
+  });
+  await openList(loop);
+  const cycle = async (how) => {
+    await card(loop, "seer").click();
+    await dialog(loop).waitFor(); // mounted, the 200 ms open animation is still running
+    if (how === "back") await loop.goBack();
+    else { if (how === "x") await dialog(loop).getByRole("button", { name: "Đóng" }).click(); else await loop.keyboard.press("Escape"); }
+    await loop.waitForURL(`${base}/features`);
+    await loop.locator("dialog").waitFor({ state: "detached" });
+  };
+  await cycle("x");
+  const baseline = await loop.evaluate(() => JSON.stringify(window.__listeners));
+  const lenBefore = await historyLength(loop);
+  for (let i = 0; i < 10; i++) await cycle(["x", "escape", "back"][i % 3]);
+  assert.equal(await loop.evaluate(() => JSON.stringify(window.__listeners)), baseline, "window/document listeners are balanced after 10 cycles");
+  assert.equal(await lockedStyle(loop), bodyStyle);
+  assert.equal(await historyLength(loop), lenBefore + 0, "history length is stable (Back pops, close pops)");
+  await loop.close();
+
+  // ---- neighbour art: at most two extra image preloads, none when the user asked to save data ----
+  const preloads = async (saveData) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const p = await ctx.newPage();
+    watch(p);
+    if (saveData) await p.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+    await openList(p);
+    const links = () => p.locator("link[rel=preload][as=image]").count();
+    const idle = await links();
+    await open(p, "guard");
+    if (!saveData) await p.waitForFunction((n) => document.querySelectorAll("link[rel=preload][as=image]").length > n, idle);
+    else await p.waitForTimeout(500); // nothing to wait for: prove the absence after the dialog settled
+    const added = (await links()) - idle;
+    await ctx.close();
+    return added;
+  };
+  assert.equal(await preloads(false), 2, "previous and next art are warmed");
+  assert.equal(await preloads(true), 0, "data saver: nothing extra is preloaded");
+
   assert.deepEqual(problems, [], "no page errors or console errors");
-  console.log("PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN");
+  console.log("PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles");
 } finally {
   await browser.close();
 }
