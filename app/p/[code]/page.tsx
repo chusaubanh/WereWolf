@@ -10,7 +10,7 @@ import { FinishedGame } from "@/components/FinishedGame";
 import type { FinishedGameSnapshot } from "@/lib/recap";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
-import { api, deviceToken, safeGet, safeSet, usePoll, type Realtime } from "@/lib/client";
+import { api, ApiError, deviceToken, isAbort, outcomeOf, safeGet, safeSet, usePoll, type PollOutcome, type Realtime } from "@/lib/client";
 import { FACTION_LABEL, roleArt, ROLES, type GameFaction, type RoleId } from "@/lib/roles";
 import { DECK_COLLECTIONS } from "@/lib/deck-collections";
 import type { PublicLobbySettings } from "@/lib/deck";
@@ -61,20 +61,27 @@ export default function PlayerPage() {
     setNamed(Boolean(saved));
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal): Promise<PollOutcome> => {
     if (!token || !named) return;
     const id = ++request.current;
     try {
-      const s = await api<PlayerState>("GET", token, undefined, `?code=${code}`);
+      const s = await api<PlayerState>("GET", token, undefined, `?code=${code}`, signal);
       if (id !== request.current) return;
       setSt((prev) => (shouldAcceptPublicSnapshot(prev, s) ? s : prev));
       setLoadError("");
       setFatal("");
+      return true;
     } catch (e) {
-      if (id !== request.current) return;
+      if (isAbort(e) || id !== request.current) return;
       const m = (e as Error).message;
-      if (m.includes("Không tìm thấy") || m.includes("Mã phòng gồm")) setFatal(m);
-      else setLoadError(m);
+      if (e instanceof ApiError && (e.status === 404 || m.includes("Mã phòng gồm"))) {
+        // The room is gone: whatever private card this screen held goes with it.
+        setSt(null);
+        setFatal(m);
+        return true;
+      }
+      setLoadError(m);
+      return outcomeOf(e);
     }
   }, [token, code, named]);
 
@@ -83,8 +90,9 @@ export default function PlayerPage() {
   }, [load]);
 
   const interval = !token || !named || fatal ? null
-    : st?.status === "dealt" ? 15000 : 2000;
-  usePoll(load, interval, undefined, interval == null ? undefined : st?.realtime);
+    : 2500; // usePoll stretches this to 15 s on its own while the live socket is up
+  const sync = usePoll(load, interval, undefined, interval == null ? undefined : st?.realtime, false, `${code}:${token}`);
+  const offline = sync.connection === "offline" || sync.connection === "reconnecting";
 
   async function pick(seat: number) {
     if (!name.trim()) return setErr("Nhập tên trước rồi chọn ghế nhé.");
@@ -166,7 +174,8 @@ export default function PlayerPage() {
         code={code}
         role="player"
         hud={playerHud}
-        connection={loadError ? "reconnecting" : "connected"}
+        connection={sync.connection === "offline" ? "error" : sync.connection === "reconnecting" || loadError ? "reconnecting" : "connected"}
+        syncLabel={sync.slow ? t("Cập nhật chậm (không có kết nối trực tiếp)") : undefined}
         playerName={st.myName}
       />
 
@@ -238,8 +247,8 @@ export default function PlayerPage() {
               view={(seat) => ({ label: st.seats[seat], taken: Boolean(st.seats[seat]), mine: st.mySeat === seat })} />
             {err && <p className="error" role="alert">{t(err)}</p>}
             <div className="deck-buttons">
-              <button className="btn" disabled={busy} onClick={() => setMoving(true)}>{t("Đổi ghế")}</button>
-              <button className="btn ghost" disabled={busy} onClick={leave}>{t("Rời ghế")}</button>
+              <button className="btn" disabled={busy || offline} onClick={() => setMoving(true)}>{t("Đổi ghế")}</button>
+              <button className="btn ghost" disabled={busy || offline} onClick={leave}>{t("Rời ghế")}</button>
             </div>
           </div>
         </section>
@@ -259,7 +268,7 @@ export default function PlayerPage() {
           <SeatTable count={st.seatCount}
             view={(seat) => ({ label: st.seats[String(seat)], taken: Boolean(st.seats[String(seat)]), mine: st.mySeat === seat })}
             onSeat={pick}
-            disabled={(seat) => busy || (Boolean(st.seats[String(seat)]) && st.mySeat !== seat)}
+            disabled={(seat) => busy || offline || (Boolean(st.seats[String(seat)]) && st.mySeat !== seat)}
             center={<><b>{Object.keys(st.seats).length}/{st.seatCount}</b><span>{t("người đã ngồi")}</span></>}
           />
           {st.mySeat != null && <button className="btn ghost block" onClick={() => setMoving(false)} disabled={busy}>{t("Quay lại sảnh chờ")}</button>}

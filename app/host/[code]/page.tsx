@@ -25,7 +25,8 @@ import type {
 import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
 import { HostAccess, type HostAccessState } from "@/components/HostAccess";
 import { RecoverHost } from "@/components/RecoverHost";
-import { api, ApiError, clearHostData, hostKey, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage, type Realtime } from "@/lib/client";
+import { api, ApiError, clearHostData, hostKey, isAbort, outcomeOf, readHostStorage, safeGet, safeSet, usePoll, writeHostStorage, type PollOutcome, type Realtime } from "@/lib/client";
+import type { SaveState } from "@/components/GameHud";
 import {
   GENERAL_RULES,
   MAX_PLAYERS,
@@ -75,6 +76,10 @@ type Progress = { gameNo: number; revision: number; game: Game; dirty: boolean }
 type Update = (fn: (g: Game) => Game) => void;
 type Nm = (s: number | null | undefined) => string;
 const NOT_HOST = "Chỉ quản trò mới làm được việc này.";
+const CONFLICT = "Phòng đã thay đổi từ nơi khác. Đã tải lại bản mới nhất, hãy kiểm tra rồi làm lại thao tác.";
+const GONE = "Phòng này không còn nữa. Hãy tạo phòng mới, mã cũ không dùng lại được.";
+// An action whose outcome is unknown, kept byte for byte (opId included) so a retry is the same request.
+type Pending = Record<string, unknown> & { gameNo?: number; gameRevision?: number };
 
 export default function HostPage() {
   const t = useTranslate();
@@ -106,16 +111,18 @@ export default function HostPage() {
   const [access, setAccess] = useState<HostAccessState>({ configured: false, transferExpiresAt: null, clockOffset: 0 });
   const [lost, setLost] = useState(false);
   const lostRef = useRef(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [otherTab, setOtherTab] = useState(false);
+  const loadFailed = useRef(false);
+  const roomRef = useRef<RoomMeta | null>(null);
 
   // Another device took over (or the token no longer works): drop every private thing this screen holds.
-  const loseAuthority = useCallback(() => {
-    if (lostRef.current) return;
-    lostRef.current = true;
+  const dropPrivateState = useCallback(() => {
     request.current++;
     progress.current = null;
     manualInFlight.current = false;
     clearHostData(code);
-    setLost(true);
     setToken("");
     setRoom(null);
     setSeats({});
@@ -132,7 +139,20 @@ export default function HostPage() {
     setManualBusy(false);
     setErr("");
     setFatal("");
+    setPending(null);
+    setConflict(false);
   }, [code]);
+  const loseAuthority = useCallback(() => {
+    if (lostRef.current) return;
+    lostRef.current = true;
+    dropPrivateState();
+    setLost(true);
+  }, [dropPrivateState]);
+  // The room is gone (expired or never existed): nothing private stays, and the code is never reused.
+  const loseRoom = useCallback(() => {
+    dropPrivateState();
+    setFatal(GONE);
+  }, [dropPrivateState]);
   const checkAuthority = (error: unknown) => {
     if (error instanceof ApiError && error.status === 403 && error.message === NOT_HOST) loseAuthority();
   };
@@ -170,7 +190,7 @@ export default function HostPage() {
   }, [code]);
 
   const load = useCallback(
-    async (reloadGame = false) => {
+    async (reloadGame = false, signal?: AbortSignal): Promise<PollOutcome> => {
       if (!token || lostRef.current) return;
       const id = ++request.current;
       try {
@@ -198,9 +218,10 @@ export default function HostPage() {
           token,
           undefined,
           `?code=${code}&game=1`,
+          signal,
         );
         if (id !== request.current) return;
-        if (r.as !== "host") return loseAuthority();
+        if (r.as !== "host") return void loseAuthority();
         setAccess({ configured: Boolean(r.recovery?.configured), transferExpiresAt: r.transfer?.expiresAt ?? null, clockOffset: r.serverNow - Date.now() });
         setRoom(r.room);
         setSeats(r.seats);
@@ -246,22 +267,56 @@ export default function HostPage() {
           if (loaded.dirty) void save();
         }
         setFatal("");
+        if (loadFailed.current) { loadFailed.current = false; setErr(""); }
+        return true;
       } catch (e) {
-        if (id !== request.current) return;
-        const m = (e as Error).message;
-        if (m.includes("Không tìm thấy")) setFatal(m);
-        else setErr(m);
+        if (isAbort(e) || id !== request.current) return;
+        const outcome = outcomeOf(e);
+        if (e instanceof ApiError && e.status === 404) { loseRoom(); return true; }
+        // While offline the status says so; the red banner is for answers the server actually gave.
+        if (outcome === true || !roomRef.current) { loadFailed.current = true; setErr((e as Error).message); }
+        return outcome;
       }
     },
-    [token, code, save, loseAuthority],
+    [token, code, save, loseAuthority, loseRoom],
   );
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  roomRef.current = room;
+  const poll = useCallback((signal: AbortSignal) => load(false, signal), [load]);
   const pollMs = !token || fatal ? null : room?.status === "lobby" || manualV2 ? 2500 : null;
-  usePoll(load, pollMs, undefined, token && !fatal ? realtime : undefined);
+  const sync = usePoll(poll, pollMs, undefined, token && !fatal ? realtime : undefined, false, `${code}:${token}:${fatal ? 1 : 0}`);
+
+  // A snapshot that moved past the unknown action settles the question.
+  useEffect(() => {
+    if (pending && (pending.gameRevision !== gameRevision || pending.gameNo !== room?.gameNo)) setPending(null);
+  }, [pending, gameRevision, room?.gameNo]);
+
+  // Same-token tabs: UX hint only. Arbitration stays with the server's revisions.
+  useEffect(() => {
+    if (!token || typeof BroadcastChannel === "undefined") return;
+    const me = crypto.randomUUID();
+    const peers = new Set<string>();
+    const channel = new BroadcastChannel(`masoi-host-${code}`);
+    channel.onmessage = ({ data }) => {
+      if (!data || data.from === me) return;
+      if (data.type === "bye") peers.delete(data.from);
+      else peers.add(data.from);
+      if (data.type === "hello") channel.postMessage({ type: "here", from: me });
+      setOtherTab(peers.size > 0);
+    };
+    const bye = () => channel.postMessage({ type: "bye", from: me });
+    channel.postMessage({ type: "hello", from: me });
+    window.addEventListener("pagehide", bye);
+    return () => {
+      bye();
+      window.removeEventListener("pagehide", bye);
+      channel.close();
+    };
+  }, [code, token]);
 
   const update: Update = useCallback((fn) => {
     const current = progress.current;
@@ -317,24 +372,31 @@ export default function HostPage() {
     if (result) await load(true);
   }
 
-  async function manualPost<T>(body: Record<string, unknown>, retryPublication = false): Promise<T | null> {
+  // Mutations that carry an opId (publish, start night, override, rematch) may be replayed: the server answers a repeated opId with the stored result.
+  async function manualPost<T>(body: Record<string, unknown>, retryPublication = false, resend?: Pending): Promise<T | null> {
     if (!token || !room || manualInFlight.current) return null;
     manualInFlight.current = true;
     setManualBusy(true);
     setErr("");
-    const payload = { code, gameNo: room.gameNo, gameRevision, ...body };
+    setConflict(false);
+    const payload: Pending = resend ?? { code, gameNo: room.gameNo, gameRevision, ...body };
     const send = () => api<T>("POST", token, payload);
     try {
       const res = await send().catch(async (error: unknown) => {
         if (!retryPublication || (error instanceof ApiError && error.status < 500)) throw error;
+        setPending(payload); // outcome unknown until the server says so; the same payload and opId are all that is ever re-sent
         await load(true);
         return send();
       });
       ++request.current;
+      setPending(null);
       return res;
     } catch (e) {
       checkAuthority(e);
-      setErr((e as Error).message);
+      const definite = e instanceof ApiError && e.status < 500;
+      if (definite) setPending(null);
+      if (e instanceof ApiError && e.status === 409) { setConflict(true); setErr(CONFLICT); }
+      else if (definite || !retryPublication) setErr((e as Error).message);
       await load(true);
       return null;
     } finally {
@@ -343,11 +405,17 @@ export default function HostPage() {
     }
   }
 
+  async function retryPending() {
+    if (!pending) return;
+    if (await manualPost<unknown>({}, true, pending)) await load(true);
+  }
+
   async function sendConsole(payload: { gameNo: number; gameRevision: number; draftRevision: number; opId: string; command: ConsoleCommand }) {
     if (!token || manualInFlight.current) return false;
     manualInFlight.current = true;
     setManualBusy(true);
     setErr("");
+    setConflict(false);
     const send = () => api<{ draft: ManualNightDraft; console: ConsoleProjection }>("POST", token, { code, action: "manualConsole", ...payload });
     try {
       const res = await send().catch(async (error: unknown) => {
@@ -365,7 +433,8 @@ export default function HostPage() {
       checkAuthority(error);
       const uncertain = !(error instanceof ApiError) || error.status >= 500;
       setRetryConsole(uncertain ? payload : null);
-      setErr((error as Error).message);
+      if (error instanceof ApiError && error.status === 409) { setConflict(true); setErr(CONFLICT); }
+      else if (!uncertain) setErr((error as Error).message);
       await load(true);
       return false;
     } finally {
@@ -454,7 +523,7 @@ export default function HostPage() {
     const res = await manualPost<{ game: Game; gameRevision: number; draft: ManualNightDraft; publicState: PublicGameState }>({
       action: "manualStartNight",
       opId,
-    });
+    }, true);
     if (res?.game) {
       setGame(normalize(res.game));
       setGameRevision(res.gameRevision);
@@ -501,6 +570,7 @@ export default function HostPage() {
             <h2>{t("Khôi phục quyền quản trò")}</h2>
             <RecoverHost key={code} initialRoom={code} onClaimed={() => window.location.assign(`/host/${code}`)} />
           </>}
+          {fatal && <a className="btn primary block" href="/play">{t("Tạo phòng mới")}</a>}
           <a className="btn block" href="/">{t("Về trang chủ")}</a>
         </section>
       </>
@@ -520,23 +590,14 @@ export default function HostPage() {
     game,
   });
 
-  const connState =
-    saveStatus === "error" || saveStatus === "conflict"
-      ? "error"
-      : manualBusy || saveStatus === "saving"
-      ? "reconnecting"
-      : "connected";
-
-  const syncText =
-    manualBusy
-      ? t("Đang đồng bộ…")
-      : saveStatus === "saving"
-      ? t("Đang lưu ván…")
-      : saveStatus === "conflict"
-      ? t("Xung đột phiên bản")
-      : saveStatus === "error"
-      ? t("Chưa lưu lên máy chủ")
-      : undefined;
+  const offline = sync.connection === "offline" || sync.connection === "reconnecting";
+  const saveState: SaveState = pending || retryConsole || saveStatus === "error" ? "unknown"
+    : conflict || saveStatus === "conflict" ? "resync"
+      : manualBusy || saveStatus === "saving" ? "saving" : "saved";
+  // While the outcome of an action is open or the server cannot be reached, nothing new may be sent.
+  const locked = offline || saveState === "unknown";
+  const connState = sync.connection === "offline" ? "error" : sync.connection === "reconnecting" ? "reconnecting" : "connected";
+  const syncText = sync.slow ? t("Cập nhật chậm (không có kết nối trực tiếp)") : undefined;
 
   return (
     <GameShell hud={hostHud}>
@@ -546,7 +607,14 @@ export default function HostPage() {
         hud={hostHud}
         connection={connState}
         syncLabel={syncText}
+        save={saveState}
       />
+      {offline && <div className="warn notice" role="status">{t("Mất kết nối. Đang hiển thị dữ liệu lần cuối đã xác nhận.")} {t("Dữ liệu có thể đã cũ")}</div>}
+      {otherTab && <div className="warn notice" role="status">{t("Phòng đang mở ở tab khác. Thao tác ở một tab để tránh xung đột.")}</div>}
+      {pending && !retryConsole && <div className="warn notice" role="status">
+        {t("Chưa chắc thao tác này đã được lưu. Máy chủ chặn xử lý trùng nên gửi lại đúng thao tác này là an toàn.")}
+        <button type="button" className="btn" disabled={manualBusy} onClick={() => void retryPending()}>{t("Thử lại")}</button>
+      </div>}
       {err && (
         <div className="error notice" role="alert">
           {t(err)}
@@ -564,7 +632,7 @@ export default function HostPage() {
         </div>
       )}
       {room.status === "lobby" ? (
-        <Lobby room={room} seats={seats} act={act} deckRequest={deckRequest} />
+        <fieldset className="net-lock" disabled={locked}><Lobby room={room} seats={seats} act={act} deckRequest={deckRequest} /></fieldset>
       ) : legacyGuided ? (
         <section className="card stack" role="alert">
           <p>{t("Ván này dùng chế độ cũ, hãy tạo ván mới.")}</p>
@@ -572,17 +640,17 @@ export default function HostPage() {
         </section>
       ) : manualV2 && finished?.gameNo === room.gameNo && publicState?.status === "finished" ? (
         <FinishedGame key={`finished-${room.gameNo}`} snapshot={finished}>
-          <button type="button" className="btn primary" disabled={manualBusy} onClick={() => void rematch()}>{t("Chơi ván mới")}</button>
+          <button type="button" className="btn primary" disabled={manualBusy || locked} onClick={() => void rematch()}>{t("Chơi ván mới")}</button>
         </FinishedGame>
       ) : manualV2 && game?.winner && !game.pendingHunter && finishReview?.gameNo === room.gameNo ? (
         <FinishedGame key={`review-${room.gameNo}`} snapshot={finishReview} preview>
-          <button type="button" className="btn danger" disabled={manualBusy} onClick={() => void handleDayPublish("finish")}>{t("Công bố kết quả & mở toàn bộ bài")}</button>
+          <button type="button" className="btn danger" disabled={manualBusy || locked} onClick={() => void handleDayPublish("finish")}>{t("Công bố kết quả & mở toàn bộ bài")}</button>
         </FinishedGame>
       ) : manualV2 && game && room.roles ? (
         <>
         {retryConsole && <div className="warn notice" role="status">
           {t("Chưa xác nhận được thao tác. Hãy kiểm tra lại kết quả lưu.")}
-          <button type="button" className="btn" disabled={manualBusy} onClick={() => void sendConsole(retryConsole)}>{t("Kiểm tra lại thao tác")}</button>
+          <button type="button" className="btn" disabled={manualBusy || offline} onClick={() => void sendConsole(retryConsole)}>{t("Kiểm tra lại thao tác")}</button>
         </div>}
         <ManualHost
           key={room.gameNo}
@@ -593,7 +661,7 @@ export default function HostPage() {
           draft={manualDraft}
           dayDraft={dayDraft}
           publicState={publicState}
-          busy={manualBusy || Boolean(retryConsole)}
+          busy={manualBusy || Boolean(retryConsole) || locked}
           nightConsole={nightConsole}
           nightReview={nightReview}
           onRecord={handleManualRecord}
@@ -621,7 +689,7 @@ export default function HostPage() {
       ) : (
         <p className="muted">{t("Đang tải ván…")}</p>
       )}
-      {token && <HostAccess code={code} token={token} state={access} onChanged={() => load()} onLostAuthority={loseAuthority} />}
+      {token && <fieldset className="net-lock" disabled={locked}><HostAccess code={code} token={token} state={access} onChanged={() => void load()} onLostAuthority={loseAuthority} /></fieldset>}
     </GameShell>
   );
 }

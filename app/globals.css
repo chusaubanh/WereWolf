@@ -639,8 +639,30 @@ summary:hover { color: var(--moon); }
   color: #EBD4AE;
 }
 
-.game-conn[data-conn="connected"] {
+.game-conn[data-conn="connected"],
+.game-conn[data-save="saved"] {
   color: #A4C7AC;
+}
+
+.game-conn[data-save="unknown"],
+.game-conn[data-save="resync"],
+.game-conn[data-save="revoked"] {
+  color: #F4D58C;
+  border-color: #B49A70;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A disabled fieldset that adds no box: it only switches off the controls inside while the host is offline. */
+.net-lock {
+  display: contents;
 }
 
 .game-conn[data-conn="reconnecting"],

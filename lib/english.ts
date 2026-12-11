@@ -1232,5 +1232,18 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Chưa bật khôi phục quyền quản trò trên máy chủ.": "Host recovery is not enabled on the server.",
   "Mã không đúng hoặc đã hết hạn.": "The code is wrong or has expired.",
   "Mã khôi phục không hợp lệ.": "The recovery code is not valid.",
-  "Thiết bị này đang giữ một ghế trong ván. Hãy nhận quyền trên thiết bị khác.": "This device holds a seat in the game. Take over on a different device."
+  "Thiết bị này đang giữ một ghế trong ván. Hãy nhận quyền trên thiết bị khác.": "This device holds a seat in the game. Take over on a different device.",
+  "Đã lưu": "Saved",
+  "Đang lưu": "Saving",
+  "Chưa xác định đã lưu": "Not confirmed as saved",
+  "Cần đồng bộ lại": "Needs resync",
+  "Mất quyền quản trò": "Host access lost",
+  "Cập nhật chậm (không có kết nối trực tiếp)": "Updates are slow (no live connection)",
+  "Dữ liệu có thể đã cũ": "Data may be out of date",
+  "Phòng đang mở ở tab khác. Thao tác ở một tab để tránh xung đột.": "This room is open in another tab. Work in one tab to avoid conflicts.",
+  "Phòng đã thay đổi từ nơi khác. Đã tải lại bản mới nhất, hãy kiểm tra rồi làm lại thao tác.": "The room changed elsewhere. The latest version is loaded; check it and redo the action.",
+  "Chưa chắc thao tác này đã được lưu. Máy chủ chặn xử lý trùng nên gửi lại đúng thao tác này là an toàn.": "It is not certain this action was saved. The server blocks duplicates, so sending the same action again is safe.",
+  "Tạo phòng mới": "Create a new room",
+  "Phòng này không còn nữa. Hãy tạo phòng mới, mã cũ không dùng lại được.": "This room no longer exists. Create a new room; the old code cannot be reused.",
+  "Mất kết nối. Đang hiển thị dữ liệu lần cuối đã xác nhận.": "Connection lost. Showing the last confirmed data."
 };

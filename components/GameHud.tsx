@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Moon, Sun, Trophy, Wifi, WifiOff } from "lucide-react";
+import { Check, CircleHelp, LoaderCircle, LogOut, Moon, RefreshCw, ShieldOff, Sun, Trophy, Wifi, WifiOff } from "lucide-react";
 import { ForgedFrame } from "@/components/ForgedBrand";
 import { LanguageSwitch, useTranslate } from "@/components/Language";
 import type { HudConnection, PublicHudState } from "@/lib/hud";
@@ -34,6 +34,7 @@ export function GameHud({
   connection = "connected",
   playerName,
   syncLabel,
+  save,
 }: {
   code: string;
   role: "host" | "player";
@@ -41,6 +42,7 @@ export function GameHud({
   connection?: HudConnection;
   playerName?: string | null;
   syncLabel?: string;
+  save?: SaveState;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -85,6 +87,7 @@ export function GameHud({
             </span>
           )}
           <ConnectionStatus connection={connection} label={syncLabel} />
+          {save && <SaveStatus state={save} />}
         </div>
 
         <div className="game-hud-actions">
@@ -141,6 +144,9 @@ export function LifeStatus({ status }: { status: "alive" | "dead" }) {
   );
 }
 
+export type SaveState = "saved" | "saving" | "unknown" | "resync" | "revoked";
+
+// Calm states are an icon with text for screen readers; trouble spells itself out. Both stay live regions so changes are announced once.
 export function ConnectionStatus({
   connection,
   label,
@@ -149,21 +155,29 @@ export function ConnectionStatus({
   label?: string;
 }) {
   const t = useTranslate();
-  if (connection === "connected" && !label) {
-    return (
-      <span className="game-conn" data-conn="connected" title={t("Đã đồng bộ")}>
-        <Wifi size={14} aria-hidden="true" />
-      </span>
-    );
-  }
+  const calm = connection === "connected" && !label;
+  const text = label ?? (connection === "connected" ? t("Đã đồng bộ") : connection === "reconnecting" ? t("Đang kết nối lại") : t("Mất kết nối"));
   return (
-    <span className="tag game-conn" data-conn={connection} role="status">
-      {connection === "connected" ? (
-        <Wifi size={14} aria-hidden="true" />
-      ) : (
-        <WifiOff size={14} aria-hidden="true" />
-      )}{" "}
-      {label ?? (connection === "reconnecting" ? t("Đang kết nối lại") : t("Mất kết nối"))}
+    <span className={calm ? "game-conn" : "tag game-conn"} data-conn={connection} role="status" aria-live="polite" title={text}>
+      {connection === "connected" ? <Wifi size={14} aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}{" "}
+      <span className={calm ? "sr-only" : undefined}>{text}</span>
+    </span>
+  );
+}
+
+const SAVE_TEXT: Record<SaveState, string> = {
+  saved: "Đã lưu", saving: "Đang lưu", unknown: "Chưa xác định đã lưu", resync: "Cần đồng bộ lại", revoked: "Mất quyền quản trò",
+};
+const SAVE_ICON = { saved: Check, saving: LoaderCircle, unknown: CircleHelp, resync: RefreshCw, revoked: ShieldOff };
+
+export function SaveStatus({ state }: { state: SaveState }) {
+  const t = useTranslate();
+  const Icon = SAVE_ICON[state];
+  const calm = state === "saved";
+  return (
+    <span className={calm ? "game-conn" : "tag game-conn"} data-save={state} role="status" aria-live="polite" title={t(SAVE_TEXT[state])}>
+      <Icon size={14} aria-hidden="true" />{" "}
+      <span className={calm ? "sr-only" : undefined}>{t(SAVE_TEXT[state])}</span>
     </span>
   );
 }

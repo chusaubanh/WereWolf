@@ -1,6 +1,7 @@
 "use client";
 // Tiện ích phía trình duyệt: token thiết bị, gọi API, polling.
 import { useEffect, useRef, useState } from "react";
+import { connectionOf, fullJitter, HEARTBEAT_MS, pollDelay, SLOW_POLLING_MS, type HttpState, type SyncConnection } from "./backoff.ts";
 
 export function safeGet(key: string): string | null {
   try {
@@ -93,14 +94,94 @@ export type Realtime = { url: string; ticket: string; expiresAt: number };
 
 type PollPhase = { stage: string; deadline: number | null; serverNow: number };
 
-/** Timed phases without player actions can run their clocks locally until the next server deadline. */
+/** What a loader tells the scheduler: true = HTTP worked, false = it failed, a number = it failed and asks to wait that many seconds (429). Nothing = superseded or aborted. */
+export type PollOutcome = boolean | number | void;
+export type Loader = (signal: AbortSignal) => PollOutcome | Promise<PollOutcome>;
+export type { SyncConnection };
+
+export const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+export const outcomeOf = (error: unknown): PollOutcome =>
+  error instanceof ApiError ? (error.status === 429 ? error.retryAfter ?? 1 : error.status >= 500 ? false : true) : false;
+
+/** One refresh at a time. Extra requests while one runs collapse into exactly one trailing refresh. */
+function createRefresher(getLoader: () => Loader, report: (state: HttpState) => void) {
+  let running: Promise<void> | null = null;
+  let trailing = false;
+  let ctrl: AbortController | null = null;
+  let failures = 0;
+  let notBefore = 0;
+  let quick = 0; // fast retries left after a wake-up signal failed: the network is often not ready the instant it announces itself
+  let wake: ReturnType<typeof setTimeout> | undefined;
+  let afterRun: (() => void) | null = null;
+
+  async function run(manual: boolean) {
+    const mine = (ctrl = new AbortController());
+    // Timer retries stay quietly "offline"; only a real wake-up signal (online, focus, visibility, ready) says "reconnecting".
+    if (failures > 0 && manual) report("reconnecting");
+    let outcome: PollOutcome;
+    try { outcome = await getLoader()(mine.signal); } catch (error) { outcome = isAbort(error) ? undefined : false; }
+    if (mine !== ctrl) return; // aborted or replaced: the newer owner reports
+    ctrl = null;
+    running = null;
+    if (outcome === true) { failures = 0; notBefore = 0; quick = 0; report("ok"); }
+    else if (outcome === false || typeof outcome === "number") {
+      failures++;
+      quick = manual ? 3 : Math.max(0, quick - 1);
+      if (typeof outcome === "number") notBefore = Date.now() + outcome * 1000;
+      report("offline");
+    }
+    if (trailing) { trailing = false; self.request(true); } else afterRun?.();
+  }
+
+  const self = {
+    get failures() { return failures; },
+    get quick() { return quick; },
+    /** The browser says the network is gone: a hint, undone by the next HTTP success. */
+    markOffline() { failures = Math.max(failures, 1); report("offline"); },
+    onIdle(fn: (() => void) | null) { afterRun = fn; },
+    /** requestRefresh: every trigger (ready, changed, visibility, online, focus, interval) ends up here. */
+    request(manual = false): Promise<void> {
+      if (typeof document !== "undefined" && document.hidden) return Promise.resolve();
+      if (running) {
+        trailing = true;
+        if (manual && failures > 0) report("reconnecting");
+        return running;
+      }
+      const wait = notBefore - Date.now();
+      if (wait > 0) {
+        clearTimeout(wake);
+        wake = setTimeout(() => void self.request(manual), wait + 50);
+        return Promise.resolve();
+      }
+      return (running = run(manual));
+    },
+    /** Code or token changed, or the page is going away. */
+    reset(resume: boolean) {
+      ctrl?.abort();
+      ctrl = null;
+      running = null;
+      trailing = false;
+      failures = 0;
+      notBefore = 0;
+      clearTimeout(wake);
+      if (resume) afterRun?.();
+    },
+  };
+  return self;
+}
+
+/**
+ * Timed phases without player actions can run their clocks locally until the next server deadline.
+ * Returns the sync state: the connection (live / polling / reconnecting / offline) and whether polling has been the only channel for a while.
+ */
 export function usePoll(
-  fn: () => void | Promise<void>,
+  fn: Loader,
   intervalMs: number | null,
   phase?: PollPhase,
   realtime?: Realtime,
   keepPolling = false,
-) {
+  resetKey = "",
+): { connection: SyncConnection; slow: boolean } {
   const ref = useRef(fn);
   ref.current = fn;
   const realtimeUrl = realtime?.url;
@@ -108,107 +189,147 @@ export function usePoll(
   const ticketRef = useRef(realtime);
   ticketRef.current = realtime;
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
+  const [http, setHttp] = useState<HttpState>("ok");
+  const [slow, setSlow] = useState(false);
   const live = Boolean(realtimeUrl && liveUrl === realtimeUrl);
   const pollInterval = live && !keepPolling && intervalMs != null ? Math.max(intervalMs, 15_000) : intervalMs;
   const quiet = phase && (live || phase.stage === "settle" || phase.stage === "announce" || phase.stage === "discussion");
   const remaining = quiet && phase.deadline != null ? phase.deadline - phase.serverNow : null;
+  const [refresher] = useState(() => createRefresher(() => ref.current, setHttp));
+  const connection = connectionOf(http, Boolean(realtimeUrl), live);
+
+  // Polling as the only channel for more than 30 s is worth saying out loud.
+  const polling = connection === "polling";
+  useEffect(() => {
+    setSlow(false);
+    if (!polling) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_POLLING_MS);
+    return () => clearTimeout(timer);
+  }, [polling]);
+
+  // A different room or device token: nothing from the old one may land.
+  useEffect(() => {
+    refresher.reset(false);
+    setHttp("ok");
+    return () => refresher.reset(true);
+  }, [resetKey, refresher]);
+
+  useEffect(() => {
+    const refresh = () => void refresher.request(true);
+    const markOffline = () => refresher.markOffline();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("offline", markOffline);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("offline", markOffline);
+    };
+  }, [refresher]);
 
   useEffect(() => {
     if (!realtimeUrl) return;
     let socket: WebSocket | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
+    let pingSent: number | null = null;
     let disposed = false;
+
+    function schedule() {
+      if (disposed || retry != null) return; // never more than one reconnect pending
+      retry = setTimeout(() => { retry = undefined; void connect(); }, fullJitter(attempts++));
+    }
 
     async function connect() {
       if (disposed || !realtimeUrl) return;
       if ((ticketRef.current?.expiresAt ?? 0) - Date.now() < 30_000) {
         // The loader refreshes the ticket; give React a moment to pass it down.
-        try { await ref.current(); } catch {}
+        await refresher.request(true);
         await new Promise((resolve) => setTimeout(resolve, 100));
         if (disposed) return;
       }
       const ticket = ticketRef.current?.ticket;
-      if (!ticket) {
-        retry = setTimeout(connect, Math.min(30_000, 1_000 * 2 ** Math.min(attempts++, 5)));
-        return;
-      }
+      if (!ticket) return schedule();
       const connection = new WebSocket(realtimeUrl, ["werewolf-v1", ticket]);
       socket = connection;
+      pingSent = null;
       connection.addEventListener("message", (event) => {
         if (disposed || socket !== connection || typeof event.data !== "string") return;
+        if (event.data === "pong") { pingSent = null; return; }
         try {
           const message = JSON.parse(event.data);
           if (message.type === "ready") {
             attempts = 0;
+            pingSent = null;
             setLiveUrl(realtimeUrl);
           }
-          if ((message.type === "ready" || message.type === "changed") && !document.hidden) void ref.current();
+          if (message.type === "ready" || message.type === "changed") void refresher.request(true);
         } catch {}
       });
       connection.addEventListener("close", () => {
         if (disposed || socket !== connection) return;
         setLiveUrl(null);
-        if (!document.hidden) void ref.current();
-        const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempts++, 5));
-        retry = setTimeout(connect, delay);
+        void refresher.request(true);
+        schedule();
       });
     }
 
-    connect();
-    const keepalive = setInterval(() => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
-    }, 30_000);
+    void connect();
+    // Heartbeat: a ping per interval; no pong for two intervals means the socket is half-dead.
+    const heartbeat = setInterval(() => {
+      if (socket?.readyState !== WebSocket.OPEN) return;
+      if (pingSent != null && Date.now() - pingSent >= 2 * HEARTBEAT_MS) return socket.close();
+      if (pingSent == null) {
+        pingSent = Date.now();
+        socket.send("ping");
+      }
+    }, HEARTBEAT_MS);
     return () => {
       disposed = true;
-      clearInterval(keepalive);
+      clearInterval(heartbeat);
       clearTimeout(retry);
       socket?.close();
     };
-  }, [realtimeUrl]);
+  }, [realtimeUrl, refresher]);
 
   useEffect(() => {
     if (pollInterval == null) return;
     const activeInterval = pollInterval;
     const due = remaining == null ? null : performance.now() + Math.max(0, remaining) + 150;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let running = false;
     let stopped = false;
     let checkedDeadline = false;
 
     function schedule() {
-      if (stopped || document.hidden || running || timer != null) return;
-      const delay = due == null || checkedDeadline ? activeInterval : Math.min(15_000, Math.max(0, due - performance.now()));
+      if (stopped || document.hidden || timer != null) return;
+      const delay = due == null || checkedDeadline ? (refresher.quick > 0 ? 800 + Math.random() * 700 : pollDelay(activeInterval, refresher.failures)) : Math.min(15_000, Math.max(0, due - performance.now()));
       timer = setTimeout(() => {
         timer = undefined;
-        void poll();
+        if (due != null && performance.now() >= due) checkedDeadline = true;
+        // Hidden or deferred (Retry-After) requests run later and call onIdle themselves; a hidden tab resumes on visibilitychange.
+        void refresher.request();
       }, delay);
-    }
-
-    async function poll() {
-      if (stopped || document.hidden || running) return;
-      if (due != null && performance.now() >= due) checkedDeadline = true;
-      running = true;
-      try {
-        await ref.current();
-      } finally {
-        running = false;
-        schedule();
-      }
     }
 
     function onVisibility() {
       clearTimeout(timer);
       timer = undefined;
-      if (!document.hidden) void poll();
+      if (!document.hidden) schedule();
     }
 
+    // Any finished refresh re-arms the timer: a pending long backoff delay must not outlive the success that ended the outage.
+    refresher.onIdle(() => { clearTimeout(timer); timer = undefined; schedule(); });
     schedule();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      refresher.onIdle(null);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [pollInterval, remaining]);
+  }, [pollInterval, remaining, refresher]);
+
+  return { connection, slow: slow && connection === "polling" };
 }
