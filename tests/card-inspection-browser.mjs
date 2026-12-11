@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { base } from "./helpers.mjs";
 
 // SPEC-10A: card inspection overlay. Selectors are role/label based and scoped to the dialog; no fixed sleeps.
-const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
+// WEREWOLF_BROWSER=webkit runs the same flows on WebKit (the accessibility-tree and CDP checks are Chromium only).
+const isWebkit = process.env.WEREWOLF_BROWSER === "webkit";
+const browser = isWebkit ? await webkit.launch() : await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
 const problems = [];
 const watch = (page) => {
   page.on("pageerror", (e) => problems.push(`pageerror ${e.message}`));
@@ -31,6 +33,9 @@ const scrolledTo = async (page, y) => {
   await page.evaluate((top) => scrollTo(0, top), y);
   await page.waitForFunction((top) => Math.abs(scrollY - top) < 2, y);
 };
+// the scroll lock is released by an effect cleanup, which WebKit runs a tick after the node is gone: poll, do not sample
+const unlockedStyle = { value: null };
+const unlocked = (page) => page.waitForFunction((style) => (document.body.getAttribute("style") ?? "") === style, unlockedStyle.value);
 const lockedStyle = (page) => page.evaluate(() => document.body.getAttribute("style") ?? "");
 
 try {
@@ -38,6 +43,7 @@ try {
   const page = await newPage();
   await openList(page);
   const bodyStyle = await lockedStyle(page);
+  unlockedStyle.value = bodyStyle;
   await open(page, "seer");
   assert.equal(await page.locator("dialog[open]").count(), 1);
   const d = dialog(page);
@@ -59,18 +65,20 @@ try {
   for (let i = 0; i < 25; i++) { await page.keyboard.press("Shift+Tab"); assert.ok(await inside(), `Shift+Tab ${i}`); }
   assert.equal(await page.evaluate(() => { const nav = document.querySelector("header a"); const r = nav.getBoundingClientRect(); return document.elementFromPoint(r.x + 4, r.y + 4) !== nav; }), true, "background is not clickable");
   // screen readers: the page behind is out of the accessibility tree (native modal dialog), not just covered
+  if (!isWebkit) {
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const behind = nodes.filter((n) => n.role?.value === "link" && !n.ignored && !n.name?.value.includes("Mở trang") && !["Ma Sói Truyền Thống", "Ma Sói Mở Rộng", "Ma Sói Hai Mặt"].includes(n.name?.value));
   const reachable = behind.filter((n) => /Chơi ngay|Bộ bài|Hướng dẫn|Ủng hộ/.test(n.name?.value ?? ""));
   assert.deepEqual(reachable.map((n) => n.name.value), [], "nav links are hidden from assistive tech while the overlay is open");
+  }
   assert.match(await lockedStyle(page), /position: fixed/, "page scroll is locked");
 
   // ---- Escape closes, focus returns to the card, scroll lock is gone ----
   await page.keyboard.press("Escape");
   await page.waitForURL(`${base}/features`);
   await dialog(page).waitFor({ state: "detached" });
-  assert.equal(await lockedStyle(page), bodyStyle, "body style restored exactly");
+  await unlocked(page);
   assert.equal(await page.evaluate(() => document.activeElement?.closest("[data-role-id]")?.getAttribute("data-role-id")), "seer", "focus is back on the card");
 
   // ---- T02: filter + deck + search + scroll survive open and close (X, Back and Escape) ----
@@ -97,7 +105,7 @@ try {
     assert.equal(await page.getByRole("searchbox", { name: "Tìm lá bài" }).inputValue(), "t");
     assert.deepEqual(await page.locator(".role-library-card").evaluateAll((els) => els.map((el) => el.getAttribute("data-role-id"))), ids, "same list, same order");
     assert.equal(await page.getByRole("button", { name: /Phe Dân làng/ }).getAttribute("aria-pressed"), "true");
-    assert.equal(await lockedStyle(page), bodyStyle);
+    await unlocked(page);
     assert.equal(await page.evaluate(() => document.activeElement?.closest("[data-role-id]")?.getAttribute("data-role-id")), target, `focus back on the card (${how})`);
   }
   // a filter change after closing still updates the URL (history.replaceState keeps working with the router)
@@ -155,7 +163,7 @@ try {
   await out.waitForURL(`${base}/decks/expanded`);
   await out.getByRole("heading", { level: 1, name: "Ma Sói Mở Rộng" }).waitFor();
   await out.locator("dialog").waitFor({ state: "detached" });
-  assert.equal(await lockedStyle(out), bodyStyle);
+  await unlocked(out);
   // history is [classic, seer overlay, expanded]: Back is the overlay again, a second Back is the deck page with no ghost
   await out.goBack();
   await out.waitForURL(`${base}/roles/seer`);
@@ -163,7 +171,7 @@ try {
   await out.goBack();
   await out.waitForURL(`${base}/decks/classic`);
   await out.locator("dialog").waitFor({ state: "detached" });
-  assert.equal(await lockedStyle(out), bodyStyle);
+  await unlocked(out);
   await out.close();
   // programmatic soft navigation out of the overlay (nav links are inert behind it)
   const soft = await newPage();
@@ -173,7 +181,7 @@ try {
   await soft.waitForURL(`${base}/about`);
   await soft.getByRole("heading", { level: 1 }).waitFor();
   await soft.locator("dialog").waitFor({ state: "detached" });
-  assert.equal(await lockedStyle(soft), bodyStyle);
+  await unlocked(soft);
   await soft.close();
   // not watched: a soft navigation to a bad id is a 404 fetch, which production logs as a console error
   const bad = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
@@ -206,6 +214,8 @@ try {
     const p = await newPage({ width, height });
     await openList(p);
     await open(p, "witch");
+    await p.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector("dialog[open]").getAnimations().length === 0))))); // measure the settled layout
+    await p.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector("dialog[open]").getAnimations().length === 0))))); // measure the settled layout
     const m = await p.evaluate(() => {
       const dlg = document.querySelector("dialog[open]");
       const x = dlg.querySelector(".ci-close").getBoundingClientRect();
@@ -403,7 +413,7 @@ try {
   await fast.keyboard.press("Escape");
   await fast.waitForURL(`${base}/features`);
   await fast.locator("dialog").waitFor({ state: "detached" });
-  assert.equal(await lockedStyle(fast), bodyStyle);
+  await unlocked(fast);
   assert.equal(await fast.evaluate(() => scrollY), y0);
   assert.equal(await fast.evaluate(() => document.activeElement?.closest("[data-role-id]")?.getAttribute("data-role-id")), idsFast[2], "focus on the card that opened it");
   await fast.close();
@@ -460,7 +470,7 @@ try {
   const lenBefore = await historyLength(loop);
   for (let i = 0; i < 10; i++) await cycle(["x", "escape", "back"][i % 3]);
   assert.equal(await loop.evaluate(() => JSON.stringify(window.__listeners)), baseline, "window/document listeners are balanced after 10 cycles");
-  assert.equal(await lockedStyle(loop), bodyStyle);
+  await unlocked(loop);
   assert.equal(await historyLength(loop), lenBefore + 0, "history length is stable (Back pops, close pops)");
   await loop.close();
 
@@ -497,7 +507,8 @@ try {
   await keep.waitForURL(`${base}/roles/${lowIds[lowIds.indexOf(low) + 1]}`);
   await count(keep).filter({ hasText: `${lowIds.indexOf(low) + 2} / ` }).waitFor();
   assert.equal(await keep.evaluate(() => document.querySelector("dialog").dataset.mark), "same", "Next does not remount the dialog");
-  assert.equal(await keep.evaluate(() => document.activeElement?.textContent?.trim()), "Tiếp", "focus stays on the Next button");
+  // Safari does not focus a button on click, so only Chromium can assert where focus went
+  if (!isWebkit) assert.equal(await keep.evaluate(() => document.activeElement?.textContent?.trim()), "Tiếp", "focus stays on the Next button");
   await keep.keyboard.press("Escape");
   await keep.waitForURL(`${base}/features`);
   await keep.locator("dialog").waitFor({ state: "detached" });
@@ -525,6 +536,7 @@ try {
     const p = await newPage(viewport);
     await openList(p);
     await open(p, "cupid");
+    await p.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector("dialog[open]").getAnimations().length === 0)))));
     const m = await p.evaluate(() => {
       const dlg = document.querySelector("dialog[open]"), x = dlg.querySelector(".ci-close").getBoundingClientRect();
       return { pageOverflow: document.documentElement.scrollWidth > innerWidth, dialogOverflow: dlg.scrollWidth > dlg.clientWidth, closeInView: x.top >= 0 && x.bottom <= innerHeight && x.right <= innerWidth };

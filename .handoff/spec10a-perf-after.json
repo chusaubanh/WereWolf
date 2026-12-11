@@ -1,0 +1,130 @@
+{
+  "/features@390": {
+    "median": {
+      "lcp": 108,
+      "cls": 0.00026781002690724916,
+      "jsBytes": 249940,
+      "imageBytes": 896104,
+      "requests": 58
+    },
+    "runs": [
+      {
+        "lcp": 356,
+        "cls": 0.00026781002690724916,
+        "jsBytes": 249940,
+        "imageBytes": 896104,
+        "requests": 58
+      },
+      {
+        "lcp": 108,
+        "cls": 0.00026781002690724916,
+        "jsBytes": 249940,
+        "imageBytes": 896104,
+        "requests": 58
+      },
+      {
+        "lcp": 108,
+        "cls": 0.00026781002690724916,
+        "jsBytes": 249940,
+        "imageBytes": 896104,
+        "requests": 58
+      }
+    ]
+  },
+  "/features@1440": {
+    "median": {
+      "lcp": 128,
+      "cls": 0.016408816105511616,
+      "jsBytes": 261082,
+      "imageBytes": 2220774,
+      "requests": 108
+    },
+    "runs": [
+      {
+        "lcp": 120,
+        "cls": 0.016408816105511616,
+        "jsBytes": 261082,
+        "imageBytes": 2220774,
+        "requests": 108
+      },
+      {
+        "lcp": 128,
+        "cls": 0.016408816105511616,
+        "jsBytes": 261082,
+        "imageBytes": 2220774,
+        "requests": 108
+      },
+      {
+        "lcp": 128,
+        "cls": 0.016408816105511616,
+        "jsBytes": 261082,
+        "imageBytes": 2220774,
+        "requests": 108
+      }
+    ]
+  },
+  "/decks/classic@390": {
+    "median": {
+      "lcp": 192,
+      "cls": 0.00014017687559354227,
+      "jsBytes": 248476,
+      "imageBytes": 715736,
+      "requests": 55
+    },
+    "runs": [
+      {
+        "lcp": 192,
+        "cls": 0.00014017687559354227,
+        "jsBytes": 248476,
+        "imageBytes": 715736,
+        "requests": 55
+      },
+      {
+        "lcp": 120,
+        "cls": 0.00014017687559354227,
+        "jsBytes": 248476,
+        "imageBytes": 715736,
+        "requests": 55
+      },
+      {
+        "lcp": 196,
+        "cls": 0.00014017687559354227,
+        "jsBytes": 248476,
+        "imageBytes": 715736,
+        "requests": 55
+      }
+    ]
+  },
+  "/decks/classic@1440": {
+    "median": {
+      "lcp": 204,
+      "cls": 0.000023390614283264746,
+      "jsBytes": 262153,
+      "imageBytes": 749438,
+      "requests": 72
+    },
+    "runs": [
+      {
+        "lcp": 204,
+        "cls": 0.000023390614283264746,
+        "jsBytes": 262153,
+        "imageBytes": 749438,
+        "requests": 72
+      },
+      {
+        "lcp": 216,
+        "cls": 0.000023390614283264746,
+        "jsBytes": 262153,
+        "imageBytes": 749438,
+        "requests": 72
+      },
+      {
+        "lcp": 200,
+        "cls": 0.000023390614283264746,
+        "jsBytes": 262153,
+        "imageBytes": 749438,
+        "requests": 72
+      }
+    ]
+  }
+}

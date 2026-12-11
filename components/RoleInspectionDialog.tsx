@@ -86,7 +86,7 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
     if (first.current) { first.current = false; return; }
     setAnnouncement(inList ? t(`${name}, lá ${index + 1} / ${ids.length}`) : name);
     // the focused Prev/Next may have just become disabled at an edge
-    if (document.activeElement === document.body || document.activeElement === dialog.current) {
+    if (document.activeElement === document.body) {
       dialog.current?.querySelector<HTMLElement>(".ci-nav:not(:disabled)")?.focus() ?? closeButton.current?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce on card change only, not on language change
@@ -106,7 +106,7 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
   };
   // Prev/Next/related REPLACE the entry, so one Back always returns to the source however many cards were seen.
   const show = (target: RoleId, how: "next" | "prev" | "fade" = "fade") => {
-    if (closing.current || target === id) return;
+    if (closing.current || target === (requested.current ?? id)) return; // compare with the card already requested, the URL can be ahead of this render
     setSwap(how);
     requested.current = target;
     router.replace(`/roles/${target}`, { scroll: false });
