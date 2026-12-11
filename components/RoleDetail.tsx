@@ -75,8 +75,8 @@ export function RoleView({ id, variant, artProps, infoRef, footer }: {
   </>;
 
   if (modal) return <div className="ci-body">
-    <div className="ci-art" {...artProps}><Art key={id} id={id} variant="modal" /></div>
-    <div className="ci-info" ref={infoRef}>
+    <div className="ci-art" key={`art-${id}`} {...artProps}><Art id={id} variant="modal" /></div>
+    <div className="ci-info" key={id} ref={infoRef}>
       {faction}{name}{alt}
       <p className="ci-short">{t(role.short)}</p>
       {sections}

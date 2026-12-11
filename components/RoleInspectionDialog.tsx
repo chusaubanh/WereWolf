@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, ExternalLink, Link2, X } from "lucide-react";
 import { LanguageSwitch, useTranslate } from "@/components/Language";
 import { useInspection } from "@/components/Inspection";
@@ -49,6 +49,7 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
   const sourcePath = session ? new URL(session.sourceHref, location.origin).pathname : null;
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
   const [announcement, setAnnouncement] = useState("");
+  const [swap, setSwap] = useState<"next" | "prev" | "fade" | undefined>(); // how the content last changed; unset on first open
 
   const ids = session?.ids ?? [];
   const index = ids.indexOf(id);
@@ -104,15 +105,16 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
     if (session) router.back(); else router.push("/features", { scroll: false });
   };
   // Prev/Next/related REPLACE the entry, so one Back always returns to the source however many cards were seen.
-  const show = (target: RoleId) => {
+  const show = (target: RoleId, how: "next" | "prev" | "fade" = "fade") => {
     if (closing.current || target === id) return;
+    setSwap(how);
     requested.current = target;
     router.replace(`/roles/${target}`, { scroll: false });
   };
   const step = (delta: 1 | -1) => {
     const from = ids.indexOf(requested.current ?? id);
     const target = from >= 0 ? ids[from + delta] : undefined;
-    if (target) show(target);
+    if (target) show(target, delta > 0 ? "next" : "prev");
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -163,7 +165,7 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
   const back = session && !inList ? session.lastInList : null;
 
   return (
-    <dialog ref={dialog} className="card-inspect" aria-labelledby="ci-title"
+    <dialog ref={dialog} className="card-inspect" aria-labelledby="ci-title" data-swap={swap}
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
       onKeyDown={onKeyDown}>
@@ -189,4 +191,11 @@ export function RoleInspectionDialog({ id }: { id: RoleId }) {
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
     </dialog>
   );
+}
+
+/** The single dialog, kept mounted while the slot moves between roles. Hidden whenever the URL leaves /roles/* (the pathname can change a commit before the slot reports the new id). */
+export function InspectionHost() {
+  const { active } = useInspection();
+  const pathname = usePathname();
+  return active && pathname.startsWith("/roles/") ? <RoleInspectionDialog id={active} /> : null;
 }

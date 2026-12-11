@@ -483,6 +483,77 @@ try {
   assert.equal(await preloads(false), 2, "previous and next art are warmed");
   assert.equal(await preloads(true), 0, "data saver: nothing extra is preloaded");
 
+  // ---- one dialog element for the whole browse: no reopen, focus stays on Next, scroll behind is restored after Prev/Next ----
+  const keep = await newPage();
+  await openList(keep);
+  const lowIds = await cardIds(keep);
+  const low = lowIds[Math.floor(lowIds.length * 0.6)];
+  await card(keep, low).scrollIntoViewIfNeeded();
+  const keepY = await keep.evaluate(() => scrollY);
+  assert.ok(keepY > 300);
+  await open(keep, low);
+  await keep.evaluate(() => { document.querySelector("dialog").dataset.mark = "same"; });
+  await nextBtn(keep).click();
+  await keep.waitForURL(`${base}/roles/${lowIds[lowIds.indexOf(low) + 1]}`);
+  await count(keep).filter({ hasText: `${lowIds.indexOf(low) + 2} / ` }).waitFor();
+  assert.equal(await keep.evaluate(() => document.querySelector("dialog").dataset.mark), "same", "Next does not remount the dialog");
+  assert.equal(await keep.evaluate(() => document.activeElement?.textContent?.trim()), "Tiếp", "focus stays on the Next button");
+  await keep.keyboard.press("Escape");
+  await keep.waitForURL(`${base}/features`);
+  await keep.locator("dialog").waitFor({ state: "detached" });
+  assert.equal(await keep.evaluate(() => scrollY), keepY, "scroll behind is restored after Prev/Next");
+  await keep.close();
+
+  // ---- card change transition: content slides in the press direction, none under reduced motion ----
+  const swapAnim = async (reducedMotion) => {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+    watch(p);
+    await openList(p);
+    await open(p, "seer");
+    assert.equal(await dialog(p).evaluate((el) => el.dataset.swap ?? ""), "", "first open: no swap animation");
+    await p.keyboard.press("ArrowRight");
+    await p.waitForURL(`${base}/roles/guard`);
+    const name = await dialog(p).locator(".ci-info").evaluate((el) => getComputedStyle(el).animationName);
+    await p.close();
+    return name;
+  };
+  assert.equal(await swapAnim("no-preference"), "ci-swap-next");
+  assert.equal(await swapAnim("reduce"), "none");
+
+  // ---- extra checks: zoom 200%, landscape phone, long EN text, reload of the overlay URL, JavaScript off ----
+  const fitCheck = async (viewport, label) => {
+    const p = await newPage(viewport);
+    await openList(p);
+    await open(p, "cupid");
+    const m = await p.evaluate(() => {
+      const dlg = document.querySelector("dialog[open]"), x = dlg.querySelector(".ci-close").getBoundingClientRect();
+      return { pageOverflow: document.documentElement.scrollWidth > innerWidth, dialogOverflow: dlg.scrollWidth > dlg.clientWidth, closeInView: x.top >= 0 && x.bottom <= innerHeight && x.right <= innerWidth };
+    });
+    assert.deepEqual(m, { pageOverflow: false, dialogOverflow: false, closeInView: true }, label);
+    const last = dialog(p).locator(".pub-rules li").last();
+    await last.scrollIntoViewIfNeeded();
+    assert.ok(await last.isVisible(), `${label}: last rule reachable`);
+    await p.close();
+  };
+  await fitCheck({ width: 720, height: 450 }, "200% zoom of 1440x900 (720x450 CSS px)");
+  await fitCheck({ width: 844, height: 390 }, "landscape phone");
+  const longEn = await newPage({ width: 390, height: 844 });
+  await longEn.addInitScript(() => localStorage.setItem("masoi:language", "en"));
+  await openList(longEn);
+  await open(longEn, "pi");
+  assert.equal(await longEn.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth), true, "longest EN name does not overflow");
+  await dialog(longEn).getByRole("heading", { level: 2 }).waitFor();
+  await longEn.reload();
+  await longEn.getByRole("heading", { level: 1 }).waitFor();
+  assert.equal(await longEn.locator("dialog").count(), 0, "reloading the overlay URL shows the full page");
+  await longEn.close();
+  const noJs = await browser.newPage({ javaScriptEnabled: false });
+  await noJs.goto(base + "/features");
+  const noJsHref = await noJs.locator('[data-role-id="seer"] a').getAttribute("href");
+  await noJs.goto(base + noJsHref);
+  assert.ok((await noJs.content()).includes("Luật chi tiết"), "without JavaScript the card link reaches the full role page");
+  await noJs.close();
+
   assert.deepEqual(problems, [], "no page errors or console errors");
   console.log("PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles");
 } finally {

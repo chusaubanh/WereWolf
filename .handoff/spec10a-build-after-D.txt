@@ -1,0 +1,55 @@
+
+> ma-soi@1.0.0 build
+> next build
+
+▲ Next.js 16.4.5 (Turbopack)
+✓ Running next.config.ts took 32ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.1s
+  Running TypeScript ...
+  Finished TypeScript in 3.2s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/124) ...
+  Generating static pages using 11 workers (31/124) 
+  Generating static pages using 11 workers (62/124) 
+  Generating static pages using 11 workers (93/124) 
+✓ Generating static pages using 11 workers (124/124) in 2.9s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├   /(.)roles/[id]
+│ ├ ● /(.)roles/villager
+│ ├ ● /(.)roles/seer
+│ ├ ● /(.)roles/guard
+│ └ ● [+50 more paths]
+├ ○ /about
+├ ƒ /api/room
+├ ○ /apple-icon.png
+├ ○ /decks
+├   /decks/[id]
+│ ├ ● /decks/classic
+│ ├ ● /decks/expanded
+│ └ ● /decks/double-face
+├ ○ /features
+├ ƒ /host/[code]
+├ ○ /how-to-play
+├ ○ /icon.svg
+├ ○ /manifest.webmanifest
+├ ƒ /p/[code]
+├ ○ /play
+├   /roles/[id]
+│ ├ ● /roles/villager
+│ ├ ● /roles/seer
+│ ├ ● /roles/guard
+│ └ ● [+50 more paths]
+├ ○ /sitemap.xml
+└ ○ /support
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

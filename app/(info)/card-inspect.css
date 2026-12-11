@@ -53,12 +53,20 @@
     inset: 0; margin: auto; width: min(1000px, calc(100vw - 48px)); height: auto; max-height: min(88vh, 860px); max-height: min(88dvh, 860px);
     border: 1px solid var(--ci-line); border-radius: 10px; box-shadow: 0 18px 48px #000c;
   }
-  .ci-body { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 28px; overflow: hidden; padding: 22px 28px 24px; }
-  .ci-art { margin: 0; }
+  .ci-body { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 28px; overflow: hidden; padding: 22px 28px 24px; }
+  .ci-art { margin: 0; align-self: center; }
   .ci-art img, .ci-art .pub-art-missing { max-height: none; }
   .ci-info { overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 8px; }
 }
 
+/* Card change: content only, opacity + a short slide in the press direction; the dialog itself does not re-animate. */
+.card-inspect[data-swap] .ci-art, .card-inspect[data-swap] .ci-info { animation: ci-swap-fade 160ms ease-out; }
+.card-inspect[data-swap="next"] .ci-art, .card-inspect[data-swap="next"] .ci-info { animation-name: ci-swap-next; }
+.card-inspect[data-swap="prev"] .ci-art, .card-inspect[data-swap="prev"] .ci-info { animation-name: ci-swap-prev; }
+@keyframes ci-swap-fade { from { opacity: 0; } }
+@keyframes ci-swap-next { from { opacity: 0; transform: translateX(20px); } }
+@keyframes ci-swap-prev { from { opacity: 0; transform: translateX(-20px); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .card-inspect[open], .card-inspect[open]::backdrop { animation: none; }
+  .card-inspect[open], .card-inspect[open]::backdrop, .card-inspect[data-swap] .ci-art, .card-inspect[data-swap] .ci-info { animation: none; }
 }
