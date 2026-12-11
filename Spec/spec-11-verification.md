@@ -4,11 +4,25 @@
 
 SPEC-11 chưa đóng. Mọi test chạy được ở máy local đều PASS (bộ nhớ và Worker local), nhưng:
 
-- P0 (chặn route legacy của Worker, khóa `/ws`) chỉ có hiệu lực trên production sau khi **deploy Worker mới và đặt env production**. Gate A chưa thể đóng khi chưa deploy. Hiện không có quyền deploy: BLOCKED.
+- P0 (chặn route legacy, khóa `/ws`): ĐÃ deploy và xác minh trên production 11/12/2026 (mục 0).
 - Redis: không có instance test, BLOCKED.
-- Staging/production: chưa chạy gì, BLOCKED. Số đo bên dưới là của `wrangler dev` local trên ổ D: chậm (Next đã cảnh báo "Slow filesystem detected"), không phải số đo production.
+- Production: đã deploy và chạy smoke test (mục 0); chưa thử mất mạng 20 s và tải 20 người trên production. Số đo bên dưới là của `wrangler dev` local trên ổ D: chậm (Next đã cảnh báo "Slow filesystem detected"), không phải số đo production.
 - Chưa đạt mục tiêu p95 mutation <= 1 s và 95% client đồng bộ <= 5 s trên Worker local (xem phần Đo đạc).
-- CI: workflow đã sửa nhưng GitHub Actions không chạy được ở máy local; từng chuỗi lệnh của CI đã được chạy tay một lần (xem mục D6).
+- CI: GitHub Actions đã chạy xanh cả ba job (run 48748392205).
+
+## 0. Triển khai production (11/12/2026, chủ đã cho phép)
+
+- Worker `werewolf-ws` đã deploy (version `8324b52c-3c9c-4747-9391-f049093968e6`). Smoke test trên production:
+  - `GET /api/health` trả `{"ok":true,"service":"werewolf-ws","managedRooms":true}`.
+  - `GET /api/rooms/ABCD/state` (legacy) trả 410; WS legacy trả 410.
+  - `?managed=1` không bearer trả 401; WS managed không ticket trả 401.
+  - Next cũ (`main` 63e9bc3) vẫn đọc Worker mới: `GET /api/room?code=ZZZZ` trả 404 đúng thông điệp, không 500.
+- `WEREWOLF_RECOVERY_KEY` do chủ tự đặt trên Vercel (Production, Secret); không ai khác thấy giá trị.
+- Nhánh `spec-11` đã push; GitHub Actions run 48748392205 xanh cả `verify`, `limits`, `managed` (log có đủ dòng PASS của cloudflare-v2, security-api, recovery-api, reliability-api, rate-limit-api).
+- `main` fast-forward lên `d1f16c9`; Vercel production Ready.
+- Smoke test site thật (một phòng thử, tự hết hạn 24 h): tạo phòng có mã khôi phục 12 ký tự, token host 43 ký tự; host nhận ticket WS; `recover.configured: true`; `recoverHost` 200; token cũ mất quyền, token mới có quyền; dùng lại mã cũ 403.
+- Log Vercel: dòng `room_api` chỉ có `evt, method, action, status, ms, cas`; tạo phòng 476 ms, đọc phòng 251 ms.
+- Chưa làm trên production: thử tắt mạng 20 s với host + người chơi, tải 20 người.
 
 ## 1. Baseline
 
@@ -215,7 +229,7 @@ TTL: phòng hết hạn 24 giờ sau lần ghi cuối (DO `expiresAt`, Redis TTL
 
 ## 11. Definition of Done (spec §8)
 
-- [ ] P0 legacy routes và socket cũ bị vô hiệu hóa theo rollout xác minh. Code đã chặn và test local PASS; chưa deploy nên chưa xác minh ở production.
+- [x] P0 legacy routes và socket cũ bị vô hiệu hóa theo rollout xác minh. Đã deploy 11/12/2026 và smoke test production: legacy 410, managed không bearer/ticket 401 (mục 0).
 - [ ] (một phần) Auth projection, ticket/limiter, privacy test pass; không làm chậm đáng kể luồng 20 người cùng Wi-Fi. PASS trên Mem và WL cho privacy/limiter. Về độ chậm: Mem p95 23 ms; WL p95 2356 ms là hạn chế của Worker local, chưa có số production, vì vậy mục "không làm chậm" chỉ được chứng minh trên Mem.
 - [x] Recovery/transfer không cần account, credential rotate atomic, mất response xử lý an toàn (REC-01 đến REC-05 PASS trên Mem và WL).
 - [x] Reconnect + multi-tab conflict + idempotency hoạt động đúng, không false saved (NET, CON PASS trên Mem và WL).
@@ -223,4 +237,4 @@ TTL: phòng hết hạn 24 giờ sau lần ghi cuối (DO `expiresAt`, Redis TTL
 - [x] UI VI/EN, mobile-first, không thêm bước bắt buộc vào từng lượt gọi vai (UI-01 PASS, đã xem ảnh 360/390).
 - [x] Có evidence và tài liệu deploy; không thay luật hoặc tính năng ngoài scope. File này, README VI/EN.
 
-Kết luận: SPEC-11 giữ trạng thái **OPEN** cho tới khi deploy Worker + env production, chạy smoke test production, và xử lý các mục NOT RUN/BLOCKED ở trên.
+Kết luận: SPEC-11 giữ trạng thái **OPEN**: đã deploy và smoke test production, nhưng Redis, TTL-01, thử mất mạng và tải 20 người trên production chưa chạy.
