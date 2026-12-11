@@ -1,0 +1,33 @@
+
+> ma-soi@1.0.0 test:e2e
+> node tests/e2e.mjs && node tests/security-api.mjs && node tests/recovery-api.mjs && node tests/reliability-api.mjs && node tests/site.mjs && node tests/deck-browser.mjs && node tests/manual-day-browser.mjs && node tests/double-face-browser.mjs && node tests/manual-console-browser.mjs && node tests/recovery-browser.mjs && node tests/reliability-browser.mjs && node tests/home-browser.mjs && node tests/pages-browser.mjs && node tests/card-inspection-browser.mjs
+
+PASS: atomic deck review and deal, public lobby privacy, both Double Face deals, Hunter precedence, frozen recap and rematch
+PASS: API projection, host auth, token and body hygiene
+(node:6276) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Total_AI/08_Tien_Ich_Doi_Song/Apps/ma-soi/lib/recovery-code.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\Total_AI\08_Tien_Ich_Doi_Song\Apps\ma-soi\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: recovery API (transfer expiry skipped: start the server with WEREWOLF_TRANSFER_TTL_MS=1500 to run it)
+PASS: replay, eviction, payload mismatch, token loss and refresh
+PASS: mobile reflow, room entry, keyboard focus, reduced motion, quiet audio, bilingual controls and role search
+PASS: match setup at 320/390/768/1440, VI/EN search, preset preview, warnings, stale roster, persisted draft and lost deal response
+PASS: vote and recap at 390/768/1440, VI/EN, keyboard, post-game reconnect, and lost-response recovery at publish and rematch
+PASS: Double Face browser setup, two clients, both privacy modes, hold to reveal, and two-card recap
+PASS console at 360/390/768/1280/1440, private Seer, lost response, idempotency, stale tab, Witch, fake wake, Hunter, day vote, 20 seats and VI/EN
+(node:26680) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Total_AI/08_Tien_Ich_Doi_Song/Apps/ma-soi/lib/translate.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\Total_AI\08_Tien_Ich_Doi_Song\Apps\ma-soi\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok vi desktop
+  ok en 360x640
+  ok en desktop
+  ok vi 360x640
+  ok vi 390x844
+  ok lost response and blocked storage
+PASS: create code panel, recovery on a second device, lost-authority screen, transfer, VI/EN, 360 and 1280 wide, keyboard path
+PASS: reliability fault injection {"pollingSyncMs":1237}
+PASS: homepage hero toggle, draw card, decks, characters, seer demo, English, reduced motion, overflow
+PASS: decks, deck/role detail + 404, archive filters and query, about factions, tutorial, support, English, overflow
+PASS: card inspection overlay: open, close, history, filters kept, focus, inert, modifier clicks, 404s, widths, VI/EN, deck browse, Prev/Next replace history, related outside the list, swipe, reduced motion, broken art, 10 open/close cycles
+EXIT 0

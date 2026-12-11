@@ -401,8 +401,10 @@ try {
   // ---- T12: reduced motion has no animation; fast open / next / close leaves no lock or stuck focus ----
   const fast = await newPage();
   await openList(fast);
-  const y0 = await fast.evaluate(() => scrollY);
   const idsFast = await cardIds(fast);
+  // in view first: Playwright scrolls a partly hidden target on click, which would move the baseline (fonts differ per OS)
+  await card(fast, idsFast[2]).scrollIntoViewIfNeeded();
+  const y0 = await fast.evaluate(() => scrollY);
   await card(fast, idsFast[2]).click();
   await dialog(fast).waitFor();
   assert.equal(await dialog(fast).evaluate((el) => getComputedStyle(el).animationName), "none", "reduced motion: no open animation");
