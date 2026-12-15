@@ -16,7 +16,9 @@ try {
     const { code, hostToken } = await call("", { action: "create", seatCount: 5 });
     const tokens = Array.from({ length: 5 }, () => crypto.randomUUID());
     const gm = (action, fields = {}) => call(hostToken, { code, action, gameNo: 1, gameRevision: 0, ...fields });
-    await Promise.all(tokens.map((token, i) => call(token, { action: "seat", code, seat: i + 1, name: `Player ${i + 1}` })));
+    const longName = "Người chơi tên dài 12345";
+    const playerName = (seat) => seat === 1 ? longName : `Player ${seat}`;
+    await Promise.all(tokens.map((token, i) => call(token, { action: "seat", code, seat: i + 1, name: playerName(i + 1) })));
     const deck = await prepareDeck(gm, (await call(hostToken, undefined, code)).room, { wolf: 1, villager: 4 });
     await gm("deal", deck);
     const data = await call(hostToken, undefined, code);
@@ -32,11 +34,11 @@ try {
       localStorage.setItem(`masoi:host:${code}`, hostToken);
       localStorage.setItem("masoi:language", en ? "en" : "vi");
     }, { code, hostToken, en });
-    await playerContext.addInitScript(({ token, en, wolf }) => {
+    await playerContext.addInitScript(({ token, en, name }) => {
       localStorage.setItem("masoi:device", token);
-      localStorage.setItem("masoi:name", `Player ${wolf}`);
+      localStorage.setItem("masoi:name", name);
       localStorage.setItem("masoi:language", en ? "en" : "vi");
-    }, { token: tokens[wolf - 1], en, wolf });
+    }, { token: tokens[wolf - 1], en, name: playerName(wolf) });
     const host = await hostContext.newPage();
     const player = await playerContext.newPage();
     const button = (name) => host.getByRole("button", { name, exact: true });
@@ -59,7 +61,7 @@ try {
     await tally.focus();
     await host.keyboard.press("Space");
     assert.equal(await tally.getAttribute("aria-pressed"), "true");
-    const count = (n) => host.getByRole("spinbutton", { name: `${pick("Số phiếu", "Vote count")} · ${n} (Player ${n})`, exact: true });
+    const count = (n) => host.getByRole("spinbutton", { name: `${pick("Số phiếu", "Vote count")} · ${n} (${playerName(n)})`, exact: true });
     await count(wolf).fill("2");
     await count(other).fill("2");
     await button(pick("Lưu bản nháp", "Save draft")).click();
@@ -83,12 +85,14 @@ try {
 
     // The server commits but the browser loses the response. A retry must not duplicate the result.
     const lost = new Set();
+    let committedFinish;
     await host.route("**/api/room", async (route) => {
       const action = route.request().postDataJSON()?.action;
       if (["manualPublishDay", "manualPublishFinish", "rematch"].includes(action) && !lost.has(action)) {
         lost.add(action);
         const committed = await route.fetch();
         assert.ok(committed.ok());
+        if (action === "manualPublishFinish") committedFinish = (await committed.json()).finished;
         await route.abort("connectionreset");
       } else {
         await route.continue();
@@ -110,11 +114,18 @@ try {
     const rematch = button(pick("Chơi ván mới", "Play another game"));
     await rematch.waitFor();
     assert.ok(lost.has("manualPublishFinish"));
+    assert.equal(committedFinish?.publication, "published");
     assert.equal(await player.locator(".epilogue").count(), 0);
     await playerContext.setOffline(false);
     await player.reload();
     await player.getByRole("heading", { name: pick("Tất cả lá bài đã được lật", "All role cards revealed"), exact: true }).waitFor();
+    const published = await call(tokens[wolf - 1], undefined, code);
+    assert.deepEqual(published.finished, committedFinish);
+    assert.ok(await player.evaluate((gameId) => ![localStorage, sessionStorage].some((storage) =>
+      Object.values(storage).some((value) => value.includes(gameId))), committedFinish.gameId), "player storage does not retain Chronicle");
     assert.equal(await player.locator(".epilogue-role").count(), 5);
+    await player.locator(".epilogue-role").getByText(`#1 ${longName}`, { exact: true }).waitFor();
+    assert.ok(await noOverflow(player), "long published names fit on the recap");
     assert.equal(await player.getByRole("button", { name: pick("Chơi ván mới", "Play another game"), exact: true }).count(), 0);
     if (endOutput) {
       await snap(host, "host-winner", endOutput);
@@ -125,6 +136,23 @@ try {
     await player.keyboard.press("Space");
     await player.getByRole("heading", { name: pick("Câu chuyện của ván đấu", "The story of this game"), exact: true }).waitFor();
     await player.locator(".epilogue-story li").filter({ hasText: pick("Cả bàn chọn treo", "The table chose to execute") }).waitFor();
+    if (viewport.width === 390) {
+      const unknownFact = async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        if (json.finished) {
+          json.finished.coverage = "complete";
+          json.finished.events.splice(1, 0, { id: "synthetic-future", phase: { kind: "night", n: 1 }, fact: { kind: "future" } });
+        }
+        await route.fulfill({ response, json });
+      };
+      await player.route("**/api/room?*", unknownFact);
+      await player.reload();
+      await story.click();
+      await player.getByText("Một phần diễn biến chưa được ghi nhận.", { exact: true }).waitFor();
+      await player.locator(".epilogue-story li").filter({ hasText: "Cả bàn chọn treo" }).waitFor();
+      await player.unroute("**/api/room?*", unknownFact);
+    }
     if (endOutput) await snap(player, "player-story", endOutput);
     host.once("dialog", (dialog) => dialog.accept());
     await rematch.click();

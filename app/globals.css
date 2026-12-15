@@ -165,6 +165,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .manual-tally-controls .btn { min-width: 44px; }
 .manual-tally-controls input { width: 64px; text-align: center; }
 .manual-tally-confirm { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+@media (max-width: 540px) {
+  .manual-day-primary-actions { position: sticky; bottom: 0; z-index: 4; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--panel); box-shadow: 0 -8px 18px #100b09b8; }
+  .manual-day-primary-actions .btn { flex: 1; min-width: 0; }
+}
 
 .epilogue { gap: 24px; }
 .epilogue-banner {

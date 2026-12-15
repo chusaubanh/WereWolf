@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
+import { chromium } from "playwright";
 import { prepareDeck } from "./helpers.mjs";
 
 const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3267";
@@ -81,7 +82,7 @@ assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code, Da
 const tampered = mint(code).replace(/.$/, (c) => (c === "A" ? "B" : "A"));
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${tampered}` })).status, 401, "Tampered signature");
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "https://evil.example" })).status, 403, "Wrong Origin");
-const accepted = await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "http://127.0.0.1:3100" });
+const accepted = await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: new URL(base).origin });
 assert.equal(accepted.status, 101, "Valid ticket and allowed Origin");
 assert.equal(accepted.headers["sec-websocket-protocol"], "werewolf-v1");
 accepted.socket.destroy();
@@ -183,6 +184,37 @@ try {
   assert.equal(outside.manualDraft, undefined);
   await new Promise((resolve) => setTimeout(resolve, 250));
   assert.deepEqual(messages, [], "Private console commands never notify Mortals over WebSocket");
+
+  const reason = "Synthetic correction visibility check";
+  const wolfCall = initial.nightConsole.steps.find((step) => step.id === "wolf");
+  const outsideBefore = { ...outside, realtime: undefined };
+  const command = async (kind, fields = {}) => {
+    const current = await read(hostToken);
+    return gm("manualConsole", { gameRevision: current.gameRevision, draftRevision: current.manualDraft.revision,
+      opId: randomUUID(), command: { kind, instance: wolfCall.instance, ...fields } });
+  };
+  await command("record", { targets: [find("villager")] });
+  await command("acknowledge");
+  await command("decline", { reason });
+  assert.ok((await read(hostToken)).nightConsole.corrections.some((entry) => entry.reason === reason));
+  assert.deepEqual({ ...(await read(playerToken)), realtime: undefined }, outsideBefore, "Correction leaves player API projection unchanged");
+
+  const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript((token) => {
+      localStorage.setItem("masoi:device", token);
+      localStorage.setItem("masoi:name", "V2 test");
+    }, playerToken);
+    await page.goto(`${base}/p/${code}`);
+    await page.locator(".role-panel").waitFor();
+    const dom = await page.locator("body").innerHTML();
+    assert.ok(!dom.includes(reason) && !dom.includes(hostToken), "Player DOM contains neither correction nor host credential");
+    assert.equal(await page.locator(".gm-console, .gm-feedback, .gm-audit").count(), 0);
+    assert.deepEqual(messages, [], "Private record, acknowledge and correction send no player WS frames");
+  } finally {
+    await browser.close();
+  }
   async function dawn() {
     const current = await read(hostToken);
     const fields = { gameRevision: current.gameRevision, draftRevision: current.manualDraft.revision };
@@ -232,8 +264,49 @@ try {
   const finished = expectMessage("changed");
   await gm("manualPublishFinish", { gameRevision: staged.gameRevision, opId: "finish-v2" });
   assert.deepEqual(await finished, { type: "changed" });
-  assert.equal((await read(playerToken)).finished.roster.length, 5);
+  const currentPublication = (await read(playerToken)).finished;
+  assert.equal(currentPublication.roster.length, 5);
+  assert.equal(currentPublication.publication, "published");
   assert.equal((await read()).finished, undefined);
+  // The Worker local test owns this synthetic room. Use its service API to exercise
+  // old on-disk shapes across the actual Next GET projection and publication gate.
+  if (process.env.WEREWOLF_TEST_LEGACY_STORAGE === "1") {
+    assert.equal(new URL(base).hostname, "127.0.0.1");
+    assert.equal(privateUrl.hostname, "127.0.0.1");
+    const readRaw = async () => (await (await fetch(privateUrl, { headers: bearer })).json()).raw;
+    const replace = async (previous, value) => {
+      const next = JSON.stringify(value);
+      const response = await fetch(privateUrl, {
+        method: "PUT", headers: { ...bearer, "content-type": "application/json" },
+        body: JSON.stringify({ previous, next, notify: false }),
+      });
+      assert.equal(response.status, 200);
+      return next;
+    };
+    const originalRaw = await readRaw();
+    const originalRoom = JSON.parse(originalRaw);
+    const { chronicle, finished: stored, ...oldRoom } = originalRoom;
+    assert.equal(chronicle.gameId, currentPublication.gameId);
+    const { schemaVersion, gameId, startedAt, coverageDetail, publication, ...oldRecap } = stored;
+    let updatedRaw = await replace(originalRaw, { ...oldRoom, finished: oldRecap });
+    const legacy = (await read(playerToken)).finished;
+    assert.equal(legacy.publication, "legacy");
+    assert.equal(legacy.gameId, undefined);
+    assert.deepEqual(legacy.roster, currentPublication.roster);
+    updatedRaw = await replace(updatedRaw, { ...oldRoom, finished: { ...oldRecap, publication: "preview", events: [] } });
+    const fallback = (await read(playerToken)).finished;
+    assert.equal(fallback.publication, "legacy");
+    assert.equal(fallback.coverage, "partial");
+    assert.ok(fallback.events.length > 0);
+    assert.deepEqual((await read(playerToken)).finished, fallback);
+    assert.equal(await readRaw(), updatedRaw, "GET never backfills an identity or rewrites a legacy room");
+    updatedRaw = await replace(updatedRaw, { ...oldRoom, finished: {
+      ...oldRecap, schemaVersion: 999, publication: "published", events: [{ fact: { kind: "future", secret: "synthetic private field" } }],
+    } });
+    assert.deepEqual((await read(playerToken)).finished, fallback, "unsupported stored versions use the legacy fallback without projecting their facts");
+    await replace(updatedRaw, originalRoom);
+    assert.deepEqual((await read(playerToken)).finished, currentPublication);
+  }
   const reset = expectMessage("changed");
   await gm("rematch", { gameRevision: staged.gameRevision + 1, opId: "rematch-v2" });
   assert.deepEqual(await reset, { type: "changed" });

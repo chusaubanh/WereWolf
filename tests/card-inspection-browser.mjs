@@ -54,6 +54,12 @@ try {
   await d.getByRole("heading", { name: "Luật chi tiết" }).waitFor();
   assert.ok((await d.locator(".pub-rules li").count()) >= 1);
   await d.getByRole("img", { name: "Tiên tri" }).first().waitFor();
+  const columnFit = await d.evaluate((element) => {
+    const body = element.querySelector(".ci-body").getBoundingClientRect();
+    const info = element.querySelector(".ci-info").getBoundingClientRect();
+    return info.right <= body.right - 20 && info.left >= body.left;
+  });
+  assert.ok(columnFit, "SPEC-10B desktop columns stay inside dialog padding");
   assert.equal(await d.getByRole("link", { name: "Ma Sói Truyền Thống" }).getAttribute("href"), "/decks/classic");
   assert.equal(await d.getByRole("link", { name: /^Mở trang đầy đủ/ }).getAttribute("href"), "/roles/seer");
   assert.equal(await d.locator("h1").count(), 0, "the overlay has no second h1");
@@ -408,6 +414,9 @@ try {
   await card(fast, idsFast[2]).click();
   await dialog(fast).waitFor();
   assert.equal(await dialog(fast).evaluate((el) => getComputedStyle(el).animationName), "none", "reduced motion: no open animation");
+  const stillCard = dialog(fast).locator(".ci-card");
+  await stillCard.hover();
+  assert.equal(await stillCard.evaluate((el) => getComputedStyle(el).transform), "none", "reduced motion: no card hover transform");
   await fast.keyboard.press("ArrowRight");
   await fast.keyboard.press("ArrowRight");
   await fast.keyboard.press("ArrowRight");

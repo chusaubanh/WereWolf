@@ -98,7 +98,7 @@ assert.equal((await lobby.host()).hostEpoch, 2);
 
 const room = await fixture(5);
 const composition = { wolf: 1, hunter: 1, villager: 1, tanner: 1, cupid: 1 };
-ok(await room.send("deal", await room.prepare(composition)));
+const chronicleDeal = ok(await room.send("deal", await room.prepare(composition)));
 const dealt = await room.host();
 const find = (id) => Number(Object.keys(dealt.room.roles).find((seat) => dealt.room.roles[seat] === id));
 const gm = (action, fields) => room.send(action, { gameNo: 1, ...fields });
@@ -138,6 +138,9 @@ assert.equal((await room.read(room.players[0].token)).data.finished, undefined, 
 ok(await gm("manualPublishFinish", { gameRevision: 3, opId: "finish" }));
 const recap = (await room.host()).finished;
 assert.ok(recap);
+assert.equal(recap.publication, "published");
+assert.equal(recap.gameId, chronicleDeal.gameId);
+assert.equal(recap.startedAt, chronicleDeal.startedAt);
 await takeOver(room, "transfer"); // published recap
 assert.deepEqual((await room.host()).finished, recap);
 assert.deepEqual(ok(await room.read(room.players[0].token)).finished, recap);

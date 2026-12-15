@@ -33,19 +33,27 @@ export function FinishedGame({ snapshot, preview = false, children }: {
   const { roster, winner, events, coverage, stats } = snapshot;
   const name = (seat: number) => `#${seat} ${roster.find((player) => player.seat === seat)?.displayName ?? ""}`.trim();
   const names = (seats: number[]) => seats.map(name).join(", ");
-  const grouped: { phase: typeof events[number]["phase"]; events: typeof events }[] = [];
+  type DescribedBeat = typeof events[number] & { description: string };
+  const grouped: { phase: typeof events[number]["phase"]; events: DescribedBeat[] }[] = [];
+  let unsupported = false;
   for (const event of events) {
+    const description = describe(event.fact);
+    if (!description) {
+      unsupported = true;
+      continue;
+    }
+    const beat = { ...event, description };
     const group = grouped.at(-1);
-    if (group?.phase.kind === event.phase.kind && group.phase.n === event.phase.n) group.events.push(event);
-    else grouped.push({ phase: event.phase, events: [event] });
+    if (group?.phase.kind === event.phase.kind && group.phase.n === event.phase.n) group.events.push(beat);
+    else grouped.push({ phase: event.phase, events: [beat] });
   }
 
   function describe(fact: StoryFact) {
     switch (fact.kind) {
       case "setup": return t(`Quản trò đã chia vai cho ${fact.players} người.`);
       case "victory": return t(fact.label);
-      case "nightAction": return t(nightCopy[fact.action].replace("{0}", () => names(fact.seats)));
-      case "ultimateAction": return `${t(ROLES[fact.role].name)} · ${names(fact.seats)}`;
+      case "nightAction": return nightCopy[fact.action] ? t(nightCopy[fact.action].replace("{0}", () => names(fact.seats))) : null;
+      case "ultimateAction": return ROLES[fact.role] ? `${t(ROLES[fact.role].name)} · ${names(fact.seats)}` : null;
       case "ghostClue": return `${t("Manh mối của Hồn ma")} · ${fact.letter}`;
       case "nightOutcome": {
         const copy = {
@@ -54,7 +62,11 @@ export function FinishedGame({ snapshot, preview = false, children }: {
           converted: "{0} đã hóa Sói.",
           elder: "{0} sống sót qua cú cắn đầu tiên.",
         };
-        return t(copy[fact.outcome].replace("{0}", () => name(fact.seat)));
+        return copy[fact.outcome] ? t(copy[fact.outcome].replace("{0}", () => name(fact.seat))) : null;
+      }
+      case "specialOutcome": {
+        const copy = { blessed: "Lời ban phước đã bảo vệ {0}.", biteDeferred: "Vết cắn nhắm vào {0} chưa phát tác." };
+        return copy[fact.outcome] ? t(copy[fact.outcome].replace("{0}", () => name(fact.seat))) : null;
       }
       case "lovers": return fact.seats ? t(`Cặp đôi được ghi nhận: ${names(fact.seats)}.`) : t("Cặp đôi được quản trò hủy.");
       case "bear": return t(fact.growl ? "Gấu gầm khi trời sáng." : "Gấu im lặng khi trời sáng.");
@@ -64,6 +76,17 @@ export function FinishedGame({ snapshot, preview = false, children }: {
       case "hunter": return fact.seat === null ? t("Thợ săn không bắn ai.") : t(`Thợ săn bắn ${name(fact.seat)}.`);
       case "death": return `${name(fact.seat)} · ${t(fact.cause)}`;
       case "revive": return t(`Quản trò hồi sinh ${name(fact.seat)}.`);
+      case "identityChange": return `${name(fact.seat)} · ${t(ROLES[fact.roleBefore].name)} (${t(FACTION_LABEL[fact.factionBefore])}) → ${t(ROLES[fact.roleAfter].name)} (${t(FACTION_LABEL[fact.factionAfter])})`;
+      case "investigation": {
+        const result = {
+          seer: ["👎 Ra hiệu: KHÔNG PHẢI SÓI", "👍 Ra hiệu: LÀ SÓI"],
+          isSeer: ["👎 Ra hiệu: Không phải Tiên tri", "👍 Ra hiệu: LÀ TIÊN TRI"],
+          fox: ["👎 Ra hiệu: KHÔNG có Sói (Cáo mất năng lực)", "👍 Ra hiệu: CÓ SÓI trong 3 người"],
+          medium: ["👎 Ra hiệu: Linh hồn KHÔNG PHẢI SÓI", "👍 Ra hiệu: Linh hồn LÀ SÓI"],
+        }[fact.check];
+        return result ? `${name(fact.seat)} · ${t(result[Number(fact.matched)])}` : null;
+      }
+      default: return null;
     }
   }
 
@@ -110,7 +133,7 @@ export function FinishedGame({ snapshot, preview = false, children }: {
         </Tabs.Content>
         <Tabs.Content value="story">
           <h2>{t("Câu chuyện của ván đấu")}</h2>
-          {coverage === "partial" && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
+          {(coverage === "partial" || unsupported) && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
           <div className="epilogue-story stack">
             {grouped.map(({ phase, events: beats }) => (
               <section key={beats[0].id}>
@@ -119,9 +142,9 @@ export function FinishedGame({ snapshot, preview = false, children }: {
                   {t(phase.kind === "setup" ? "Chia vai" : phase.kind === "finish" ? "Kết thúc" : `${phase.kind === "night" ? "Đêm" : "Ngày"} ${phase.n}`)}
                 </h3>
                 <ol>
-                  {beats.map(({ id, fact }) => (
+                  {beats.map(({ id, fact, description }) => (
                     <li key={id} data-highlight={fact.kind === "nightOutcome" || fact.kind === "immune"}>
-                      {describe(fact)}
+                      {description}
                       {fact.kind === "vote" && fact.tally && (
                         <small>{Object.entries(fact.tally.votes).map(([seat, count]) => `${name(Number(seat))} · ${count}`).join(" / ")}
                           {fact.tally.abstentions !== null && ` · ${t("Phiếu trắng hoặc không bỏ phiếu")}: ${fact.tally.abstentions}`}

@@ -15,10 +15,15 @@ export type StoryFact =
   | { kind: "ultimateAction"; role: RoleId; seats: number[] }
   | { kind: "ghostClue"; letter: string }
   | { kind: "nightOutcome"; outcome: NightOutcome; seat: number }
+  | { kind: "specialOutcome"; outcome: "blessed" | "biteDeferred"; seat: number }
+  | { kind: "investigation"; check: "seer" | "isSeer" | "fox" | "medium"; seat: number; matched: boolean;
+      holder?: { seat: number; role: RoleId } }
+  | { kind: "identityChange"; source: "nightResolution" | "nightStart" | "dayResolution" | "hunter" | "override"; seat: number;
+      roleBefore: RoleId; roleAfter: RoleId; factionBefore: GameFaction; factionAfter: GameFaction }
   | { kind: "lovers"; seats: [number, number] | null }
   | { kind: "bear"; growl: boolean }
   | { kind: "morning"; deaths: number }
-  | { kind: "vote"; seat: number | null; tally?: { votes: Record<string, number>; abstentions: number | null } }
+  | { kind: "vote"; seat: number | null; voteIndex?: 1 | 2; tally?: { votes: Record<string, number>; abstentions: number | null } }
   | { kind: "immune"; seat: number; role: "prince" | "idiot" }
   | { kind: "hunter"; seat: number | null }
   | { kind: "death"; seat: number; cause: DeathCause }
@@ -76,7 +81,7 @@ export interface FinishedGameSnapshot {
 
 export function deathFact(seat: number, cause: string): StoryFact {
   const code = deathCauses.find((candidate) => candidate === cause);
-  return { kind: "death", seat, cause: code ?? (cause.startsWith("Điều chỉnh:") ? "Điều chỉnh của quản trò" : "Chưa ghi nhận nguyên nhân") };
+  return { kind: "death", seat, cause: code ?? (cause === "Điều chỉnh của quản trò" || cause.startsWith("Điều chỉnh:") ? "Điều chỉnh của quản trò" : "Chưa ghi nhận nguyên nhân") };
 }
 
 export function recordStory(story: CommittedStory | undefined, phase: Phase, facts: StoryFact[], partial = false): CommittedStory {

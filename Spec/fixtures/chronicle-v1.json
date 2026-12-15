@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "publication": "published",
+  "gameId": "a2345678-1234-4abc-8123-123456789abc",
+  "gameNo": 1,
+  "publicRevision": 3,
+  "startedAt": 1797242400000,
+  "publishedAt": 1797242760000,
+  "winner": { "label": "🧑‍🌾 Phe Dân làng thắng!", "faction": "village", "seats": [2, 3] },
+  "roster": [
+    { "seat": 1, "displayName": "Ghế mẫu 1", "initialRoleId": "wolf", "finalRoleId": "wolf", "initialFactionId": "wolf", "finalFactionId": "wolf", "status": "dead" },
+    { "seat": 2, "displayName": "Ghế mẫu 2", "initialRoleId": "seer", "finalRoleId": "seer", "initialFactionId": "village", "finalFactionId": "village", "status": "alive" },
+    { "seat": 3, "displayName": "Ghế mẫu 3", "initialRoleId": "lycan", "finalRoleId": "lycan", "initialFactionId": "village", "finalFactionId": "village", "status": "alive" }
+  ],
+  "events": [
+    { "id": "a2345678-1234-4abc-8123-123456789abc:1", "sequence": 1, "phase": { "kind": "setup", "n": null }, "fact": { "kind": "setup", "players": 3 } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:2", "sequence": 2, "phase": { "kind": "night", "n": 1 }, "fact": { "kind": "nightAction", "action": "seer", "seats": [3] } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:3", "sequence": 3, "phase": { "kind": "night", "n": 1 }, "fact": { "kind": "morning", "deaths": 0 } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:4", "sequence": 4, "phase": { "kind": "night", "n": 1 }, "fact": { "kind": "investigation", "check": "seer", "seat": 3, "matched": true, "holder": { "seat": 2, "role": "seer" } } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:5", "sequence": 5, "phase": { "kind": "day", "n": 1 }, "fact": { "kind": "vote", "seat": 1, "voteIndex": 1 } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:6", "sequence": 6, "phase": { "kind": "day", "n": 1 }, "fact": { "kind": "death", "seat": 1, "cause": "Bị treo cổ" } },
+    { "id": "a2345678-1234-4abc-8123-123456789abc:7", "sequence": 7, "phase": { "kind": "finish", "n": null }, "fact": { "kind": "victory", "label": "🧑‍🌾 Phe Dân làng thắng!" } }
+  ],
+  "coverage": "partial",
+  "coverageDetail": { "chronology": "partial", "lifeStatus": "partial", "roleHistory": "partial", "abilityOutcomes": "partial", "votes": "partial", "timing": "complete" },
+  "stats": { "players": 3, "eliminated": 1 }
+}

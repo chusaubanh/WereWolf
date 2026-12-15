@@ -84,7 +84,9 @@ function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecord
   assert.deepEqual(nightHolders(kill(game, roles, 1, "Bị treo cổ").g, roles, wolf), [1, 2]);
   const draft = recordNight(game, roles, { stepId: "wolf", target: 5 }, { stepId: "priest", target: 9 },
     { stepId: "oldhag", target: 8 }, { stepId: "spellcaster", target: 7 });
-  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  const firstResolution = commitManualNight(game, roles, draft, names(roles), 0);
+  const day = firstResolution.game!;
+  assert.ok(firstResolution.facts?.some((fact) => fact.kind === "specialOutcome" && fact.outcome === "biteDeferred" && fact.seat === 5));
   assert.equal(day.dead[4], "Hồn ma rời làng");
   assert.equal(day.dead[5], undefined);
   assert.equal(day.ultimate?.delayedBites?.[5], 2);
@@ -92,7 +94,9 @@ function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecord
   assert.equal(dayCandidates(day, roles).includes(8), false);
   const night = startNight({ ...day, dayVoteDone: true }, roles);
   const secondDraft = recordNight(night, roles, { stepId: "wolf", target: 9 }, { stepId: "ghost", note: "Á" });
-  const second = commitManualNight(night, roles, secondDraft, names(roles), 1).game!;
+  const secondResolution = commitManualNight(night, roles, secondDraft, names(roles), 1);
+  const second = secondResolution.game!;
+  assert.ok(secondResolution.facts?.some((fact) => fact.kind === "specialOutcome" && fact.outcome === "blessed" && fact.seat === 9));
   assert.equal(second.dead[5], "Vết cắn phát tác");
   assert.equal(second.dead[9], undefined);
   assert.equal(second.ultimate?.blessing, undefined);

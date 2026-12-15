@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleHelp, LoaderCircle, LogOut, Moon, RefreshCw, ShieldOff, Sun, Trophy, Wifi, WifiOff } from "lucide-react";
 import { ForgedFrame } from "@/components/ForgedBrand";
@@ -46,7 +46,20 @@ export function GameHud({
 }) {
   const t = useTranslate();
   const router = useRouter();
+  const hudRef = useRef<HTMLElement>(null);
   const inProgress = hud.phase === "night" || hud.phase === "day";
+
+  useEffect(() => {
+    if (role !== "host") return;
+    const hudElement = hudRef.current;
+    const shell = hudElement?.closest<HTMLElement>(".game-shell");
+    if (!hudElement || !shell) return;
+    const update = () => shell.style.setProperty("--game-hud-height", `${Math.ceil(hudElement.getBoundingClientRect().height)}px`);
+    const observer = new ResizeObserver(update);
+    observer.observe(hudElement);
+    update();
+    return () => { observer.disconnect(); shell.style.removeProperty("--game-hud-height"); };
+  }, [role]);
 
   function handleExit() {
     if (
@@ -63,7 +76,7 @@ export function GameHud({
   }
 
   return (
-    <header className="game-hud forged-header">
+    <header ref={hudRef} className="game-hud forged-header">
       <div className="game-hud-bar">
         <ForgedFrame />
         <div className="game-hud-brand">

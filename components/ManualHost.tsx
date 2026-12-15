@@ -124,12 +124,6 @@ export function ManualHost({
     }
   }
 
-  async function handlePublishNight() {
-    await onPublishNight();
-    setReviewing(false);
-    setPreview(null);
-  }
-
   const groupedLogs = game.log.reduce<{ phase: string; entries: GameState["log"] }[]>((acc, entry) => {
     const last = acc[acc.length - 1];
     if (last && last.phase === entry.phase) last.entries.push(entry);
@@ -243,13 +237,13 @@ export function ManualHost({
                   <button type="button" className="btn ghost" onClick={() => setReviewing(false)} disabled={busy}>
                     {t("Quay lại chỉnh sửa")}
                   </button>
-                  <button type="button" className="btn primary" onClick={() => void handlePublishNight()} disabled={busy}>
+                  <button type="button" className="btn primary" onClick={() => void onPublishNight()} disabled={busy}>
                     {t("Xác nhận & công bố trời sáng")}
                   </button>
                 </div>
               </div>
             ) : nightConsole ? (
-              <NightConsole model={nightConsole} game={game} names={(seat) => seats[String(seat)] ?? nm(seat)}
+              <NightConsole model={nightConsole} game={game} revision={draft?.revision ?? 0} names={(seat) => seats[String(seat)] ?? nm(seat)}
                 busy={busy} command={onRecord} review={() => void handlePreview()} />
             ) : null
           ) : (
