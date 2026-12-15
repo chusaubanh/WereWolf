@@ -68,3 +68,24 @@ Mở hai prototype HTML sau khi giải nén evidence cạnh cây source để t�
 
 - Tiêu đề VI trong Epilogue dùng Manrope có bộ ký tự tiếng Việt. Biểu tượng nét theo phe thay emoji trong tiêu đề của Personal và Shared, còn nhãn đã công bố giữ nguyên trong snapshot.
 - Production build kèm TypeScript qua. Epilogue và Replay browser đều qua 11 fixture trên bản chỉnh. Kiểm tra tiêu đề tiếng Việt ở 360×640 và icon có `aria-hidden`. [Ảnh tiêu đề tiếng Việt](spec-14c-screenshots/verdict-360-vi.png).
+
+## Visual polish Replay
+
+- Dùng `2c5f787`, commit kế tiếp của `0741ff7`, làm bản trước để giữ bản sửa VI và icon Epilogue. Thiết kế lấy vị trí ghế từ Circular và kích thước ô từ Compact trong evidence. Bàn rộng tối đa 12 ghế bố trí theo vòng, với ô hẹp hơn cho 9–12 ghế. Bàn đông và màn hẹp dùng lưới, kèm dạng danh sách.
+- Artwork trên ô ghế luôn minh họa lá bài được chia, Double Face giữ thứ tự hai ảnh. Nhãn vai đã ghi và vai cuối đọc từ quan sát và kết quả công bố tương ứng. Badge trên Inspector và icon ghế dùng bốn kiểu bằng chứng. Hiệu ứng chết hoặc hồi sinh chỉ xuất hiện ở sequence có fact cùng ghế và tắt chuyển động trong reduced motion.
+- Thanh điều khiển icon có accessible name. Trên mobile, bàn và Inspector cuộn trong một vùng riêng, thanh điều khiển nằm dưới vùng đó nên không che nội dung. Một lựa chọn chương và một lựa chọn tốc độ giữ bố cục hai hàng. Phím mũi tên, Home và End hoạt động khi focus nằm trong Replay, còn thanh tab Epilogue và input/select giữ cách điều hướng sẵn có.
+- Shared tận dụng khung trình chiếu 16:9, giữ mặc định ẩn tên và phiên xem qua rematch. C21 vẫn **PARTIAL** theo kế hoạch thực địa SPEC-13.
+
+| Kịch bản | Trước | Sau |
+|---|---|---|
+| Personal 1440×900, đổi vai | [Ảnh](spec-14c-screenshots/polish-before-personal-replay-1440.png) | [Ảnh](spec-14c-screenshots/polish-after-personal-replay-1440.png) |
+| Personal 360×640, Double Face VI | [Ảnh](spec-14c-screenshots/polish-before-personal-replay-360-vi.png) | [Ảnh](spec-14c-screenshots/polish-after-personal-replay-360-vi.png) |
+| Personal 360×640 và 390×844, hồi sinh | [360](spec-14c-screenshots/polish-before-personal-life-360.png) · [390](spec-14c-screenshots/polish-before-personal-life-390.png) | [360](spec-14c-screenshots/polish-after-personal-life-360.png) · [390](spec-14c-screenshots/polish-after-personal-life-390.png) |
+| Shared 1920×1080, mặc định ẩn tên | [20 ghế](spec-14c-screenshots/polish-before-shared-replay-1920.png) | [20 ghế](spec-14c-screenshots/polish-after-shared-replay-1920.png) · [Bàn tròn 7 ghế](spec-14c-screenshots/polish-after-shared-circular-1920.png) |
+| Shared 16:9 thấp, thanh điều khiển nằm ngoài vùng cuộn | | [1366×768](spec-14c-screenshots/polish-after-shared-replay-1366.png) · [1280×720](spec-14c-screenshots/polish-after-shared-replay-1280.png) |
+
+- `npm test`, Replay unit riêng, `npx tsc --noEmit`, production build và Replay browser đều thoát `0`. Browser kiểm 11 fixture, bàn 3/7/12/13/20 ghế, 12 vùng bấm không chồng nhau, bốn loại badge, sự kiện chết và hồi sinh, Play/Pause, rapid seek, rematch và reduced motion. Kiểm điều khiển chạm tối thiểu 44×44 CSS px ở 360×640 và 390×844. Cả bàn 7 và 20 ghế có thanh điều khiển nằm trong vùng hiển thị của Shared ở 1920×1080, 1366×768 và 1280×720.
+- Full `npm run test:e2e` trên build cuối tại `127.0.0.1:3285` thoát `0`, qua 16/16 suite, gồm security API, recovery và reliability. Polling đồng bộ lại sau lỗi giả lập trong **490 ms**. `node tests/epilogue-browser.mjs` qua 11 fixture trên cùng build. Nhánh transfer hết hạn bằng TTL ngắn nằm ngoài cấu hình production của lượt E2E này.
+- Hai build production local, Chromium 1440×900, 10 lần tua đo đến hai frame sau input. Bàn 20 ghế/30 đêm có p95 **34 → 26–30 ms** và ca 10.000 sự kiện **47 → 26–29 ms** qua lượt browser riêng và full E2E. Đây là các phép đo ngắn trên máy local, có dao động theo lượt chạy.
+- Lượt đo bản cuối tải thêm **6.465 B JS** khi mở Replay, so với **4.821 B** ở lượt baseline đã ổn định trước khi mở. Hai ảnh duy nhất trong fixture stress truyền **6.706 B**. Ca tổng hợp 20 ảnh khác nhau ở Shared 1920×1080 truyền **252.758 B** ảnh khi cache Chrome trống. Ảnh dùng thumbnail theo viewport, tái sử dụng trong các bước tua và được tải lười theo vùng hiển thị.
+- Hai lỗi được phát hiện khi kiểm giao diện. Tên dài làm cột tự tăng chiều rộng và khiến ô ghế chồng nhau trên bàn tròn. Tỉ lệ khung theo chiều rộng làm bàn tròn lớn đẩy thanh điều khiển ra ngoài vùng trình chiếu. Đã thêm giới hạn theo ô và theo chiều cao khung, cùng bài đo vị trí thật bằng Chromium. Một lượt E2E tái sử dụng Worker local cũng bị HTTP 429 với `retryAfter=534` và log `limited=recoveryIp`. Lượt nghiệm thu dùng Worker Miniflare mới, với quota cấu hình riêng cho chuỗi test local.

@@ -7,6 +7,7 @@ const output = process.env.WEREWOLF_REPLAY_SHOTS;
 if (output) mkdirSync(output, { recursive: true });
 const data = JSON.parse(readFileSync("Spec/fixtures/chronicle-v1-handoff.json", "utf8"));
 const browser = await chromium.launch();
+const visualBaseline = process.argv.includes("--visual-baseline");
 const capture = (page, label) => output ? page.screenshot({ path: `${output}/${label}.png`, fullPage: true }) : undefined;
 const loadedScripts = (page) => page.evaluate(() => Object.fromEntries(performance.getEntriesByType("resource")
   .filter(({ name }) => name.includes("/_next/") && name.endsWith(".js"))
@@ -63,6 +64,15 @@ try {
       await hasSequence(view, 1);
       assert.equal(await view.locator("[data-replay-seat]").count(), snapshot.roster.length);
       const slider = seek(view);
+      if (!visualBaseline && key === "duskAndSubstitution") {
+        const badge = view.getByRole("complementary").locator("[data-kind]");
+        for (const [sequence, kind] of [[1, "record"], [3, "target"], [7, "outcome"], [8, "transition"]]) {
+          await slider.fill(String(sequence));
+          const marker = badge.locator(`svg[aria-hidden="true"]`);
+          assert.equal(await badge.getAttribute("data-kind"), kind);
+          assert.equal(await marker.count(), 1);
+        }
+      }
       await slider.focus();
       await page.keyboard.press("End");
       await hasSequence(view, snapshot.events.length);
@@ -112,7 +122,16 @@ try {
     fixture.winner.seats = fixture.winner.seats.filter((seat) => seat <= count);
     const { page } = await mount(fixture, 1366, 768);
     await open(page);
-    await replay(page).locator(`[data-layout=${count === 12 ? "ring" : "grid"}]`).waitFor();
+    const board = replay(page).locator(`[data-layout=${count === 12 ? "ring" : "grid"}]`);
+    await board.waitFor();
+    if (!visualBaseline && count === 12) {
+      const overlaps = await board.locator("button").evaluateAll((buttons) => {
+        const rects = buttons.map((button) => button.getBoundingClientRect());
+        return rects.flatMap((a, i) => rects.slice(i + 1).flatMap((b, j) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? [[i + 1, i + j + 2, a.toJSON(), b.toJSON()]] : []));
+      });
+      assert.deepEqual(overlaps, [], "12-seat circular table separates touch targets");
+    }
     await page.close();
   }
 
@@ -133,8 +152,39 @@ try {
   const highlightSequence = Number((await highlight.getAttribute("id")).split(":").at(-1));
   await highlight.click();
   await hasSequence(view, highlightSequence);
+  if (!visualBaseline) {
+    const board = view.locator("[data-layout=ring]");
+    assert.equal(await board.locator("img").count(), 7);
+    assert.ok(await board.locator('[data-kind="transition"]').count() > 0);
+    const changed = data.identityChanges.events[highlightSequence - 1].fact;
+    assert.equal(changed.kind, "identityChange");
+    const changedSeat = board.locator(`[data-replay-seat="${changed.seat}"]`);
+    assert.match(await changedSeat.innerText(), /Recorded role:/);
+    assert.doesNotMatch(await changedSeat.innerText(), /Final role:/);
+    const assignedArt = await changedSeat.locator("img").getAttribute("src");
+    await changedSeat.focus();
+    await page.keyboard.press("End");
+    await hasSequence(view, data.identityChanges.events.length);
+    assert.match(await changedSeat.innerText(), /Final role:/);
+    assert.equal(await changedSeat.locator("img").getAttribute("src"), assignedArt);
+    await page.keyboard.press("Home");
+    await hasSequence(view, 1);
+    await page.getByRole("tab", { name: "Replay", exact: true }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.getByRole("tab", { name: "Highlights", exact: true, selected: true }).waitFor();
+    await highlight.click();
+    await hasSequence(view, highlightSequence);
+  }
   await capture(page, "personal-replay-1440");
   await view.getByRole("combobox", { name: "Playback speed" }).selectOption("2");
+  if (!visualBaseline) {
+    await view.getByRole("button", { name: "Play", exact: true }).click();
+    await view.getByRole("button", { name: "Pause", exact: true }).click();
+    const stoppedAt = await seek(view).inputValue();
+    await page.waitForTimeout(850);
+    await hasSequence(view, stoppedAt);
+    await seek(view).fill(String(highlightSequence));
+  }
   await view.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction((n) => Number(document.querySelector("[data-chronicle-replay] input[type=range]").value) > n, highlightSequence);
   await view.locator("[data-replay-seat]").first().click();
@@ -170,6 +220,11 @@ try {
   await sharedReplay.locator("[data-replay-seat='1']").click();
   for (const { displayName } of data.longNames.roster) assert.ok(!(await dialog.innerHTML()).includes(displayName));
   assert.equal(await dialog.getByRole("button", { name: "Play another game" }).count(), 0);
+  if (!visualBaseline) {
+    const controls = await sharedReplay.getByRole("group", { name: "Replay controls" }).boundingBox();
+    const screen = await dialog.boundingBox();
+    assert.ok(controls.y + controls.height <= screen.y + screen.height, "20-seat Shared transport fits the visible dialog");
+  }
   await capture(shared.page, "shared-replay-1920");
   await dialog.getByRole("button", { name: "Show player names" }).click();
   assert.ok((await sharedReplay.textContent()).includes(data.longNames.roster[0].displayName));
@@ -187,11 +242,73 @@ try {
   await dialog.waitFor({ state: "hidden" });
   await shared.page.close();
 
+  if (!visualBaseline) {
+    const { page } = await mount(data.doubleFace, 1920, 1080);
+    await page.getByRole("button", { name: "Present", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Present the epilogue" });
+    await open(dialog);
+    const circular = replay(dialog).locator("[data-layout=ring]");
+    await circular.waitFor();
+    assert.equal(await circular.locator("[data-replay-seat]").count(), 7);
+    assert.equal(await circular.locator("[data-replay-seat='1'] img").count(), 2);
+    assert.ok(!(await circular.innerText()).includes(data.doubleFace.roster[0].displayName));
+    const controls = await replay(dialog).getByRole("group", { name: "Replay controls" }).boundingBox();
+    const screen = await dialog.boundingBox();
+    assert.ok(controls.y + controls.height <= screen.y + screen.height, "7-seat Shared transport fits the visible dialog");
+    await capture(page, "shared-circular-1920");
+    await page.close();
+    for (const [width, height, snapshot] of [[1366, 768, data.doubleFace], [1280, 720, data.longNames]]) {
+      const { page } = await mount(snapshot, width, height);
+      await page.getByRole("button", { name: "Present", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Present the epilogue" });
+      await open(dialog);
+      const view = replay(dialog);
+      const next = view.getByRole("button", { name: "Next event", exact: true });
+      await next.waitFor();
+      const controls = await view.getByRole("group", { name: "Replay controls" }).boundingBox();
+      const screen = await dialog.boundingBox();
+      assert.ok(controls.y + controls.height <= screen.y + screen.height, `Shared transport fits ${width}×${height}`);
+      await next.click();
+      await hasSequence(view, 2);
+      await capture(page, `shared-replay-${width}`);
+      await page.close();
+    }
+  }
+
   const vi = await mount(data.doubleFace, 360, 640, "vi");
   await open(vi.page, "Phát lại");
   await vi.page.getByRole("heading", { name: "Bàn Chơi Sự Thật" }).waitFor();
   await capture(vi.page, "personal-replay-360-vi");
   await vi.page.close();
+
+  for (const [width, height, motion] of [[360,640,"reduce"], [390,844,"no-preference"]]) {
+    const { page } = await mount(data.lifeCycle, width, height);
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page);
+    const view = replay(page);
+    const revive = data.lifeCycle.events.find((event) => event.fact.kind === "revive");
+    await seek(view).fill(String(revive.sequence));
+    if (!visualBaseline) {
+      const active = view.locator(`[data-replay-seat='${revive.fact.seat}']`);
+      const marker = active.locator('[data-life-event="revive"]');
+      assert.equal(await marker.count(), 1);
+      assert.equal(await marker.evaluate((el) => getComputedStyle(el).animationName === "none"), motion === "reduce");
+      const pane = view.getByRole("region", { name: "Table and event details" });
+      const transport = view.getByRole("group", { name: "Replay controls" });
+      assert.ok((await pane.boundingBox()).y + (await pane.boundingBox()).height <= (await transport.boundingBox()).y);
+      for (const control of await transport.locator("button, input, select").all()) {
+        const { width, height } = await control.boundingBox();
+        assert.ok(width >= 44 && height >= 44, `touch target ${width}×${height}`);
+      }
+      await seek(view).fill(String(revive.sequence - 1));
+      assert.equal(await view.locator('[data-life-event="revive"]').count(), 0);
+      assert.equal(await active.locator('[data-life-event="death"]').count(), 1);
+      await seek(view).fill(String(revive.sequence));
+      assert.ok(await noOverflow(page));
+    }
+    await capture(page, `personal-life-${width}`);
+    await page.close();
+  }
 
   for (const count of [62, 10_000]) {
     const { page, responses } = await mount(extended(count), 1440, 900);
@@ -200,6 +317,8 @@ try {
     await open(page);
     const section = replay(page);
     await section.waitFor();
+    const firstArt = section.locator("[data-replay-seat] img").first();
+    if (await firstArt.count()) await firstArt.evaluate((img) => img.decode());
     const samples = [];
     for (let i = 1; i <= 10; i++) {
       samples.push(await seek(section).evaluate((el, value) => new Promise((resolve) => {
@@ -212,8 +331,13 @@ try {
     await hasSequence(section, 1 + ((10 * 997) % count));
     const after = await loadedScripts(page);
     const addedJs = Object.entries(after).filter(([url]) => !(url in before)).reduce((sum, [, size]) => sum + size, 0);
+    const artwork = await page.evaluate(() => performance.getEntriesByType("resource").filter((entry) => {
+      const url = new URL(entry.name);
+      return url.pathname === "/_next/image" && (url.searchParams.get("url") ?? "").startsWith("/roles/");
+    }).map(({ encodedBodySize }) => encodedBodySize));
     console.log(JSON.stringify({ count, samples: samples.length, p95Ms: Math.max(...samples),
-      jsBeforeBytes: Object.values(before).reduce((a, b) => a + b, 0), addedJs }));
+      jsBeforeBytes: Object.values(before).reduce((a, b) => a + b, 0), addedJs,
+      artworkRequests: artwork.length, artworkBytes: artwork.reduce((a, b) => a + b, 0) }));
     assert.equal(responses.mutations, 0);
     await page.close();
   }
