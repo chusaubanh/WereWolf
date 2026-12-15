@@ -3,9 +3,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, Maximize, Monitor, X } from "lucide-react";
-import { useTranslate } from "@/components/Language";
+import { useLanguage, useTranslate } from "@/components/Language";
 import { RoleArt } from "@/components/RoleArt";
-import { epilogueModel, type Chapter, type Highlight } from "@/lib/epilogue";
+import { epilogueModel, formatEpilogueDuration, type Chapter, type Highlight } from "@/lib/epilogue";
 import { describeStoryFact } from "@/lib/epilogue-story";
 import type { PublishedChronicleV1 } from "@/lib/chronicle";
 import type { FinishedPlayer } from "@/lib/recap";
@@ -32,6 +32,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   snapshot: PublishedChronicleV1; archived: boolean; onReturn?: () => void; children?: ReactNode;
 }) {
   const t = useTranslate();
+  const language = useLanguage();
   const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
   const [active, setActive] = useState<Page>("verdict");
   const [page, setPage] = useState(0);
@@ -44,6 +45,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   const [showNames, setShowNames] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const [flippingSeat, setFlippingSeat] = useState<number | null>(null);
   const [revealAnnouncement, setRevealAnnouncement] = useState("");
   const [fullscreenMessage, setFullscreenMessage] = useState("");
   const shared = useRef<HTMLDialogElement>(null);
@@ -62,6 +64,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   const roleLabel = (id: FinishedPlayer["finalRoleId"]) => t(ROLES[id].name);
 
   function beginPresentation() {
+    setFlippingSeat(null);
     setSharedActive("cards");
     setSharedPage(0);
     setSharedFirst(0);
@@ -97,7 +100,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     const presentationPages = pages.slice(0, 4);
     const index = presentationPages.findIndex(({ id }) => id === sharedActive);
     const target = presentationPages[index + offset];
-    if (target) setSharedActive(target.id);
+    if (target) goTo(target.id, true);
   }
 
   function showDetail(player: FinishedPlayer, button: HTMLElement) {
@@ -107,6 +110,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   }
 
   function goTo(target: Page, presentation = false) {
+    if (presentation) setFlippingSeat(null);
     (presentation ? setSharedActive : setActive)(target);
     requestAnimationFrame(() => {
       const tabs = presentation ? shared.current : shell.current;
@@ -125,36 +129,51 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
 
   function cards(presentation: boolean) {
     const index = presentation ? sharedPage : page;
-    const change = presentation ? setSharedPage : setPage;
     const size = presentation ? PAGE_SIZE : 10;
     const last = Math.ceil(model.roster.length / size);
+    const ruleset = snapshot.ruleset && t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật");
     return <>
-      <h2>{t(presentation ? "Hé lộ thân phận" : "Tất cả lá bài đã được lật")}</h2>
-      {snapshot.ruleset && <p>{t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
-      {!presentation && snapshot.coverageDetail.roleHistory !== "complete" &&
-        <p className="muted">{t("Lịch sử thay đổi vai có thể còn thiếu.")}</p>}
-      {presentation && <button type="button" className="btn" onClick={() => {
-        setRevealed(new Set(model.roster.map(({ seat }) => seat)));
-        setRevealAnnouncement(t("Tất cả lá bài đã được lật"));
-      }}>{t("Lật toàn bộ")}</button>}
-      {presentation && pager(index, last, change)}
+      {presentation ? <div className={styles.revealToolbar}>
+        <div><h2>{t("Hé lộ thân phận")}</h2>{ruleset && <p>{ruleset}</p>}</div>
+        <div className={styles.controls}>
+          <button type="button" className="btn" onClick={() => {
+            setFlippingSeat(null);
+            setRevealed(new Set(model.roster.map(({ seat }) => seat)));
+            setRevealAnnouncement(t("Tất cả lá bài đã được lật"));
+          }}>{t("Lật toàn bộ")}</button>
+          {pager(index, last, (nextPage) => {
+            setFlippingSeat(null);
+            setSharedPage(nextPage);
+          })}
+        </div>
+      </div> : <>
+        <h2>{t("Tất cả lá bài đã được lật")}</h2>
+        {ruleset && <p>{ruleset}</p>}
+        {snapshot.coverageDetail.roleHistory !== "complete" &&
+          <p className="muted">{t("Lịch sử thay đổi vai có thể còn thiếu.")}</p>}
+      </>}
       <ul className={styles.cards}>
         {model.roster.slice(index * size, (index + 1) * size).map((p) => {
           const visible = !presentation || revealed.has(p.seat);
+          const won = snapshot.winner.seats.includes(p.seat);
           const seatLabel = label(p.seat, !presentation || showNames);
           return <li className={styles.seat} key={p.seat} data-epilogue-seat={p.seat} tabIndex={-1}>
             <h3>{seatLabel}</h3>
-            {visible ? <>
+            {visible ? <div className={presentation ? styles.sharedFace : undefined}
+              data-flipping={presentation && flippingSeat === p.seat ? true : undefined}
+              onAnimationEnd={presentation ? () => setFlippingSeat((current) => current === p.seat ? null : current) : undefined}>
               <CardFaces player={p} />
               <div className={styles.seatBody}>
                 <p>{t(FACTION_LABEL[p.finalFactionId])} · {t(p.status === "alive" ? "Còn sống" : "Đã tử vong")}</p>
-                {snapshot.winner.seats.includes(p.seat) && <strong className={styles.winner}>{t("Thắng")}</strong>}
-                {(p.initialRoleId !== p.finalRoleId || p.initialFactionId !== p.finalFactionId) &&
+                {won && <strong className={styles.winner}>{t("Thắng")}</strong>}
+                {presentation && !won && snapshot.winner.seats.length > 0 && <strong className={styles.notWinner}>{t("Không thắng")}</strong>}
+                {!presentation && (p.initialRoleId !== p.finalRoleId || p.initialFactionId !== p.finalFactionId) &&
                   <p>{t("Vai ban đầu")}: {roleLabel(p.initialRoleId)} · {t(FACTION_LABEL[p.initialFactionId])}</p>}
                 {!presentation && <button className="btn ghost" type="button" onClick={(event) => showDetail(p, event.currentTarget)}>{t("Chi tiết nhân vật")}</button>}
               </div>
-            </> : <button type="button" className={styles.cardBack} onClick={(event) => {
+            </div> : <button type="button" className={styles.cardBack} onClick={(event) => {
               const card = event.currentTarget.closest("li");
+              setFlippingSeat(p.seat);
               setRevealed((current) => new Set([...current, p.seat]));
               setRevealAnnouncement(`${t("Đã lật bài")} · ${seatLabel}`);
               card?.focus();
@@ -164,7 +183,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
           </li>;
         })}
       </ul>
-      {!presentation && pager(index, last, change)}
+      {!presentation && pager(index, last, setPage)}
     </>;
   }
 
@@ -185,11 +204,11 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
         <li><strong>{stats.completedNights.count}</strong> {t(stats.completedNights.complete ? "Đêm" : "Đêm đã ghi nhận")}</li>
         {!presentation && <li><strong>{stats.deaths.count}</strong> {t(stats.deaths.complete ? "Lần tử vong" : "Lần tử vong đã ghi nhận")}</li>}
         {!presentation && <li><strong>{stats.revivals.count}</strong> {t(stats.revivals.complete ? "Lần hồi sinh" : "Lần hồi sinh đã ghi nhận")}</li>}
-        {stats.durationMs !== null && <li><strong>{new Intl.NumberFormat().format(stats.durationMs / 60_000)}</strong> {t("Phút")}</li>}
+        {stats.durationMs !== null && <li><strong>{formatEpilogueDuration(stats.durationMs, language)}</strong></li>}
       </ul>
       {!presentation && <div className={styles.controls}>
         <button type="button" className="btn primary" onClick={() => goTo("cards")}><Eye size={17} />{t("Hé lộ thân phận")}</button>
-        <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Xem toàn bộ kết quả")}</button>
+        <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Tóm tắt và ván mới")}</button>
         {children}
       </div>}
     </header>;
@@ -289,7 +308,10 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       {showNames && <p className="muted">{t("Tên người chơi đang hiển thị cho mọi người quanh màn hình.")}</p>}
       {fullscreenMessage && <p role="status">{fullscreenMessage}</p>}
       <span className={styles.srOnly} role="status">{revealAnnouncement}</span>
-      <Tabs.Root value={sharedActive} onValueChange={(value) => setSharedActive(value as Page)}>
+      <Tabs.Root value={sharedActive} onValueChange={(value) => {
+        setFlippingSeat(null);
+        setSharedActive(value as Page);
+      }}>
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
           {pages.slice(0, 4).map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
         </Tabs.List>

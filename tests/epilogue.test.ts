@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { epilogueModel, epiloguePublication, storyChapters } from "../lib/epilogue.ts";
+import { epilogueModel, epiloguePublication, formatEpilogueDuration, storyChapters } from "../lib/epilogue.ts";
 import { describeStoryFact } from "../lib/epilogue-story.ts";
 import { translateEnglish } from "../lib/translate.ts";
 import type { StoryFact } from "../lib/recap.ts";
@@ -75,4 +75,8 @@ const drawPublication = freezeChronicle(
 assert.equal(epiloguePublication(drawPublication)?.kind, "published");
 assert.equal(drawPublication.winner.faction, null);
 assert.deepEqual(drawPublication.winner.seats, []);
+assert.equal(formatEpilogueDuration(65_999, "vi"), "1 phút 5 giây");
+assert.match(formatEpilogueDuration(65_999, "en"), /^1 min 5 sec$/);
+assert.equal(formatEpilogueDuration(3_755_670, "vi"), "1 giờ 2 phút");
+assert.equal(formatEpilogueDuration(360_000, "en"), "6 min");
 console.log("PASS: 11 Epilogue fixtures, publication boundary, ordered chapters, deterministic evidence, historical verdict and observed counts");

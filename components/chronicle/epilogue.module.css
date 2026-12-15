@@ -87,17 +87,88 @@
   font-size: clamp(1rem, 1.6vw, 1.35rem);
 }
 .presentation:fullscreen { width: 100%; height: 100%; max-width: none; max-height: none; overflow: auto; }
-.presentation .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.presentation .faces img, .presentation .cardBack img { max-height: clamp(70px, 14dvh, 170px); }
+.revealToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  margin-block: .6rem .3rem;
+}
+.revealToolbar :is(h2, p) { margin: 0; }
+.revealToolbar p { color: #dbc6b3; font-size: .82em; }
+.revealToolbar .pager { margin: 0; }
+.presentation .cards {
+  --art-height: clamp(104px, calc((100dvh - 455px) / 2), 218px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.5rem, 1vw, 1rem);
+  margin-block: .65rem;
+}
+.presentation .seat { border-color: #765b3f; box-shadow: inset 0 0 0 3px #191411; }
+.presentation .seat:has(.winner) { border-color: var(--gold); }
+.presentation .seat h3 { font-size: clamp(1rem, 2vw, 1.55rem); padding: .45rem .7rem; }
+.presentation .faces { gap: .25rem; padding: .25rem .35rem 0; }
+.presentation .faces img, .presentation .cardBack img { height: var(--art-height); }
+.presentation .faces figcaption {
+  padding: .25rem .3rem .1rem;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1rem, 2.2vw, 1.65rem);
+  font-weight: bold;
+}
+.presentation .seatBody { padding: .3rem .7rem .5rem; gap: .2rem; }
+.presentation .notWinner { color: #dbc6b3; }
+.presentation .sharedFace[data-flipping="true"] {
+  animation: reveal-card 240ms ease-out both;
+}
+@keyframes reveal-card {
+  from { transform: perspective(900px) rotateY(-80deg); }
+  to { transform: perspective(900px) rotateY(0); }
+}
 .presentation .pager { justify-content: start; }
 .presentation::backdrop, .detail::backdrop { background: #0b0908f7; }
 .detail { width: min(90vw, 580px); max-height: 90dvh; padding: 1rem; }
 .detail .faces img { max-height: 35dvh; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+@media (min-width: 1024px) {
+  :global(.wrap):has(.shell) { width: min(100%, 1280px); }
+  :global(.player-view):has(> .shell) { max-width: none; }
+  .shell .hero { background-position: center, right 52%; }
+}
+
 @media (max-width: 600px) {
-  .presentation .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .presentation .cards {
+    --art-height: clamp(70px, 14dvh, 170px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .presentationTop { align-items: start; }
   .hero { background-image: linear-gradient(90deg, #191411fb, #191411b8), var(--landscape); }
   .nav button { padding-inline: .45rem; }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .presentation { padding: .5rem .7rem; }
+  .presentation .cards { --art-height: clamp(72px, 23dvh, 115px); margin-block: .35rem; }
+  .presentation .nav { padding-block-end: 0; }
+  .presentationTop { margin-block-end: .35rem; }
+  .presentationTop .brand { font-size: .65rem; margin: 0; }
+  .presentationTop .controls button { padding-inline: .65rem; }
+  .revealToolbar { margin-block: .22rem .12rem; }
+  .revealToolbar h2 { font-size: 1.2rem; }
+  .presentation .seat h3 { padding: .3rem .55rem; }
+  .presentation .faces figcaption { font-size: 1rem; line-height: 1.2; }
+  .presentation .seatBody {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .15rem .4rem;
+    padding-block: .15rem .3rem;
+    font-size: .875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presentation .sharedFace[data-flipping="true"] { animation: none; }
 }

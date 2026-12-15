@@ -21,8 +21,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   return <Locale.Provider value={{ language, setLanguage }}>{children}</Locale.Provider>;
 }
 
-export function useTranslate() {
+export function useLanguage() {
   const { language } = useContext(Locale);
+  return language;
+}
+
+export function useTranslate() {
+  const language = useLanguage();
   return useCallback((value: string) => language === "en" ? translateEnglish(value) : value, [language]);
 }
 

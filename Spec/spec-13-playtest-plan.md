@@ -11,3 +11,13 @@
 | Mất mạng và chuyển quyền giữa lượt | Có lựa chọn cục bộ chưa ghi; tắt/bật mạng, mở hai tab, chuyển quyền sang điện thoại khác rồi quay lại tab cũ. | Không thấy phản hồi bí mật trên máy mất quyền; không ghi trùng; lựa chọn cũ không được gửi nhầm. |
 
 Không dùng tên, ảnh màn hình hoặc token của người thật trong repository. Trước buổi thử, chuẩn bị phòng synthetic và mẫu ghi chép không chứa thông tin nhạy cảm. Chỉ cập nhật trạng thái PASS khi có bằng chứng thực tế và chủ dự án duyệt kết quả.
+
+## Ca bổ sung từ SPEC-14B
+
+| Ca | Cách thử | Bằng chứng cần lưu |
+|---|---|---|
+| Trình chiếu TV và máy chiếu | Chiếu bàn 20 ghế ở chế độ sáu ghế/trang. Thử cả Double Face, ẩn/hiện tên, lật từng lá và lật hết. Đọc từ vị trí người chơi thực tế. | Thiết bị, khoảng cách đọc, độ phân giải, tỷ lệ chữ, ghế/vai/kết quả có đọc được và điều khiển khi fullscreen bị từ chối. |
+| Điện thoại và máy tính bảng thật | Kiểm tra iOS/Android dọc và ngang thấp. Lật liên tục rồi đổi trang ngay, thử cả Reduced Motion và tên dài. | Video thao tác, kích thước vùng chạm, clipping, giật hoặc chậm khi đổi trạng thái. |
+| Screen reader thật | VoiceOver, TalkBack và NVDA duyệt kết quả, mở trình chiếu, thao tác lật bằng bàn phím hoặc gesture, nghe trạng thái rồi thoát về vị trí cũ. | Thứ tự focus, accessible name của ghế, số lần live announcement, focus sau khi đóng dialog và kết quả ở cả VI/EN. |
+
+Ba ca này vẫn **NOT RUN** trên thiết bị và công nghệ hỗ trợ thật.

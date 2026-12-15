@@ -53,7 +53,8 @@ try {
         await page.getByRole("heading", { name: "All role cards revealed" }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Present", exact: true }).count(), 0);
       } else {
-        await page.getByRole("button", { name: "See all results", exact: true }).click();
+        await page.getByRole("button", { name: "Summary and next game", exact: true }).click();
+        if (width >= 1024) assert.equal(Math.round((await page.locator(".epilogue").boundingBox()).width), 1208);
         await page.getByRole("heading", { name: "Another Night Awaits" }).waitFor();
         await page.getByRole("tab", { name: "Role cards", exact: true }).click();
         assert.equal(await page.locator("[data-epilogue-seat]").count(), Math.min(10, snapshot.roster.length), key);
@@ -70,7 +71,9 @@ try {
     }
 
     for (const [width, height] of [[390,844], [1920,1080], [844,390]]) {
-      const { page, reads } = await fixture(fixtures.longNames, { width, height });
+      const snapshot = width === 844 ? fixtures.doubleFace : fixtures.longNames;
+      const { page, reads } = await fixture(snapshot, { width, height });
+      if (width === 1920) await page.emulateMedia({ reducedMotion: "no-preference" });
       const present = page.getByRole("button", { name: "Present", exact: true });
       await present.waitFor();
       await screenshot(page, `after-personal-${width}`);
@@ -86,17 +89,47 @@ try {
       const reveal = dialog.getByRole("button", { name: "Reveal card · Seat 1", exact: true });
       const name = fixtures.longNames.roster[0].displayName;
       assert.ok(!(await dialog.textContent()).includes(name));
-      await reveal.focus();
-      await page.keyboard.press("Enter");
+      if (width === 1920) {
+        const flipSeconds = await reveal.evaluate((button) => new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("The card did not animate")), 1000);
+          button.closest("li").addEventListener("animationstart", (event) => {
+            clearTimeout(timeout);
+            resolve(parseFloat(getComputedStyle(event.target).animationDuration));
+          }, { once: true });
+          button.click();
+        }));
+        assert.equal(flipSeconds, .24);
+        await dialog.evaluate((el) => [2, 3, 4].forEach((seat) => el.querySelector(`[data-epilogue-seat="${seat}"] button`).click()));
+        assert.equal(await dialog.locator("[data-epilogue-seat] figure").count(), 4);
+      } else {
+        await reveal.focus();
+        await page.keyboard.press("Enter");
+        const face = dialog.locator('[data-epilogue-seat="1"] [data-flipping]');
+        assert.equal(await face.evaluate((el) => getComputedStyle(el).animationName), "none");
+      }
       assert.equal(await reveal.count(), 0);
       await dialog.getByRole("button", { name: "Reveal all", exact: true }).click();
       assert.equal(await dialog.locator("[data-epilogue-seat]").count(), 6);
-      assert.equal(await dialog.getByText("Page 1 / 4").count(), 1);
+      assert.equal(await dialog.locator("[data-flipping]").count(), 0);
+      assert.equal(await dialog.getByText(`Page 1 / ${Math.ceil(snapshot.roster.length / 6)}`).count(), 1);
+      assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+      if (width === 844 || width === 1920) {
+        const lastVisibleSeat = width === 844 ? 3 : 6;
+        assert.ok(await dialog.evaluate((el, seat) =>
+          el.querySelector(`[data-epilogue-seat="${seat}"]`).getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom,
+        lastVisibleSeat), `Cards fit from the top of the ${width}px presentation`);
+      }
+      if (width === 844) {
+        assert.equal(await dialog.locator(".recap-hand img").count(), 12);
+        const roleUrls = await dialog.locator("[data-epilogue-seat='1'] img").evaluateAll((images) =>
+          images.map((image) => new URL(image.src).searchParams.get("url") ?? new URL(image.src).pathname));
+        assert.deepEqual(roleUrls, snapshot.roster[0].hand.map((id) => `/roles/${id}.webp`));
+      } else assert.equal(await dialog.getByText("Did not win", { exact: true }).count(), 1);
       await screenshot(page, `after-shared-${width}`);
       await dialog.getByRole("button", { name: "Next page" }).click();
-      await dialog.getByText("Page 2 / 4").waitFor();
+      await dialog.getByText(`Page 2 / ${Math.ceil(snapshot.roster.length / 6)}`).waitFor();
       await dialog.getByRole("button", { name: "Show player names" }).click();
-      await dialog.getByText(fixtures.longNames.roster[6].displayName, { exact: false }).waitFor();
+      await dialog.getByText(snapshot.roster[6].displayName, { exact: false }).waitFor();
       if (width === 1920) {
         await dialog.getByRole("button", { name: "Fullscreen" }).click();
         await page.waitForFunction(() => document.fullscreenElement?.tagName === "DIALOG"
@@ -119,6 +152,8 @@ try {
     }
 
     const { page, reads } = await fixture(fixtures.longNames, { width: 390, height: 844 }, { "masoi:name": "Người xem" });
+    await page.getByRole("button", { name: "Tóm tắt và ván mới", exact: true }).waitFor();
+    await page.getByText("6 phút", { exact: true }).waitFor();
     const controls = page.getByRole("tab", { name: "Lá bài", exact: true });
     await controls.click();
     await page.getByRole("button", { name: "Chi tiết nhân vật", exact: true }).first().click();

@@ -57,7 +57,7 @@ Chọn Editorial Storybook cho cả Personal và Shared. [Editorial mobile](spec
 | B20 | PASS local | API lifecycle, recovery, replay receipt và reliability fault injection. |
 | B21 | PARTIAL | Chromium 360×640, 390×844, 768×1024, 1366×650, 1440×900, 1920×1080, 844×390 và 200% text. TV, screen mirroring và thiết bị vật lý chưa chạy. |
 | B22 | PARTIAL | Đo button 44 px, bàn phím, focus/Escape, reduced motion và absence of autoplay. Chưa xác minh với screen reader thật. |
-| B23 | PARTIAL | Có đo 20 ghế/30 đêm, click-to-paint, payload và JS tải sau publish. Chưa có delta JS gzip giữa hai revision theo phương pháp cold/warm khớp nhau. |
+| B23 | PASS local sau polish | Đối chiếu JS gzip, cold/warm, click-to-paint và lật bài được bổ sung ở phần cuối báo cáo. |
 | B24 | PASS local | Các suite trên production build local, fixture browser đủ 11 ván và unit có negative cases. |
 
 [Personal 390 px](spec-14b-screenshots/after-personal-390.png) · [Personal 1920 px](spec-14b-screenshots/after-personal-1920.png) · [Shared landscape](spec-14b-screenshots/after-shared-844.png) · [Story 30 đêm](spec-14b-screenshots/after-story-30-nights.png). Baseline có recap Personal, chưa có Shared.
@@ -76,3 +76,46 @@ Chọn Editorial Storybook cho cả Personal và Shared. [Editorial mobile](spec
 - **14C:** dùng published snapshot và `storyChapters` làm đầu vào. `events[].id` và sequence giữ nguyên để trỏ evidence. Việc lật lá trong Shared chỉ là state trình bày hiện tại; không biểu thị một sự kiện replay.
 - **14D:** đầu vào đủ điều kiện là snapshot server đã công bố và qua validator. Pin hiện nằm trong phiên trang và chỉ giữ một ván. Preview, legacy và bản không hợp lệ đi qua nhánh riêng.
 - **14E:** giữ winner seats, nhãn coverage và evidence IDs từ snapshot. Tùy chọn ẩn tên của trình chiếu là state giao diện tạm thời, chưa phải lựa chọn đồng ý xuất dữ liệu.
+
+## Hoàn thiện trình bày từ `6aa051e`
+
+- Audit desktop: `.player-view` giới hạn 620 px bên trong `.wrap` tối đa 1.160 px. Thử ba mức vỏ 1.100/1.200/1.280 px trên bản baseline, lần lượt cho vùng nội dung 1.028/1.128/1.208 px sau padding. Chọn 1.280 px để artwork làng ngày/đêm có đủ chiều ngang và chữ giữ chiều dài dòng hiện tại. Quy tắc từ 1.024 px chỉ khớp khi có Epilogue đã công bố. GameShell, gameplay và Game Master Console vẫn dùng layout cũ.
+- Shared giữ sáu ghế mỗi trang, tăng artwork và làm rõ ghế, tên vai, tình trạng sống và kết quả thắng. Khung mảnh và viền người thắng lấy từ ngôn ngữ hình ảnh SPEC-10B. Double Face tiếp tục giữ nguyên hai lá và thứ tự. Khi người xem ẩn tên, giao diện vẫn hiện số ghế. Khi kết quả không có ghế thắng, giao diện không tự gán thua.
+- Lật một lá cập nhật nội dung ngay rồi xoay nhẹ mặt trước trong 240 ms bằng CSS. Lật hết hiện cả trang ngay và không chạy hiệu ứng hàng loạt. Lật nhanh dừng hiệu ứng trước đó và không bỏ lượt bấm. Reduced Motion hiện mặt trước trực tiếp.
+- Nút “Tóm tắt và ván mới” dẫn tới đúng tab có tóm tắt và đường đi tiếp. Thời lượng dưới một giờ dùng phút/giây, từ một giờ dùng giờ/phút; không có phần thập phân. Formatter lấy locale VI/EN đang chọn và không đổi nguồn thời lượng.
+- Highlight Engine giữ nguyên. Các candidate chưa triển khai gồm **Kết quả soi bất ngờ** và **Treo nhầm Tiên tri** vì chưa có đủ bằng chứng về vai hoặc phe tại thời điểm liên quan. **Người cuối cùng còn sống** vẫn chỉ đọc được từ roster cuối. **Chiến thắng đặc biệt** vẫn hiển thị theo winner snapshot ở phần Phán quyết, chưa thành một highlight riêng.
+- Nghiệm thu màn hình, trình chiếu trên TV và công nghệ hỗ trợ thật chuyển sang [kế hoạch SPEC-13](spec-13-playtest-plan.md). B21 và B22 vẫn PARTIAL ở phạm vi đó.
+
+### Ảnh và vùng hiển thị
+
+Chiều rộng ảnh Shared là chiều rộng thực của artwork bên trong khung `object-fit: contain`. Hai lượt dùng cùng fixture 20 người; màn landscape dùng Double Face. Test Chromium xác nhận thấy trọn sáu ghế ở 1920×1080 và trọn hàng đầu ba ghế ở 844×390, có thể cuộn tới hàng còn lại.
+
+| Viewport | Personal trước → sau | Artwork Shared trước → sau | Personal | Shared |
+|---|---:|---:|---|---|
+| 1366×768 | 620 → 1.208 px | 161 → 235 px | [Trước](spec-14b-screenshots/polish-before-personal-1366x768.png) · [Sau](spec-14b-screenshots/polish-after-personal-1366x768.png) | [Trước](spec-14b-screenshots/polish-before-shared-1366x768.png) · [Sau](spec-14b-screenshots/polish-after-shared-1366x768.png) |
+| 1440×900 | 620 → 1.208 px | 189 → 327 px | [Trước](spec-14b-screenshots/polish-before-personal-1440x900.png) · [Sau](spec-14b-screenshots/polish-after-personal-1440x900.png) | [Trước](spec-14b-screenshots/polish-before-shared-1440x900.png) · [Sau](spec-14b-screenshots/polish-after-shared-1440x900.png) |
+| 1920×1080 | 620 → 1.208 px | 227 → 327 px | [Trước](spec-14b-screenshots/polish-before-personal-1920x1080.png) · [Sau](spec-14b-screenshots/polish-after-personal-1920x1080.png) | [Trước](spec-14b-screenshots/polish-before-shared-1920x1080.png) · [Sau](spec-14b-screenshots/polish-after-shared-1920x1080.png) |
+| 360×640 | 336 → 336 px | 134 → 134 px | [Sau](spec-14b-screenshots/polish-after-personal-360x640.png) | [Sau](spec-14b-screenshots/polish-after-shared-360x640.png) |
+| 390×844 | 364 → 364 px | 158 → 161 px | [Sau](spec-14b-screenshots/polish-after-personal-390x844.png) | [Sau](spec-14b-screenshots/polish-after-shared-390x844.png) |
+| 844×390 Double Face | 620 → 620 px | 105 → 121 px | [Sau](spec-14b-screenshots/polish-after-personal-844x390.png) | [Sau](spec-14b-screenshots/polish-after-shared-844x390.png) |
+
+### B23 · Đo đối chiếu trên hai production build local
+
+`tests/epilogue-performance.mjs` dùng Chromium 1440×900 và fixture 20 ghế, 30 đêm, 63 facts. Cùng kịch bản trên `6aa051e` và revision hoàn thiện. Mỗi build chạy năm context mới, mỗi context đo một lần cold và một lần reload warm. Fixture đưa vào qua fetch mock để giữ nguyên cache HTTP cho các chunk. Gzip cấp 9 của tổng các URL JS quan sát được đo riêng với bytes thực trên đường truyền. Click-to-paint tính từ click đến hai frame tiếp theo. Mỗi build có 10 mẫu đổi chương, 5 mẫu lật một lá và 5 mẫu lật hết.
+
+| Chỉ số | Baseline | Hoàn thiện |
+|---|---:|---:|
+| JS gzip toàn luồng lobby/recap được quan sát | 261.126 B | 259.243 B |
+| JS cold, median / p95 | 246.386 / 266.345 B | 264.155 / 264.155 B |
+| JS warm, median / p95 | 0 / 12.301 B | 0 / 0 B |
+| Đổi chương, median / p95 | 27 / 28 ms | 19 / 27 ms |
+| Lật một lá, median / p95 | 23 / 33 ms | 30 / 32 ms |
+| Lật hết, median / p95 | 26 / 27 ms | 25 / 26 ms |
+
+Số chunk quan sát có dao động giữa lượt chạy. Một lượt baseline khác ghi 15 chunk, gzip 258.888 B, so với 15 chunk và 259.243 B trên build cuối. Chênh lệch gzip quan sát vẫn dưới 20 KiB và p95 thao tác dưới 100 ms trong fixture local. Browser regression cũng đo 11.207 B JS tải thêm khi chuyển lobby → Epilogue, 28/29 ms median/p95 khi đổi chương. B23 **PASS local** cho phép đo đối chiếu bổ sung. Các số này không đại diện mạng hoặc TV thật.
+
+### Regression trên build hoàn thiện
+
+- `npm test`, `npx tsc --noEmit`, `npm run build`, `node tests/epilogue-browser.mjs` và Worker integration local đều PASS. Kiểm đủ 11 fixture, lật 240 ms, bấm liên tiếp, Reveal All tức thì, Reduced Motion, nhãn VI/EN, thứ tự Double Face, chiều rộng desktop, landscape và mặc định ẩn tên.
+- Full `npm run test:e2e` trên production build hoàn thiện PASS 15/15, exit 0. Browser reliability fault injection đo đồng bộ polling 2.156 ms. Card Inspection và Game Master Console qua regression hiện có.
+- Mẫu Double Face 844×390 ban đầu còn cắt dòng thắng/thua ở cuối hàng đầu. Sau khi gom điều khiển và đặt trạng thái ghế trên một hàng khi có chỗ, kiểm tra kích thước trong Chromium xác nhận thấy đủ hàng đầu. Tỷ lệ và khả năng đọc ở TV thật vẫn thuộc SPEC-13.

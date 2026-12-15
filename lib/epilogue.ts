@@ -4,6 +4,18 @@ import type { FinishedGameSnapshot } from "./recap.ts";
 type Beat = FinishedGameSnapshot["events"][number];
 export type Chapter = { id: string; phase: Beat["phase"]; events: Beat[] };
 
+export function formatEpilogueDuration(durationMs: number, language: "vi" | "en") {
+  const seconds = Math.floor(durationMs / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const remainder = seconds % 60;
+  const unit = (value: number, unit: "hour" | "minute" | "second") =>
+    new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short" }).format(value);
+  if (hours) return [unit(hours, "hour"), minutes ? unit(minutes, "minute") : ""].filter(Boolean).join(" ");
+  if (minutes) return [unit(minutes, "minute"), remainder ? unit(remainder, "second") : ""].filter(Boolean).join(" ");
+  return unit(remainder, "second");
+}
+
 export function epiloguePublication(value: unknown) {
   if (isPublishedChronicle(value)) return { kind: "published" as const, snapshot: value };
   if (isLegacyRecap(value)) return { kind: "legacy" as const, snapshot: value };
