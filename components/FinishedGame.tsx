@@ -1,32 +1,40 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
 import { BookOpen, Heart, Moon, Skull, Sun, Trophy } from "lucide-react";
 import { useTranslate } from "@/components/Language";
 import { FACTION_LABEL, roleArt, ROLES } from "@/lib/roles";
-import type { FinishedGameSnapshot, NightAction, StoryFact } from "@/lib/recap";
+import type { FinishedGameSnapshot } from "@/lib/recap";
+import { describeStoryFact } from "@/lib/epilogue-story";
+import { epiloguePublication } from "@/lib/epilogue";
 
-const nightCopy: Record<NightAction, string> = {
-  guard: "Bảo vệ chọn {0}.",
-  bite: "Bầy Sói nhắm vào {0}.",
-  curse: "Sói nguyền chọn nguyền {0}.",
-  save: "Phù thủy dùng bình cứu cho {0}.",
-  poison: "Phù thủy dùng bình độc lên {0}.",
-  seer: "Tiên tri soi {0}.",
-  wolfseer: "Sói tiên tri chọn xem {0}.",
-  sorcerer: "Pháp sư chọn xem {0}.",
-  fox: "Cáo đánh hơi quanh {0}.",
-  medium: "Thầy đồng chọn hỏi về {0}.",
-  serialkiller: "Sát nhân nhắm vào {0}.",
-  whitewolf: "Sói trắng nhắm vào {0}.",
-  piper: "Người thổi sáo bỏ bùa {0}.",
-};
+const Epilogue = dynamic(() => import("./chronicle/Epilogue"));
 
-export function FinishedGame({ snapshot, preview = false, children }: {
+export function FinishedGame({ snapshot, preview = false, children, onReturn, archived = false }: {
   snapshot: FinishedGameSnapshot;
   preview?: boolean;
   children?: ReactNode;
+  onReturn?: () => void;
+  archived?: boolean;
+}) {
+  const t = useTranslate();
+  if (preview) return <Recap snapshot={snapshot} preview>{children}</Recap>;
+  const publication = epiloguePublication(snapshot);
+  if (publication?.kind === "published") {
+    return <Epilogue key={`${publication.snapshot.gameId}:${publication.snapshot.publicRevision}`}
+      snapshot={publication.snapshot} onReturn={onReturn} archived={archived}>{children}</Epilogue>;
+  }
+  if (publication?.kind === "legacy") return <Recap snapshot={publication.snapshot}>{children}</Recap>;
+  return <section className="card stack" role="alert">
+    <p>{t("Không thể đọc kết quả ván này.")}</p>
+    <button className="btn" type="button" onClick={() => window.location.reload()}>{t("Thử tải lại")}</button>
+  </section>;
+}
+
+function Recap({ snapshot, preview = false, children }: {
+  snapshot: FinishedGameSnapshot; preview?: boolean; children?: ReactNode;
 }) {
   const t = useTranslate();
   const [tab, setTab] = useState("cards");
@@ -37,7 +45,7 @@ export function FinishedGame({ snapshot, preview = false, children }: {
   const grouped: { phase: typeof events[number]["phase"]; events: DescribedBeat[] }[] = [];
   let unsupported = false;
   for (const event of events) {
-    const description = describe(event.fact);
+    const description = describeStoryFact(event.fact, t, name);
     if (!description) {
       unsupported = true;
       continue;
@@ -48,47 +56,6 @@ export function FinishedGame({ snapshot, preview = false, children }: {
     else grouped.push({ phase: event.phase, events: [beat] });
   }
 
-  function describe(fact: StoryFact) {
-    switch (fact.kind) {
-      case "setup": return t(`Quản trò đã chia vai cho ${fact.players} người.`);
-      case "victory": return t(fact.label);
-      case "nightAction": return nightCopy[fact.action] ? t(nightCopy[fact.action].replace("{0}", () => names(fact.seats))) : null;
-      case "ultimateAction": return ROLES[fact.role] ? `${t(ROLES[fact.role].name)} · ${names(fact.seats)}` : null;
-      case "ghostClue": return `${t("Manh mối của Hồn ma")} · ${fact.letter}`;
-      case "nightOutcome": {
-        const copy = {
-          guarded: "Bảo vệ chặn được cú cắn nhắm vào {0}.",
-          saved: "Bình cứu của Phù thủy chặn được cú cắn nhắm vào {0}.",
-          converted: "{0} đã hóa Sói.",
-          elder: "{0} sống sót qua cú cắn đầu tiên.",
-        };
-        return copy[fact.outcome] ? t(copy[fact.outcome].replace("{0}", () => name(fact.seat))) : null;
-      }
-      case "specialOutcome": {
-        const copy = { blessed: "Lời ban phước đã bảo vệ {0}.", biteDeferred: "Vết cắn nhắm vào {0} chưa phát tác." };
-        return copy[fact.outcome] ? t(copy[fact.outcome].replace("{0}", () => name(fact.seat))) : null;
-      }
-      case "lovers": return fact.seats ? t(`Cặp đôi được ghi nhận: ${names(fact.seats)}.`) : t("Cặp đôi được quản trò hủy.");
-      case "bear": return t(fact.growl ? "Gấu gầm khi trời sáng." : "Gấu im lặng khi trời sáng.");
-      case "morning": return fact.deaths ? t(`Trời sáng. Có ${fact.deaths} người bị loại trong đêm.`) : t("Trời sáng. Không ai bị loại trong đêm.");
-      case "vote": return fact.seat === null ? t("Cả bàn quyết định không treo ai.") : t(`Cả bàn chọn treo ${name(fact.seat)}.`);
-      case "immune": return `${name(fact.seat)} · ${t(ROLES[fact.role].name)}. ${t(fact.role === "idiot" ? "Lật bài, sống và mất quyền bỏ phiếu." : "Lật bài và vẫn sống.")}`;
-      case "hunter": return fact.seat === null ? t("Thợ săn không bắn ai.") : t(`Thợ săn bắn ${name(fact.seat)}.`);
-      case "death": return `${name(fact.seat)} · ${t(fact.cause)}`;
-      case "revive": return t(`Quản trò hồi sinh ${name(fact.seat)}.`);
-      case "identityChange": return `${name(fact.seat)} · ${t(ROLES[fact.roleBefore].name)} (${t(FACTION_LABEL[fact.factionBefore])}) → ${t(ROLES[fact.roleAfter].name)} (${t(FACTION_LABEL[fact.factionAfter])})`;
-      case "investigation": {
-        const result = {
-          seer: ["👎 Ra hiệu: KHÔNG PHẢI SÓI", "👍 Ra hiệu: LÀ SÓI"],
-          isSeer: ["👎 Ra hiệu: Không phải Tiên tri", "👍 Ra hiệu: LÀ TIÊN TRI"],
-          fox: ["👎 Ra hiệu: KHÔNG có Sói (Cáo mất năng lực)", "👍 Ra hiệu: CÓ SÓI trong 3 người"],
-          medium: ["👎 Ra hiệu: Linh hồn KHÔNG PHẢI SÓI", "👍 Ra hiệu: Linh hồn LÀ SÓI"],
-        }[fact.check];
-        return result ? `${name(fact.seat)} · ${t(result[Number(fact.matched)])}` : null;
-      }
-      default: return null;
-    }
-  }
 
   return (
     <section className="epilogue stack">
@@ -102,6 +69,7 @@ export function FinishedGame({ snapshot, preview = false, children }: {
         {preview && <p className="warn">{t("Khi công bố kết thúc, mọi người chơi sẽ thấy toàn bộ lá bài và diễn biến ván này.")}</p>}
         {children}
       </header>
+      {!preview && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
       <Tabs.Root value={tab} onValueChange={setTab} className="stack">
         <Tabs.List className="chips epilogue-tabs" aria-label={t("Tổng kết ván")}>
           <Tabs.Trigger className={`chip ${tab === "cards" ? "on" : ""}`} value="cards">{t("Lá bài")}</Tabs.Trigger>

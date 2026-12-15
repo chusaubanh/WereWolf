@@ -1,0 +1,103 @@
+.shell {
+  --ink: #fff4e7;
+  --paper: #251d18;
+  --edge: #806653;
+  --gold: #efbd88;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shell :is(h1, h2, h3), .presentation :is(h1, h2, h3) {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.15;
+}
+
+.shell :is(button, [role="tab"]) { min-height: 44px; }
+.shell button { white-space: normal; }
+.top, .presentationTop, .controls, .nav, .notice, .pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+.top, .presentationTop { justify-content: space-between; margin-block-end: .75rem; }
+.notice { margin-block-end: .75rem; padding: .6rem; border: 1px solid var(--edge); }
+.nav { border-block-end: 1px solid var(--edge); padding-block-end: .35rem; }
+.nav button {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: .35rem .65rem;
+  border: 1px solid transparent;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.nav button[data-state="active"] { color: var(--gold); border-color: var(--edge); background: #382a20; }
+.hero {
+  --landscape: url("/site/village-night.webp");
+  padding: clamp(1rem, 5vw, 3.6rem);
+  background: linear-gradient(90deg, #191411f7, #191411de 62%, #1914117d), var(--landscape) center / cover;
+  outline: 1px solid #efbd8845;
+  outline-offset: -7px;
+  border: 1px solid var(--edge);
+}
+.hero[data-faction="village"] { --landscape: url("/site/village-day.webp"); }
+.hero[data-faction="wolf"] { border-color: #bf786b; }
+.hero[data-faction="solo"], .hero[data-faction="cupid"], .hero[data-faction="vampire"] { border-color: #ba9ba9; }
+.hero h1 { font-size: clamp(1.95rem, 5vw, 4.4rem); margin: .5rem 0; }
+.hero p { max-inline-size: 65ch; }
+.winnerList summary { min-height: 44px; display: list-item; align-content: center; color: var(--gold); cursor: pointer; }
+.winnerList ul { columns: 2 180px; padding-inline-start: 1.25rem; }
+.winnerList li { break-inside: avoid; }
+.brand { color: var(--gold); letter-spacing: .1em; text-transform: uppercase; font-size: .78rem; }
+.stats { display: flex; gap: .45rem 1.15rem; flex-wrap: wrap; padding: 0; list-style: none; margin-block: 1.25rem; }
+.stats strong { color: var(--gold); }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: .9rem; }
+.seat { border: 1px solid var(--edge); border-radius: .3rem; background: var(--paper); min-width: 0; }
+.seat h3, .seatBody { padding: .55rem .75rem; margin: 0; }
+.seatBody { display: grid; gap: .35rem; align-items: start; }
+.seatBody p { margin: 0; }
+.winner { color: var(--gold); }
+.faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; padding: .35rem; }
+.faces figure { margin: 0; min-width: 0; }
+.faces figcaption { padding: .25rem .35rem; color: var(--gold); }
+.faces img, .cardBack img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; }
+.cardBack { display: grid; width: 100%; gap: .3rem; padding: .35rem; color: var(--ink); background: #191411; border: 1px solid var(--edge); font: inherit; cursor: pointer; }
+.cardBack span { padding-block: .2rem; }
+.pager { justify-content: center; margin-block: .85rem; }
+.chapter { border-inline-start: 1px solid var(--edge); padding: .65rem .95rem; margin-block: .85rem; background: #251d18; }
+.chapter h3 { margin-block: .25rem; }
+.chapter ul { margin-block: .5rem; padding-inline-start: 1.25rem; }
+.chapter small { display: block; color: #dbc6b3; }
+.presentation, .detail {
+  color-scheme: dark;
+  background: #191411;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: .35rem;
+  overscroll-behavior: contain;
+}
+.presentation {
+  width: min(97vw, 105rem);
+  max-width: 97vw;
+  max-height: 96dvh;
+  padding: clamp(.6rem, 2.5vw, 2rem);
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+}
+.presentation:fullscreen { width: 100%; height: 100%; max-width: none; max-height: none; overflow: auto; }
+.presentation .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.presentation .faces img, .presentation .cardBack img { max-height: clamp(70px, 14dvh, 170px); }
+.presentation .pager { justify-content: start; }
+.presentation::backdrop, .detail::backdrop { background: #0b0908f7; }
+.detail { width: min(90vw, 580px); max-height: 90dvh; padding: 1rem; }
+.detail .faces img { max-height: 35dvh; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .presentation .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .presentationTop { align-items: start; }
+  .hero { background-image: linear-gradient(90deg, #191411fb, #191411b8), var(--landscape); }
+  .nav button { padding-inline: .45rem; }
+}

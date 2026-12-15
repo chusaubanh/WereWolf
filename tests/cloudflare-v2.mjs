@@ -80,7 +80,10 @@ assert.equal((await rawUpgrade(wsPath, { protocol: "werewolf-v1, garbage" })).st
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code === "ZZZZ" ? "YYYY" : "ZZZZ")}` })).status, 401, "Ticket for another room");
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code, Date.now() - 1000)}` })).status, 401, "Expired ticket");
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code, Date.now() + 3_600_000)}` })).status, 401, "Ticket valid for too long");
-const tampered = mint(code).replace(/.$/, (c) => (c === "A" ? "B" : "A"));
+const [payload, signature] = mint(code).split(".");
+const tamperedBytes = Buffer.from(signature, "base64url");
+tamperedBytes[0] ^= 1;
+const tampered = `${payload}.${tamperedBytes.toString("base64url")}`;
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${tampered}` })).status, 401, "Tampered signature");
 assert.equal((await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: "https://evil.example" })).status, 403, "Wrong Origin");
 const accepted = await rawUpgrade(wsPath, { protocol: `werewolf-v1, ${mint(code)}`, origin: new URL(base).origin });

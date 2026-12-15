@@ -116,15 +116,21 @@ try {
     assert.ok(lost.has("manualPublishFinish"));
     assert.equal(committedFinish?.publication, "published");
     assert.equal(await player.locator(".epilogue").count(), 0);
+    await button(pick("Trình chiếu", "Present")).click();
+    const presentation = host.getByRole("dialog", { name: pick("Trình chiếu hồi kết", "Present the epilogue") });
+    assert.equal(await presentation.getByRole("button", { name: pick("Chơi ván mới", "Play another game"), exact: true }).count(), 0);
+    assert.ok(!(await presentation.textContent()).includes(longName));
+    await presentation.getByRole("button", { name: pick("Thoát trình chiếu", "Exit presentation") }).click();
     await playerContext.setOffline(false);
     await player.reload();
+    await player.getByRole("tab", { name: pick("Lá bài", "Role cards"), exact: true }).click();
     await player.getByRole("heading", { name: pick("Tất cả lá bài đã được lật", "All role cards revealed"), exact: true }).waitFor();
     const published = await call(tokens[wolf - 1], undefined, code);
     assert.deepEqual(published.finished, committedFinish);
     assert.ok(await player.evaluate((gameId) => ![localStorage, sessionStorage].some((storage) =>
       Object.values(storage).some((value) => value.includes(gameId))), committedFinish.gameId), "player storage does not retain Chronicle");
-    assert.equal(await player.locator(".epilogue-role").count(), 5);
-    await player.locator(".epilogue-role").getByText(`#1 ${longName}`, { exact: true }).waitFor();
+    assert.equal(await player.locator("[data-epilogue-seat]").count(), 5);
+    await player.locator("[data-epilogue-seat='1']").getByText(`${pick("Ghế", "Seat")} 1 · ${longName}`, { exact: true }).waitFor();
     assert.ok(await noOverflow(player), "long published names fit on the recap");
     assert.equal(await player.getByRole("button", { name: pick("Chơi ván mới", "Play another game"), exact: true }).count(), 0);
     if (endOutput) {
@@ -135,7 +141,7 @@ try {
     await story.focus();
     await player.keyboard.press("Space");
     await player.getByRole("heading", { name: pick("Câu chuyện của ván đấu", "The story of this game"), exact: true }).waitFor();
-    await player.locator(".epilogue-story li").filter({ hasText: pick("Cả bàn chọn treo", "The table chose to execute") }).waitFor();
+    await player.locator("[data-epilogue-story] li").filter({ hasText: pick("Cả bàn chọn treo", "The table chose to execute") }).waitFor();
     if (viewport.width === 390) {
       const unknownFact = async (route) => {
         const response = await route.fetch();
@@ -148,10 +154,11 @@ try {
       };
       await player.route("**/api/room?*", unknownFact);
       await player.reload();
-      await story.click();
-      await player.getByText("Một phần diễn biến chưa được ghi nhận.", { exact: true }).waitFor();
-      await player.locator(".epilogue-story li").filter({ hasText: "Cả bàn chọn treo" }).waitFor();
-      await player.unroute("**/api/room?*", unknownFact);
+      await player.getByText("Không thể đọc kết quả ván này.", { exact: true }).waitFor();
+      assert.equal(await player.locator("[data-epilogue-story]").count(), 0);
+      await player.unrouteAll({ behavior: "wait" });
+      await player.reload();
+      await story.waitFor();
     }
     if (endOutput) await snap(player, "player-story", endOutput);
     host.once("dialog", (dialog) => dialog.accept());
@@ -159,6 +166,8 @@ try {
     await host.getByRole("heading", { name: pick("Sảnh chờ", "Lobby"), exact: true }).waitFor();
     assert.ok(lost.has("rematch"));
     assert.equal(await host.locator(".epilogue").count(), 0);
+    await player.getByRole("button", { name: pick("Về ván hiện tại", "Return to the current game") }).click();
+    await player.getByRole("heading", { name: pick("Sảnh chờ chia bài", "Waiting for the deal"), exact: true }).waitFor();
     await player.reload();
     await player.getByRole("heading", { name: pick("Sảnh chờ chia bài", "Waiting for the deal"), exact: true }).waitFor();
     await player.getByRole("button", { name: pick("Rời ghế", "Leave seat"), exact: true }).waitFor();

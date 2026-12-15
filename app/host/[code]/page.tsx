@@ -14,6 +14,7 @@ import { DeckBuilder } from "@/components/DeckBuilder";
 import { toHostHudState } from "@/lib/hud";
 import type { DayDecision, DayDraft, DayReview } from "@/lib/manual-day";
 import type { FinishedGameSnapshot } from "@/lib/recap";
+import { isPublishedChronicle } from "@/lib/chronicle";
 import type { LobbyDeck } from "@/lib/deck";
 import type {
   ManualNightDraft,
@@ -82,8 +83,12 @@ const GONE = "Phòng này không còn nữa. Hãy tạo phòng mới, mã cũ kh
 type Pending = Record<string, unknown> & { gameNo?: number; gameRevision?: number };
 
 export default function HostPage() {
-  const t = useTranslate();
   const code = String(useParams<{ code: string }>().code).toUpperCase();
+  return <HostRoom key={code} code={code} />;
+}
+
+function HostRoom({ code }: { code: string }) {
+  const t = useTranslate();
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<RoomMeta | null>(null);
   const [seats, setSeats] = useState<Seats>({});
@@ -233,7 +238,10 @@ export default function HostPage() {
         setGameRevision(r.gameRevision);
         setDayDraft(r.dayDraft ?? null);
         setPublicState(r.publicState ?? null);
-        setFinished(r.finished?.gameNo === r.room.gameNo ? r.finished : null);
+        setFinished((previous) => {
+          if (isPublishedChronicle(previous) && (r.room.status === "lobby" || r.room.gameNo > previous.gameNo)) return previous;
+          return r.finished?.gameNo === r.room.gameNo ? r.finished : null;
+        });
         setFinishReview(r.finishReview?.gameNo === r.room.gameNo ? r.finishReview : null);
         if (r.manualV2 && r.game) {
           progress.current = null;
@@ -369,7 +377,10 @@ export default function HostPage() {
   async function rematch() {
     if (!confirm(t("Về sảnh chơi ván mới? Tổng kết ván này sẽ đóng. Mọi người giữ nguyên ghế và mã phòng."))) return;
     const result = await manualPost<{ ok: boolean }>({ action: "rematch", opId: `rematch-${gameRevision}` }, true);
-    if (result) await load(true);
+    if (result) {
+      setFinished(null);
+      await load(true);
+    }
   }
 
   // Mutations that carry an opId (publish, start night, override, rematch) may be replayed: the server answers a repeated opId with the stored result.
@@ -407,7 +418,10 @@ export default function HostPage() {
 
   async function retryPending() {
     if (!pending) return;
-    if (await manualPost<unknown>({}, true, pending)) await load(true);
+    if (await manualPost<unknown>({}, true, pending)) {
+      if (pending.action === "rematch") setFinished(null);
+      await load(true);
+    }
   }
 
   async function sendConsole(payload: { gameNo: number; gameRevision: number; draftRevision: number; opId: string; command: ConsoleCommand }) {
@@ -631,7 +645,9 @@ export default function HostPage() {
           }}>{t("Tải bản trên máy chủ")}</button>}
         </div>
       )}
-      {room.status === "lobby" ? (
+      {isPublishedChronicle(finished) && (room.status === "lobby" || room.gameNo > finished.gameNo) ? (
+        <FinishedGame key={`finished-${finished.gameNo}`} snapshot={finished} archived onReturn={() => setFinished(null)} />
+      ) : room.status === "lobby" ? (
         <fieldset className="net-lock" disabled={locked}><Lobby room={room} seats={seats} act={act} deckRequest={deckRequest} /></fieldset>
       ) : legacyGuided ? (
         <section className="card stack" role="alert">

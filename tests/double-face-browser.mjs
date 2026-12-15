@@ -108,6 +108,7 @@ try {
     for (const token of tokens.slice(0, 2)) assert.equal((await api(token, undefined, code)).finished, undefined);
     await gm("manualPublishFinish", { opId: "finish-double-face" });
     for (const player of spectators) {
+      await player.getByRole("tab", { name: "Role cards", exact: true }).click();
       await player.getByRole("heading", { name: "All role cards revealed", exact: true }).waitFor();
       assert.equal(await player.locator(".recap-hand img").count(), 14);
     }

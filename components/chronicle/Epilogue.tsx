@@ -1,0 +1,328 @@
+"use client";
+
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Maximize, Monitor, X } from "lucide-react";
+import { useTranslate } from "@/components/Language";
+import { RoleArt } from "@/components/RoleArt";
+import { epilogueModel, type Chapter, type Highlight } from "@/lib/epilogue";
+import { describeStoryFact } from "@/lib/epilogue-story";
+import type { PublishedChronicleV1 } from "@/lib/chronicle";
+import type { FinishedPlayer } from "@/lib/recap";
+import { FACTION_LABEL, ROLES } from "@/lib/roles";
+import styles from "./epilogue.module.css";
+
+const pages = [
+  { id: "verdict", nav: "Kết quả" },
+  { id: "cards", nav: "Lá bài" },
+  { id: "story", nav: "Diễn biến" },
+  { id: "highlights", nav: "Khoảnh khắc" },
+  { id: "next", nav: "Ván mới" },
+] as const;
+type Page = typeof pages[number]["id"];
+const highlightTitle: Record<Highlight["kind"], string> = {
+  identityChange: "Thân phận đổi thay", revive: "Trở lại ngôi làng", martyrSubstitution: "Hy sinh thay người bị xử",
+  doubleVote: "Hai lượt biểu quyết", vampireResolved: "Vết cắn lúc hoàng hôn", blessed: "Lời ban phước",
+  saved: "Bình cứu đúng lúc", guarded: "Người bảo hộ thầm lặng", biteDeferred: "Vết cắn chưa phát tác",
+  hunter: "Phát súng của Thợ săn", peaceful: "Một đêm bình yên",
+};
+const PAGE_SIZE = 6;
+
+export default function Epilogue({ snapshot, archived, onReturn, children }: {
+  snapshot: PublishedChronicleV1; archived: boolean; onReturn?: () => void; children?: ReactNode;
+}) {
+  const t = useTranslate();
+  const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
+  const [active, setActive] = useState<Page>("verdict");
+  const [page, setPage] = useState(0);
+  const [first, setFirst] = useState(0);
+  const [openChapter, setOpenChapter] = useState<string | null>(null);
+  const [sharedActive, setSharedActive] = useState<Page>("cards");
+  const [sharedPage, setSharedPage] = useState(0);
+  const [sharedFirst, setSharedFirst] = useState(0);
+  const [sharedChapter, setSharedChapter] = useState<string | null>(null);
+  const [showNames, setShowNames] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const [revealAnnouncement, setRevealAnnouncement] = useState("");
+  const [fullscreenMessage, setFullscreenMessage] = useState("");
+  const shared = useRef<HTMLDialogElement>(null);
+  const presentationButton = useRef<HTMLButtonElement>(null);
+  const detail = useRef<HTMLDialogElement>(null);
+  const detailButton = useRef<HTMLElement>(null);
+  const shell = useRef<HTMLElement>(null);
+  const [selected, setSelected] = useState<FinishedPlayer | null>(null);
+  const nameBySeat = useMemo(() => new Map(model.roster.map((p) => [p.seat, p.displayName])), [model.roster]);
+  const label = (seat: number, names = true) => {
+    const name = names ? nameBySeat.get(seat) : undefined;
+    return `${t("Ghế")} ${seat}${name ? ` · ${name}` : ""}`;
+  };
+  const phaseLabel = (phase: Chapter["phase"]) => t(phase.kind === "setup" ? "Chia vai" :
+    phase.kind === "finish" ? "Kết thúc" : `${phase.kind === "night" ? "Đêm" : "Ngày"} ${phase.n}`);
+  const roleLabel = (id: FinishedPlayer["finalRoleId"]) => t(ROLES[id].name);
+
+  function beginPresentation() {
+    setSharedActive("cards");
+    setSharedPage(0);
+    setSharedFirst(0);
+    setSharedChapter(null);
+    setRevealed(new Set());
+    setRevealAnnouncement("");
+    setFullscreenMessage("");
+    setShowNames(false);
+    setPresenting(true);
+    shared.current?.showModal();
+  }
+
+  async function fullscreen() {
+    const dialog = shared.current;
+    if (!dialog?.requestFullscreen || !document.fullscreenEnabled) {
+      setFullscreenMessage(t("Toàn màn hình không khả dụng. Bạn vẫn có thể trình chiếu trong cửa sổ này."));
+      return;
+    }
+    try {
+      if (document.fullscreenElement === dialog) await document.exitFullscreen();
+      else await dialog.requestFullscreen();
+      setFullscreenMessage("");
+    } catch {
+      setFullscreenMessage(t("Toàn màn hình không khả dụng. Bạn vẫn có thể trình chiếu trong cửa sổ này."));
+    }
+  }
+
+  function presentationKeys(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.defaultPrevented || (event.target instanceof HTMLElement && event.target.closest("input, button, select, textarea, summary"))) return;
+    const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+    if (!offset) return;
+    event.preventDefault();
+    const presentationPages = pages.slice(0, 4);
+    const index = presentationPages.findIndex(({ id }) => id === sharedActive);
+    const target = presentationPages[index + offset];
+    if (target) setSharedActive(target.id);
+  }
+
+  function showDetail(player: FinishedPlayer, button: HTMLElement) {
+    detailButton.current = button;
+    setSelected(player);
+    detail.current?.showModal();
+  }
+
+  function goTo(target: Page, presentation = false) {
+    (presentation ? setSharedActive : setActive)(target);
+    requestAnimationFrame(() => {
+      const tabs = presentation ? shared.current : shell.current;
+      tabs?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.focus();
+    });
+  }
+
+  function pager(index: number, count: number, change: (value: number) => void) {
+    if (count < 2) return null;
+    return <div className={styles.pager}>
+      <button type="button" className="btn ghost" aria-label={t("Trang trước")} disabled={index === 0} onClick={() => change(index - 1)}><ArrowLeft size={17} /></button>
+      <span aria-live="polite">{t("Trang")} {index + 1} / {count}</span>
+      <button type="button" className="btn ghost" aria-label={t("Trang sau")} disabled={index + 1 === count} onClick={() => change(index + 1)}><ArrowRight size={17} /></button>
+    </div>;
+  }
+
+  function cards(presentation: boolean) {
+    const index = presentation ? sharedPage : page;
+    const change = presentation ? setSharedPage : setPage;
+    const size = presentation ? PAGE_SIZE : 10;
+    const last = Math.ceil(model.roster.length / size);
+    return <>
+      <h2>{t(presentation ? "Hé lộ thân phận" : "Tất cả lá bài đã được lật")}</h2>
+      {snapshot.ruleset && <p>{t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
+      {!presentation && snapshot.coverageDetail.roleHistory !== "complete" &&
+        <p className="muted">{t("Lịch sử thay đổi vai có thể còn thiếu.")}</p>}
+      {presentation && <button type="button" className="btn" onClick={() => {
+        setRevealed(new Set(model.roster.map(({ seat }) => seat)));
+        setRevealAnnouncement(t("Tất cả lá bài đã được lật"));
+      }}>{t("Lật toàn bộ")}</button>}
+      {presentation && pager(index, last, change)}
+      <ul className={styles.cards}>
+        {model.roster.slice(index * size, (index + 1) * size).map((p) => {
+          const visible = !presentation || revealed.has(p.seat);
+          const seatLabel = label(p.seat, !presentation || showNames);
+          return <li className={styles.seat} key={p.seat} data-epilogue-seat={p.seat} tabIndex={-1}>
+            <h3>{seatLabel}</h3>
+            {visible ? <>
+              <CardFaces player={p} />
+              <div className={styles.seatBody}>
+                <p>{t(FACTION_LABEL[p.finalFactionId])} · {t(p.status === "alive" ? "Còn sống" : "Đã tử vong")}</p>
+                {snapshot.winner.seats.includes(p.seat) && <strong className={styles.winner}>{t("Thắng")}</strong>}
+                {(p.initialRoleId !== p.finalRoleId || p.initialFactionId !== p.finalFactionId) &&
+                  <p>{t("Vai ban đầu")}: {roleLabel(p.initialRoleId)} · {t(FACTION_LABEL[p.initialFactionId])}</p>}
+                {!presentation && <button className="btn ghost" type="button" onClick={(event) => showDetail(p, event.currentTarget)}>{t("Chi tiết nhân vật")}</button>}
+              </div>
+            </> : <button type="button" className={styles.cardBack} onClick={(event) => {
+              const card = event.currentTarget.closest("li");
+              setRevealed((current) => new Set([...current, p.seat]));
+              setRevealAnnouncement(`${t("Đã lật bài")} · ${seatLabel}`);
+              card?.focus();
+            }} aria-label={`${t("Lật bài")} · ${seatLabel}`}>
+              <img src="/roles/back.webp" width={510} height={340} alt="" /><span>{t("Lật bài")}</span>
+            </button>}
+          </li>;
+        })}
+      </ul>
+      {!presentation && pager(index, last, change)}
+    </>;
+  }
+
+  function verdict(presentation = false) {
+    const { winner } = snapshot;
+    const { stats } = model;
+    return <header className={styles.hero} aria-label={t("Phán quyết cuối cùng")} data-faction={winner.faction ?? "neutral"}>
+      <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
+      <h1>{t(winner.label)}</h1>
+      {winner.reason && <p>{t(winner.reason)}</p>}
+      {winner.seats.length > 3 ? <details className={styles.winnerList}>
+        <summary>{winner.seats.length} · {t("Xem danh sách thắng")}</summary>
+        <ul>{winner.seats.map((seat) => <li key={seat}>{label(seat, !presentation || showNames)}</li>)}</ul>
+      </details> : winner.seats.length > 0 && <p>{winner.seats.map((seat) => label(seat, !presentation || showNames)).join(" / ")}</p>}
+      <ul className={styles.stats}>
+        <li><strong>{stats.players}</strong> {t("Số người chơi")}</li>
+        <li><strong>{stats.finalDead}</strong> {t("Bị loại cuối ván")}</li>
+        <li><strong>{stats.completedNights.count}</strong> {t(stats.completedNights.complete ? "Đêm" : "Đêm đã ghi nhận")}</li>
+        {!presentation && <li><strong>{stats.deaths.count}</strong> {t(stats.deaths.complete ? "Lần tử vong" : "Lần tử vong đã ghi nhận")}</li>}
+        {!presentation && <li><strong>{stats.revivals.count}</strong> {t(stats.revivals.complete ? "Lần hồi sinh" : "Lần hồi sinh đã ghi nhận")}</li>}
+        {stats.durationMs !== null && <li><strong>{new Intl.NumberFormat().format(stats.durationMs / 60_000)}</strong> {t("Phút")}</li>}
+      </ul>
+      {!presentation && <div className={styles.controls}>
+        <button type="button" className="btn primary" onClick={() => goTo("cards")}><Eye size={17} />{t("Hé lộ thân phận")}</button>
+        <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Xem toàn bộ kết quả")}</button>
+        {children}
+      </div>}
+    </header>;
+  }
+
+  function story(presentation: boolean) {
+    const index = presentation ? sharedFirst : first;
+    const open = presentation ? sharedChapter : openChapter;
+    const setOpen = presentation ? setSharedChapter : setOpenChapter;
+    const useNames = !presentation || showNames;
+    const describe = (fact: Chapter["events"][number]["fact"]) => describeStoryFact(fact, t, (seat) => label(seat, useNames));
+    return <div data-epilogue-story>
+      <h2>{t("Câu chuyện của ván đấu")}</h2>
+      {snapshot.coverageDetail.chronology !== "complete" && <p className="muted">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
+      {model.chapters.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE).map((chapter) => {
+        const preview = chapter.events.slice(0, 3);
+        return <article className={styles.chapter} key={chapter.id}>
+          <h3>{phaseLabel(chapter.phase)}</h3>
+          <ul>{(open === chapter.id ? chapter.events : preview).map(({ id, fact }) => <li key={id} id={open === chapter.id ? `fact-${presentation ? "shared" : "personal"}-${id}` : undefined}>
+            {describe(fact) ?? t("Sự kiện này chưa thể trình bày.")}
+            {fact.kind === "vote" && fact.tally && <small>{Object.entries(fact.tally.votes).map(([seat, count]) => `${label(Number(seat), useNames)} · ${count}`).join(" / ")}
+              {fact.tally.abstentions !== null && ` · ${t("Phiếu trắng hoặc không bỏ phiếu")}: ${fact.tally.abstentions}`}
+            </small>}
+          </li>)}</ul>
+          {chapter.events.length > 3 && <button className="btn ghost" type="button" aria-expanded={open === chapter.id}
+            onClick={() => setOpen(open === chapter.id ? null : chapter.id)}>{t(open === chapter.id ? "Thu gọn" : "Xem các sự kiện đã ghi")}</button>}
+        </article>;
+      })}
+      {pager(index, Math.ceil(model.chapters.length / PAGE_SIZE), presentation ? setSharedFirst : setFirst)}
+    </div>;
+  }
+
+  function highlights(presentation: boolean) {
+    return <>
+      <h2>{t("Những bước ngoặt")}</h2>
+      {!model.highlights.length && <p>{t("Chưa có khoảnh khắc nổi bật được ghi nhận.")}</p>}
+      {snapshot.coverageDetail.abilityOutcomes !== "complete" && model.highlights.length > 0 &&
+        <p className="muted">{t("Các khoảnh khắc dựa trên sự kiện đã ghi nhận.")}</p>}
+      {model.highlights.map(({ id, kind, chapterId, evidence }) => <article className={styles.chapter} key={id}>
+        <h3>{t(highlightTitle[kind])}</h3>
+        <p>{phaseLabel(evidence[0].phase)}</p>
+        {evidence.map((event) => <p key={event.id}>{describeStoryFact(event.fact, t, (seat) => label(seat, !presentation || showNames))}</p>)}
+        <button className="btn ghost" type="button" onClick={() => {
+          const index = model.chapters.findIndex((chapter) => chapter.id === chapterId);
+          (presentation ? setSharedFirst : setFirst)(Math.floor(index / PAGE_SIZE));
+          (presentation ? setSharedChapter : setOpenChapter)(chapterId);
+          goTo("story", presentation);
+        }}>{t("Xem diễn biến")}</button>
+      </article>)}
+    </>;
+  }
+
+  return <section className={`epilogue ${styles.shell}`} ref={shell}>
+    {archived && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
+      <button type="button" className="btn" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+    </div>}
+    <Tabs.Root value={active} onValueChange={(value) => setActive(value as Page)}>
+      <div className={styles.top}>
+        <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
+          {pages.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
+        </Tabs.List>
+        <button type="button" className="btn ghost" ref={presentationButton} onClick={beginPresentation}><Monitor size={17} />{t("Trình chiếu")}</button>
+      </div>
+      <Tabs.Content value="verdict">{active === "verdict" && verdict()}</Tabs.Content>
+      <Tabs.Content value="cards">{active === "cards" && cards(false)}</Tabs.Content>
+      <Tabs.Content value="story">{active === "story" && story(false)}</Tabs.Content>
+      <Tabs.Content value="highlights">{active === "highlights" && highlights(false)}</Tabs.Content>
+      <Tabs.Content value="next">{active === "next" && <>
+        <h2>{t("Một đêm nữa đang chờ")}</h2>
+        <p>{t(snapshot.winner.label)}</p>
+        {!!snapshot.winner.seats.length && <p>{snapshot.winner.seats.map((seat) => label(seat)).join(" / ")}</p>}
+        <p>{model.stats.players} {t("Số người chơi")} · {model.stats.finalDead} {t("Bị loại cuối ván")}</p>
+        <div className={styles.controls}>
+          <button className="btn ghost" type="button" onClick={() => goTo("cards")}><Eye size={17} />{t("Lá bài")}</button>
+          <button className="btn ghost" type="button" onClick={() => goTo("story")}><BookOpen size={17} />{t("Diễn biến")}</button>
+          <button className="btn ghost" type="button" onClick={() => goTo("highlights")}>{t("Khoảnh khắc")}</button>
+          {children ?? (archived ? <button className="btn" type="button" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+            : <p>{t("Chờ quản trò bắt đầu ván mới.")}</p>)}
+        </div>
+      </>}</Tabs.Content>
+    </Tabs.Root>
+
+    <dialog ref={shared} className={styles.presentation} aria-label={t("Trình chiếu hồi kết")} onKeyDown={presentationKeys}
+      onClose={() => {
+        if (document.fullscreenElement === shared.current) void document.exitFullscreen().catch(() => {});
+        setPresenting(false);
+        presentationButton.current?.focus();
+      }}>
+      {presenting && <><div className={styles.presentationTop}>
+        <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
+        <div className={styles.controls}>
+          <button type="button" className="btn ghost" aria-pressed={showNames} onClick={() => setShowNames(!showNames)}>{t(showNames ? "Ẩn tên người chơi" : "Hiện tên người chơi")}</button>
+          <button type="button" className="btn ghost" onClick={() => void fullscreen()}><Maximize size={17} />{t("Toàn màn hình")}</button>
+          <button type="button" className="btn" onClick={() => shared.current?.close()}><X size={17} />{t("Thoát trình chiếu")}</button>
+        </div>
+      </div>
+      {showNames && <p className="muted">{t("Tên người chơi đang hiển thị cho mọi người quanh màn hình.")}</p>}
+      {fullscreenMessage && <p role="status">{fullscreenMessage}</p>}
+      <span className={styles.srOnly} role="status">{revealAnnouncement}</span>
+      <Tabs.Root value={sharedActive} onValueChange={(value) => setSharedActive(value as Page)}>
+        <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
+          {pages.slice(0, 4).map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
+        </Tabs.List>
+        <Tabs.Content value="verdict">{sharedActive === "verdict" && verdict(true)}</Tabs.Content>
+        <Tabs.Content value="cards">{sharedActive === "cards" && cards(true)}</Tabs.Content>
+        <Tabs.Content value="story">{sharedActive === "story" && story(true)}</Tabs.Content>
+        <Tabs.Content value="highlights">{sharedActive === "highlights" && highlights(true)}</Tabs.Content>
+      </Tabs.Root></>}
+    </dialog>
+
+    <dialog ref={detail} className={styles.detail} aria-label={t("Chi tiết nhân vật")} onClose={() => {
+      setSelected(null);
+      detailButton.current?.focus();
+    }}>
+      {selected && <>
+        <h2>{label(selected.seat)}</h2>
+        <CardFaces player={selected} />
+        {(selected.hand ?? [selected.finalRoleId]).map((id, index) => <p key={index}>{roleLabel(id)} · {t(ROLES[id].short)}</p>)}
+        {model.chapters.flatMap(({ phase, events }) => events.flatMap(({ id, fact }) =>
+          fact.kind === "identityChange" && fact.seat === selected.seat
+            ? [<p key={id}>{phaseLabel(phase)} · {describeStoryFact(fact, t, label)}</p>] : []))}
+      </>}
+      <button className="btn" type="button" onClick={() => detail.current?.close()}>{t("Đóng")}</button>
+    </dialog>
+  </section>;
+}
+
+function CardFaces({ player }: { player: FinishedPlayer }) {
+  const t = useTranslate();
+  return <div className={`${styles.faces}${player.hand ? " recap-hand" : ""}`}>
+    {(player.hand ?? [player.finalRoleId]).map((id, index) => <figure key={index}>
+      <RoleArt id={id} variant="card" loading="lazy" />
+      <figcaption>{t(ROLES[id].name)}</figcaption>
+    </figure>)}
+  </div>;
+}
