@@ -1,0 +1,1863 @@
+{
+  "village": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000001:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000001:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000001:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000001:4",
+        "sequence": 4
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 1
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000001",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "wolf": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🐺 Phe Ma Sói thắng!",
+      "reason": "Số Sói còn sống đã bằng hoặc nhiều hơn số người chơi còn lại.",
+      "faction": "wolf",
+      "seats": [
+        1
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "alive"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000002:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 3,
+          "cause": "Bị Sói cắn"
+        },
+        "id": "12345678-1234-4000-8000-000000000002:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🐺 Phe Ma Sói thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000002:3",
+        "sequence": 3
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 1
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000002",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "solo": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🤍 Sói trắng thắng!",
+      "reason": "Sói trắng là người sống sót duy nhất.",
+      "faction": "solo",
+      "seats": [
+        1
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "whitewolf",
+        "finalRoleId": "whitewolf",
+        "initialFactionId": "solo",
+        "finalFactionId": "solo",
+        "status": "alive"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000003:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 2,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000003:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 3,
+          "cause": "Bị Sói trắng giết"
+        },
+        "id": "12345678-1234-4000-8000-000000000003:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🤍 Sói trắng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000003:4",
+        "sequence": 4
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 2
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000003",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "cupid": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "💘 Phe thứ ba (Cupid và cặp đôi) thắng!",
+      "reason": "Cả cặp còn sống và tất cả người ngoài phe thứ ba đã bị loại.",
+      "faction": "cupid",
+      "seats": [
+        2,
+        3,
+        4
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "cupid",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "cupid",
+        "status": "alive"
+      },
+      {
+        "seat": 4,
+        "displayName": "#4",
+        "initialRoleId": "cupid",
+        "finalRoleId": "cupid",
+        "initialFactionId": "village",
+        "finalFactionId": "cupid",
+        "status": "dead"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 4
+        },
+        "id": "12345678-1234-4000-8000-000000000004:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "lovers",
+          "seats": [
+            2,
+            3
+          ]
+        },
+        "id": "12345678-1234-4000-8000-000000000004:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 4,
+          "cause": "Bị Sói cắn"
+        },
+        "id": "12345678-1234-4000-8000-000000000004:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000004:4",
+        "sequence": 4
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "💘 Phe thứ ba (Cupid và cặp đôi) thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000004:5",
+        "sequence": 5
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 4,
+      "eliminated": 2
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000004",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "doubleFace": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "ruleset": "double-secret-roles",
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Phe thắng đã loại hết các phe đối lập.",
+      "faction": "village",
+      "seats": [
+        1,
+        2,
+        3,
+        6,
+        7
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "hand": [
+          "seer",
+          "hunter"
+        ],
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "witch",
+        "finalRoleId": "witch",
+        "hand": [
+          "witch",
+          "cupid"
+        ],
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "guard",
+        "finalRoleId": "guard",
+        "hand": [
+          "guard",
+          "elder"
+        ],
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 4,
+        "displayName": "#4",
+        "initialRoleId": "scapegoat",
+        "finalRoleId": "scapegoat",
+        "hand": [
+          "scapegoat",
+          "wolf"
+        ],
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 5,
+        "displayName": "#5",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "hand": [
+          "wolf",
+          "villager"
+        ],
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 6,
+        "displayName": "#6",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "hand": [
+          "villager",
+          "villager"
+        ],
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 7,
+        "displayName": "#7",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "hand": [
+          "villager",
+          "villager"
+        ],
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 7
+        },
+        "id": "12345678-1234-4000-8000-000000000005:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 4,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000005:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 2
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 5,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000005:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000005:4",
+        "sequence": 4
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 7,
+      "eliminated": 2
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000005",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "identityChanges": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "drunk",
+        "finalRoleId": "guard",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "doppelganger",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 4,
+        "displayName": "#4",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      },
+      {
+        "seat": 5,
+        "displayName": "#5",
+        "initialRoleId": "cursed",
+        "finalRoleId": "wolf",
+        "initialFactionId": "village",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 6,
+        "displayName": "#6",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 7,
+        "displayName": "#7",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 7
+        },
+        "id": "12345678-1234-4000-8000-000000000006:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "ultimateAction",
+          "role": "doppelganger",
+          "seats": [
+            4
+          ]
+        },
+        "id": "12345678-1234-4000-8000-000000000006:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "nightAction",
+          "action": "bite",
+          "seats": [
+            4
+          ]
+        },
+        "id": "12345678-1234-4000-8000-000000000006:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 4,
+          "cause": "Bị Sói cắn"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:4",
+        "sequence": 4
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000006:5",
+        "sequence": 5
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "identityChange",
+          "source": "nightResolution",
+          "seat": 3,
+          "roleBefore": "doppelganger",
+          "roleAfter": "seer",
+          "factionBefore": "village",
+          "factionAfter": "village"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:6",
+        "sequence": 6
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": null,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000006:7",
+        "sequence": 7
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "nightAction",
+          "action": "bite",
+          "seats": [
+            5
+          ]
+        },
+        "id": "12345678-1234-4000-8000-000000000006:8",
+        "sequence": 8
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "nightOutcome",
+          "outcome": "converted",
+          "seat": 5
+        },
+        "id": "12345678-1234-4000-8000-000000000006:9",
+        "sequence": 9
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 0
+        },
+        "id": "12345678-1234-4000-8000-000000000006:10",
+        "sequence": 10
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "identityChange",
+          "source": "nightResolution",
+          "seat": 5,
+          "roleBefore": "cursed",
+          "roleAfter": "wolf",
+          "factionBefore": "village",
+          "factionAfter": "wolf"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:11",
+        "sequence": 11
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 2
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000006:12",
+        "sequence": 12
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 2
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:13",
+        "sequence": 13
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 3
+        },
+        "fact": {
+          "kind": "identityChange",
+          "source": "nightStart",
+          "seat": 2,
+          "roleBefore": "villager",
+          "roleAfter": "guard",
+          "factionBefore": "village",
+          "factionAfter": "village"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:14",
+        "sequence": 14
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 3
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 0
+        },
+        "id": "12345678-1234-4000-8000-000000000006:15",
+        "sequence": 15
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 3
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 5,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000006:16",
+        "sequence": 16
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 3
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 5,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:17",
+        "sequence": 17
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000006:18",
+        "sequence": 18
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 7,
+      "eliminated": 3
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000006",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "lifeCycle": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000007:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Điều chỉnh của quản trò"
+        },
+        "id": "12345678-1234-4000-8000-000000000007:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "revive",
+          "seat": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000007:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000007:4",
+        "sequence": 4
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000007:5",
+        "sequence": 5
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000007:6",
+        "sequence": 6
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 1
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000007",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "duskAndSubstitution": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "vampire",
+        "finalRoleId": "vampire",
+        "initialFactionId": "solo",
+        "finalFactionId": "vampire",
+        "status": "dead"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "martyr",
+        "finalRoleId": "martyr",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      },
+      {
+        "seat": 4,
+        "displayName": "#4",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "dead"
+      },
+      {
+        "seat": 5,
+        "displayName": "#5",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 6,
+        "displayName": "#6",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 6
+        },
+        "id": "12345678-1234-4000-8000-000000000008:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "ultimateAction",
+          "role": "vampire",
+          "seats": [
+            4
+          ]
+        },
+        "id": "12345678-1234-4000-8000-000000000008:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vampireScheduled",
+          "seat": 4
+        },
+        "id": "12345678-1234-4000-8000-000000000008:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 1
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 0
+        },
+        "id": "12345678-1234-4000-8000-000000000008:4",
+        "sequence": 4
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000008:5",
+        "sequence": 5
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "martyrSubstitution",
+          "condemnedSeat": 1,
+          "martyrSeat": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000008:6",
+        "sequence": 6
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vampireResolved",
+          "seat": 4,
+          "outcome": "died"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:7",
+        "sequence": 7
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 3,
+          "cause": "Hy sinh thay người bị xử"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:8",
+        "sequence": 8
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 4,
+          "cause": "Bị Ma cà rồng cắn"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:9",
+        "sequence": 9
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 2
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 0
+        },
+        "id": "12345678-1234-4000-8000-000000000008:10",
+        "sequence": 10
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 2
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 2,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000008:11",
+        "sequence": 11
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 2
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 2,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:12",
+        "sequence": 12
+      },
+      {
+        "phase": {
+          "kind": "night",
+          "n": 3
+        },
+        "fact": {
+          "kind": "morning",
+          "deaths": 0
+        },
+        "id": "12345678-1234-4000-8000-000000000008:13",
+        "sequence": 13
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 3
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000008:14",
+        "sequence": 14
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 3
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:15",
+        "sequence": 15
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000008:16",
+        "sequence": 16
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 6,
+      "eliminated": 4
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000008",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  },
+  "missing": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "12345678-1234-4000-8000-000000000009:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000009:2",
+        "sequence": 2
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 1
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000009",
+    "startedAt": null,
+    "coverageDetail": {
+      "chronology": "unknown",
+      "lifeStatus": "unknown",
+      "roleHistory": "unknown",
+      "abilityOutcomes": "unknown",
+      "votes": "unknown",
+      "timing": "unknown"
+    }
+  },
+  "legacy": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "#1",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "#2",
+        "initialRoleId": "seer",
+        "finalRoleId": "seer",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "#3",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 3
+        },
+        "id": "1:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "1:2",
+        "sequence": 2
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 3,
+      "eliminated": 1
+    },
+    "publication": "legacy"
+  },
+  "longNames": {
+    "gameNo": 1,
+    "publicRevision": 8,
+    "publishedAt": 1800000360000,
+    "winner": {
+      "label": "🧑‍🌾 Phe Dân làng thắng!",
+      "reason": "Không còn Sói hoặc Sát nhân sống.",
+      "faction": "village",
+      "seats": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ]
+    },
+    "roster": [
+      {
+        "seat": 1,
+        "displayName": "Người chơi Nguyễn P. 01",
+        "initialRoleId": "wolf",
+        "finalRoleId": "wolf",
+        "initialFactionId": "wolf",
+        "finalFactionId": "wolf",
+        "status": "dead"
+      },
+      {
+        "seat": 2,
+        "displayName": "Người chơi Nguyễn P. 02",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 3,
+        "displayName": "Người chơi Nguyễn P. 03",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 4,
+        "displayName": "Người chơi Nguyễn P. 04",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 5,
+        "displayName": "Người chơi Nguyễn P. 05",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 6,
+        "displayName": "Người chơi Nguyễn P. 06",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 7,
+        "displayName": "Người chơi Nguyễn P. 07",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 8,
+        "displayName": "Người chơi Nguyễn P. 08",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 9,
+        "displayName": "Người chơi Nguyễn P. 09",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 10,
+        "displayName": "Người chơi Nguyễn P. 10",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 11,
+        "displayName": "Người chơi Nguyễn P. 11",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 12,
+        "displayName": "Người chơi Nguyễn P. 12",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 13,
+        "displayName": "Người chơi Nguyễn P. 13",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 14,
+        "displayName": "Người chơi Nguyễn P. 14",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 15,
+        "displayName": "Người chơi Nguyễn P. 15",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 16,
+        "displayName": "Người chơi Nguyễn P. 16",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 17,
+        "displayName": "Người chơi Nguyễn P. 17",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 18,
+        "displayName": "Người chơi Nguyễn P. 18",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 19,
+        "displayName": "Người chơi Nguyễn P. 19",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      },
+      {
+        "seat": 20,
+        "displayName": "Người chơi Nguyễn P. 20",
+        "initialRoleId": "villager",
+        "finalRoleId": "villager",
+        "initialFactionId": "village",
+        "finalFactionId": "village",
+        "status": "alive"
+      }
+    ],
+    "events": [
+      {
+        "phase": {
+          "kind": "setup",
+          "n": null
+        },
+        "fact": {
+          "kind": "setup",
+          "players": 20
+        },
+        "id": "12345678-1234-4000-8000-000000000010:1",
+        "sequence": 1
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "vote",
+          "seat": 1,
+          "voteIndex": 1
+        },
+        "id": "12345678-1234-4000-8000-000000000010:2",
+        "sequence": 2
+      },
+      {
+        "phase": {
+          "kind": "day",
+          "n": 1
+        },
+        "fact": {
+          "kind": "death",
+          "seat": 1,
+          "cause": "Bị treo cổ"
+        },
+        "id": "12345678-1234-4000-8000-000000000010:3",
+        "sequence": 3
+      },
+      {
+        "phase": {
+          "kind": "finish",
+          "n": null
+        },
+        "fact": {
+          "kind": "victory",
+          "label": "🧑‍🌾 Phe Dân làng thắng!"
+        },
+        "id": "12345678-1234-4000-8000-000000000010:4",
+        "sequence": 4
+      }
+    ],
+    "coverage": "partial",
+    "stats": {
+      "players": 20,
+      "eliminated": 1
+    },
+    "schemaVersion": 1,
+    "publication": "published",
+    "gameId": "12345678-1234-4000-8000-000000000010",
+    "startedAt": 1800000000000,
+    "coverageDetail": {
+      "chronology": "partial",
+      "lifeStatus": "partial",
+      "roleHistory": "partial",
+      "abilityOutcomes": "partial",
+      "votes": "partial",
+      "timing": "complete"
+    }
+  }
+}

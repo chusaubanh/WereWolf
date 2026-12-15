@@ -3,6 +3,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { chromium } from "playwright";
 import { prepareDeck } from "./helpers.mjs";
+import { generateCode, generateToken } from "../lib/recovery-code.ts";
 
 const base = process.env.WEREWOLF_TEST_URL ?? "http://127.0.0.1:3267";
 const api = new URL("/api/room", base);
@@ -288,11 +289,13 @@ try {
     const { chronicle, finished: stored, ...oldRoom } = originalRoom;
     assert.equal(chronicle.gameId, currentPublication.gameId);
     const { schemaVersion, gameId, startedAt, coverageDetail, publication, ...oldRecap } = stored;
+    oldRecap.events = oldRecap.events.map((event) => ({ ...event, id: `${oldRecap.gameNo}:${event.sequence}` }));
     let updatedRaw = await replace(originalRaw, { ...oldRoom, finished: oldRecap });
     const legacy = (await read(playerToken)).finished;
     assert.equal(legacy.publication, "legacy");
     assert.equal(legacy.gameId, undefined);
     assert.deepEqual(legacy.roster, currentPublication.roster);
+    assert.deepEqual(legacy.events, oldRecap.events);
     updatedRaw = await replace(updatedRaw, { ...oldRoom, finished: { ...oldRecap, publication: "preview", events: [] } });
     const fallback = (await read(playerToken)).finished;
     assert.equal(fallback.publication, "legacy");
@@ -304,8 +307,48 @@ try {
       ...oldRecap, schemaVersion: 999, publication: "published", events: [{ fact: { kind: "future", secret: "synthetic private field" } }],
     } });
     assert.deepEqual((await read(playerToken)).finished, fallback, "unsupported stored versions use the legacy fallback without projecting their facts");
+    const privateValue = "fixture-private-value";
+    const corruptions = [
+      { ...stored, hostToken: privateValue },
+      { ...stored, roster: stored.roster.map((entry, i) => i === 0 ? { ...entry, token: privateValue } : entry) },
+      { ...stored, events: stored.events.map((event, i) => i === 1 ? { ...event, fact: { kind: "death", seat: 99, cause: "Bị treo cổ" } } : event) },
+      { ...stored, events: stored.events.map((event, i) => i === 1 ? { ...event, fact: { ...event.fact, note: privateValue } } : event) },
+      { ...stored, winner: { ...stored.winner, label: privateValue } },
+      { ...stored, startedAt: stored.startedAt - 1 },
+      { ...stored, roster: null },
+      { ...oldRecap, winner: { ...oldRecap.winner, secret: privateValue } },
+    ];
+    for (const malformed of corruptions) {
+      updatedRaw = await replace(updatedRaw, { ...originalRoom, finished: malformed });
+      for (const token of [playerToken, hostToken]) {
+        const projection = await read(token);
+        assert.deepEqual(projection.finished, fallback);
+        assert.ok(!JSON.stringify(projection).includes(privateValue));
+      }
+      const retry = await gm("manualPublishFinish", { gameRevision: staged.gameRevision, opId: "finish-v2" });
+      assert.ok(retry.idempotent);
+      assert.deepEqual(retry.finished, fallback);
+      assert.equal(await readRaw(), updatedRaw);
+    }
     await replace(updatedRaw, originalRoom);
     assert.deepEqual((await read(playerToken)).finished, currentPublication);
+
+    const { transferCode } = await gm("createHostTransfer", { opId: randomUUID() });
+    const withTransfer = await readRaw();
+    const expiringRoom = JSON.parse(withTransfer);
+    await replace(withTransfer, { ...expiringRoom, transfer: { ...expiringRoom.transfer, expiresAt: Date.now() - 1 } });
+    assert.equal((await read(hostToken)).transfer, null);
+    const late = await fetch(api, {
+      method: "POST", headers: { "content-type": "application/json", "x-token": randomUUID() },
+      body: JSON.stringify({
+        action: "claimHostTransfer", code, transferCode, opId: randomUUID(),
+        nextHostToken: generateToken(), nextRecoveryCode: generateCode(),
+      }),
+    });
+    assert.equal(late.status, 403);
+    assert.deepEqual(await late.json(), { error: "Mã không đúng hoặc đã hết hạn." });
+    assert.equal((await read(hostToken)).as, "host");
+    await gm("cancelHostTransfer", { opId: randomUUID() });
   }
   const reset = expectMessage("changed");
   await gm("rematch", { gameRevision: staged.gameRevision + 1, opId: "rematch-v2" });

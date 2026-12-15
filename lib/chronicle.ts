@@ -33,6 +33,8 @@ function factIsValid(value: unknown, seat: (value: unknown) => boolean): value i
   if (!object(value)) return false;
   const keys = (...keys: string[]) => only(value, ["kind", ...keys]);
   const seats = (value: unknown) => list(value, MAX_PLAYERS, seat) && new Set(value).size === value.length;
+  const validHolder = (holder: unknown) => holder === undefined ||
+    (object(holder) && only(holder, ["seat", "role"]) && seat(holder.seat) && role(holder.role));
   switch (value.kind) {
     case "setup": return keys("players") && count(value.players, 1) && value.players <= MAX_PLAYERS;
     case "victory": return keys("label") && text(value.label, 200);
@@ -42,12 +44,26 @@ function factIsValid(value: unknown, seat: (value: unknown) => boolean): value i
     case "ghostClue": return keys("letter") && typeof value.letter === "string" && /^\p{L}$/u.test(value.letter);
     case "nightOutcome": return keys("outcome", "seat") && seat(value.seat) && ["guarded", "saved", "converted", "elder"].includes(value.outcome as string);
     case "specialOutcome": return keys("outcome", "seat") && seat(value.seat) && (value.outcome === "blessed" || value.outcome === "biteDeferred");
-    case "investigation": {
-      const holder = value.holder;
+    case "investigation":
       return keys("check", "seat", "matched", "holder") && seat(value.seat) && typeof value.matched === "boolean" &&
         ["seer", "isSeer", "fox", "medium"].includes(value.check as string) &&
-        (holder === undefined || (object(holder) && only(holder, ["seat", "role"]) && seat(holder.seat) && role(holder.role)));
+        validHolder(value.holder);
+    case "knowledgeVerdict": {
+      if (!validHolder(value.holder)) return false;
+      const fields = (...fields: string[]) => keys("check", "holder", ...fields);
+      switch (value.check) {
+        case "beholder": return fields("seerSeat") && (value.seerSeat === null || seat(value.seerSeat));
+        case "insomniac": return fields("neighborAwake") && typeof value.neighborAwake === "boolean";
+        case "mysticseer": return fields("seat", "observedRole") && seat(value.seat) && role(value.observedRole);
+        case "auraseer": return fields("seat", "special") && seat(value.seat) && typeof value.special === "boolean";
+        case "pi": return fields("seat", "hasWolf") && seat(value.seat) && typeof value.hasWolf === "boolean";
+        default: return false;
+      }
     }
+    case "vampireScheduled": return keys("seat") && seat(value.seat);
+    case "vampireResolved": return keys("seat", "outcome") && seat(value.seat) && (value.outcome === "died" || value.outcome === "noDeath");
+    case "martyrSubstitution": return keys("condemnedSeat", "martyrSeat") && seat(value.condemnedSeat) &&
+      seat(value.martyrSeat) && value.condemnedSeat !== value.martyrSeat;
     case "identityChange": return keys("source", "seat", "roleBefore", "roleAfter", "factionBefore", "factionAfter") && seat(value.seat) &&
       ["nightResolution", "nightStart", "dayResolution", "hunter", "override"].includes(value.source as string) &&
       role(value.roleBefore) && role(value.roleAfter) && faction(value.factionBefore) && faction(value.factionAfter) &&
@@ -110,6 +126,18 @@ export function isPublishedChronicle(value: unknown): value is PublishedChronicl
     ["complete", "partial", "unknown", "not-applicable"].includes(coverage[key] as string))) return false;
   if ((value.startedAt === null || value.startedAt > value.publishedAt) && coverage.timing !== "unknown") return false;
 
+  return recapBodyIsValid(value, value.gameId);
+}
+
+export function isLegacyRecap(value: unknown): value is FinishedGameSnapshot {
+  return object(value) && only(value, ["gameNo", "publicRevision", "publishedAt", "ruleset", "winner", "roster", "events", "coverage", "stats", "publication"]) &&
+    (value.publication === undefined || value.publication === "legacy") && count(value.gameNo, 1) && count(value.publicRevision, 1) &&
+    (value.publishedAt === undefined || count(value.publishedAt, 1)) &&
+    (value.ruleset === undefined || DOUBLE_FACE_RULESETS.some((rule) => rule === value.ruleset)) &&
+    (value.coverage === "complete" || value.coverage === "partial") && recapBodyIsValid(value, String(value.gameNo));
+}
+
+function recapBodyIsValid(value: Fields, namespace: string): boolean {
   const roster = value.roster;
   const seatIds = new Set<number>();
   let dead = 0;
@@ -135,19 +163,24 @@ export function isPublishedChronicle(value: unknown): value is PublishedChronicl
   const events = value.events;
   if (!Array.isArray(events) || events.length < 2 || events.length > 10_000) return false;
   let phaseOrder = 0;
-  return Array.from(events).every((event: unknown, index) => {
+  for (const [index, event] of events.entries()) {
     if (!object(event) || !only(event, ["id", "sequence", "phase", "fact"]) || event.sequence !== index + 1 ||
-      event.id !== `${value.gameId}:${event.sequence}` || !factIsValid(event.fact, seat)) return false;
+      event.id !== `${namespace}:${event.sequence}` || !factIsValid(event.fact, seat)) return false;
     const phase = event.phase;
     if (!object(phase) || !only(phase, ["kind", "n"])) return false;
-    if (index === 0) return phase.kind === "setup" && phase.n === null && event.fact.kind === "setup" && event.fact.players === roster.length;
+    if (index === 0) {
+      if (phase.kind !== "setup" || phase.n !== null || event.fact.kind !== "setup" || event.fact.players !== roster.length) return false;
+      continue;
+    }
     if (index === events.length - 1) return phase.kind === "finish" && phase.n === null && event.fact.kind === "victory" && event.fact.label === winner.label;
     if (event.fact.kind === "setup" || event.fact.kind === "victory" || (phase.kind !== "night" && phase.kind !== "day") || !count(phase.n, 1)) return false;
+    if ((event.fact.kind === "knowledgeVerdict" || event.fact.kind === "vampireScheduled") && phase.kind !== "night") return false;
+    if ((event.fact.kind === "vampireResolved" || event.fact.kind === "martyrSubstitution") && phase.kind !== "day") return false;
     const order = phase.n * 2 + Number(phase.kind === "day");
     if (!Number.isSafeInteger(order) || order < phaseOrder) return false;
     phaseOrder = order;
-    return true;
-  });
+  }
+  return false;
 }
 
 export function chronicleStatistics(chronicle: PublishedChronicleV1) {

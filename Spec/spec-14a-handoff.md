@@ -30,3 +30,8 @@ Ngày chuẩn bị: 2026-12-11. Baseline phát triển đã cập nhật sang ZI
 ## Bộ kiểm thử khởi đầu
 
 `npm test`, `npx tsc --noEmit -p .`, `npm run build`, `npm run test:e2e`, `node tests/cloudflare-v2.mjs` trên Worker local có quản lý; đặc biệt các ca `tests/e2e.mjs`, `tests/security-api.mjs`, `tests/recovery-api.mjs`, `tests/reliability-api.mjs`, `tests/double-face-browser.mjs` và `tests/spec12-acceptance-browser.mjs`. Khi SPEC-14A được viết, thêm kiểm thử migration, phân quyền sau rematch, replay/CAS và dữ liệu bí mật trước khi triển khai.
+
+## Handoff sau tích hợp
+
+- Dùng [data contract](spec-14a-data-contract.md) và [11 fixture tổng hợp](fixtures/chronicle-v1-handoff.json) làm đầu vào cho SPEC-14B–14E. Dùng event đã xác nhận để dựng lịch sử và giữ các chiều coverage riêng.
+- [Verification SPEC-14A](spec-14a-verification.md) ghi baseline `c7c927e`, các ca TTL, role history, Vampire/Martyr và kiểm tra dữ liệu khi đọc publication. Các giới hạn mixed writers và rollback được ghi cùng các kết quả local.

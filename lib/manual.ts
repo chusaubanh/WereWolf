@@ -24,7 +24,7 @@ import {
   type Tonight,
 } from "./game.ts";
 import { isUltimateRole, NIGHT_STEPS, ROLES, type NightStep, type RoleId } from "./roles.ts";
-import { deathFact, type NightAction, type StoryFact } from "./recap.ts";
+import { deathFact, type KnowledgeVerdict, type NightAction, type StoryFact } from "./recap.ts";
 import type { ConsoleDraftState } from "./manual-console.ts";
 
 export type ManualStepStatus = "pending" | "recorded" | "skipped" | "unavailable";
@@ -538,6 +538,7 @@ export function commitManualNight(
     }
   }
   if (tt.ghostClue) facts.push({ kind: "ghostClue", letter: tt.ghostClue });
+  if (r.g.ultimate?.vampireTarget !== undefined) facts.push({ kind: "vampireScheduled", seat: r.g.ultimate.vampireTarget });
   facts.push(...r.outcomes.map((effect) => effect.kind === "resolvedDeath" ? deathFact(effect.seat, effect.cause) : effect));
   if (preview.bearGrowl !== null) facts.push({ kind: "bear", growl: preview.bearGrowl });
   facts.push({ kind: "morning", deaths: r.died.length });
@@ -554,7 +555,7 @@ export function commitManualDay(
   record = true,
   sacrifice = false,
   scapegoatVoters?: number[],
-): { game?: GameState; publicState?: PublicGameState; error?: string } {
+): ManualDayCommit {
   if (game.phase.kind !== "day" || game.dayVoteDone || game.pendingHunter || game.winner) {
     return { error: "Không thể ghi nhận biểu quyết ban ngày lúc này." };
   }
@@ -591,19 +592,28 @@ export function commitManualDay(
   return {
     game: next,
     publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, died.length ? { kind: "deaths", deadSeats: died } : null),
+    facts: [
+      ...(!scapegoat && martyr !== undefined && seat !== null ? [{ kind: "martyrSubstitution" as const, condemnedSeat: seat, martyrSeat: martyr }] : []),
+      ...(dusk.fact ? [dusk.fact] : []),
+    ],
   };
 }
 
 export const martyrSeat = (game: GameState, roles: Roles) => Object.keys(roles).map(Number)
   .find((seat) => isAlive(game, seat) && !isBanished(game, seat) && hasRolePower(game, roles, seat, "martyr"));
 
-function resolveDusk(game: GameState, roles: Roles, exclusiveWinner: boolean): { g: GameState; died: number[] } {
+type ManualDayCommit = { game?: GameState; publicState?: PublicGameState; error?: string; facts?: StoryFact[] };
+
+function resolveDusk(game: GameState, roles: Roles, exclusiveWinner: boolean): {
+  g: GameState; died: number[]; fact?: Extract<StoryFact, { kind: "vampireResolved" }>;
+} {
   const target = game.ultimate?.vampireTarget;
   if (target === undefined || game.phase.kind !== "day" || !game.dayVoteDone || game.pendingHunter || exclusiveWinner) {
     return { g: game, died: [] };
   }
   const next = { ...game, ultimate: { ...game.ultimate, vampireTarget: undefined } };
-  return isBanished(next, target) ? { g: next, died: [] } : kill(next, roles, target, "Bị Ma cà rồng cắn");
+  const result = isBanished(next, target) ? { g: next, died: [] } : kill(next, roles, target, "Bị Ma cà rồng cắn");
+  return { ...result, fact: { kind: "vampireResolved", seat: target, outcome: result.died.includes(target) ? "died" : "noDeath" } };
 }
 
 export function commitManualHunter(
@@ -614,7 +624,7 @@ export function commitManualHunter(
   gameNo: number,
   prevPublicRevision: number,
   record = true,
-): { game?: GameState; publicState?: PublicGameState; error?: string } {
+): ManualDayCommit {
   if (!game.pendingHunter) return { error: "Không có lượt Thợ săn đang chờ." };
   const remainingHunters = game.pendingHunterSeats?.slice(1);
   let next: GameState = { ...game, pendingHunter: Boolean(remainingHunters?.length), pendingHunterSeats: remainingHunters, winner: null };
@@ -654,6 +664,7 @@ export function commitManualHunter(
   return {
     game: next,
     publicState: toPublicGameState(next, gameNo, prevPublicRevision + 1, diedSeats.length ? { kind: "deaths", deadSeats: diedSeats } : null),
+    facts: dusk.fact ? [dusk.fact] : [],
   };
 }
 
@@ -803,32 +814,45 @@ export function describeStepAction(step: NightStep, roles: Roles, game: GameStat
   };
 }
 
-export function ultimateNightResult(game: GameState, roles: Roles, draft: ManualNightDraft, id: string): string | RoleId | number | null {
+export function ultimateNightFeedback(game: GameState, roles: Roles, draft: ManualNightDraft, id: string): {
+  message: string | number | null; knowledge?: KnowledgeVerdict;
+} {
   const target = draft.tonight.picks[id]?.[0];
   if (id === "beholder") {
-    return Object.keys(roles).map(Number).find((seat) => isAlive(game, seat) && hasRolePower(game, roles, seat, "seer")) ?? "Tiên tri không còn sống.";
+    const seerSeat = Object.keys(roles).map(Number).find((seat) => isAlive(game, seat) && hasRolePower(game, roles, seat, "seer")) ?? null;
+    return { message: seerSeat ?? "Tiên tri không còn sống.", knowledge: { kind: "knowledgeVerdict", check: id, seerSeat } };
   }
   if (id === "insomniac") {
     const insomnia = Object.keys(roles).map(Number).find((seat) => hasRolePower(game, roles, seat, "insomniac"));
-    if (insomnia === undefined) return null;
+    if (insomnia === undefined) return { message: null };
     if (activeNightSteps(game, roles).some((step) => step.id !== id && draft.stepStatus[step.id] === "pending")) {
-      return "Ghi xong các lượt đêm trước khi kiểm tra.";
+      return { message: "Ghi xong các lượt đêm trước khi kiểm tra." };
     }
     const neighbors = aliveNeighbors(game, roles, insomnia);
     const awake = activeNightSteps(game, roles).some((step) => step.id !== id
       && (draft.stepStatus[step.id] === "recorded" || draft.stepStatus[step.id] === "skipped")
       && isStepAvailable(game, roles, step) && nightHolders(game, roles, step).some((seat) => neighbors.includes(seat)));
-    return awake ? "Có ít nhất một hàng xóm đã thức." : "Cả hai hàng xóm đều không thức.";
+    return { message: awake ? "Có ít nhất một hàng xóm đã thức." : "Cả hai hàng xóm đều không thức.",
+      knowledge: { kind: "knowledgeVerdict", check: id, neighborAwake: awake } };
   }
-  if (target === undefined) return null;
+  if (target === undefined) return { message: null };
   const role = effectiveRole(game, roles, target);
-  if (id === "mysticseer") return role;
-  if (id === "auraseer") return role !== "wolf" && role !== "villager" ? "Có vai đặc biệt." : "Không có vai đặc biệt.";
-  if (id === "pi") {
-    return [target, ...aliveNeighbors(game, roles, target)].some((seat) => isWolfSeat(game, roles, seat))
-      ? "Có ít nhất một Sói." : "Không có Sói.";
+  if (id === "mysticseer") return { message: role, ...(role && { knowledge: { kind: "knowledgeVerdict", check: id, seat: target, observedRole: role } }) };
+  if (id === "auraseer") {
+    const special = role !== "wolf" && role !== "villager";
+    return { message: special ? "Có vai đặc biệt." : "Không có vai đặc biệt.",
+      ...(role && { knowledge: { kind: "knowledgeVerdict", check: id, seat: target, special } }) };
   }
-  return null;
+  if (id === "pi") {
+    const hasWolf = [target, ...aliveNeighbors(game, roles, target)].some((seat) => isWolfSeat(game, roles, seat));
+    return { message: hasWolf ? "Có ít nhất một Sói." : "Không có Sói.",
+      knowledge: { kind: "knowledgeVerdict", check: id, seat: target, hasWolf } };
+  }
+  return { message: null };
+}
+
+export function ultimateNightResult(game: GameState, roles: Roles, draft: ManualNightDraft, id: string) {
+  return ultimateNightFeedback(game, roles, draft, id).message;
 }
 
 export function phaseLabelText(p: Phase): string {

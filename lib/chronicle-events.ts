@@ -19,7 +19,8 @@ export function committedInvestigations(draft: ManualNightDraft): StoryFact[] {
   const console = draft.console;
   if (!console) return [];
   return Object.entries(console.feedback).flatMap(([instance, feedback]) => {
-    if (!feedback.investigation || !console.called.includes(instance) || console.reviewNeeded.includes(instance)) return [];
-    return [feedback.investigation];
+    if (!console.called.includes(instance) || console.reviewNeeded.includes(instance)) return [];
+    const fact = feedback.investigation ?? feedback.knowledge;
+    return fact ? [fact] : [];
   });
 }

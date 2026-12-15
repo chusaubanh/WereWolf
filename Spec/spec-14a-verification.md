@@ -161,4 +161,55 @@ Player trước finish không có ID hay recap. Các chênh lệch nhỏ ở pay
 - `npm test`, TypeScript và production build PASS. API integration PASS cả dev và production build local. API fixture bổ sung xác minh preview cũ bị từ chối sau khi Tiên tri đổi mục tiêu và hai phiếu cùng ngày có thứ tự riêng.
 - Full `npm run test:e2e` trên production build local với Worker và quota fixture PASS 15/15, exit 0. Reliability polling sync 836 ms. Sau khi thêm guard cho schema lạ trong GET, chạy lại build và các suite Worker migration/lifecycle tập trung vào đường đọc vừa đổi.
 - `WEREWOLF_TEST_LEGACY_STORAGE=1 node tests/cloudflare-v2.mjs` PASS trên Worker local. Các thao tác tạo shape cũ chỉ chạm phòng tổng hợp trong Worker local. Rà log server không thấy lý do override mẫu, identity, host token hoặc recovery code trong payload log. Browser xác minh player storage không lưu Chronicle sau khi đọc recap. Payload WebSocket tiếp tục chỉ thông báo thay đổi tối thiểu.
-- Các mục còn PARTIAL là A01 tái cấp cùng mã phòng sau TTL, A13 kết quả lịch sử cho nhóm vai thông tin khác, A15 fixture integration Drunk/Doppelgänger đầy đủ và A16 fixture V1 Vampire/Martyr. Chưa chứng nhận mixed writers hoặc production thực. Không đánh dấu COMPLETE.
+- Tại revision `c7c927e`, bốn tiêu chí còn PARTIAL là A01, A13, A15 và A16. Kết quả revision tiếp theo ở bên dưới.
+
+## Kiểm chứng tiếp từ `c7c927e` · 2026-12-15
+
+Baseline vẫn là nhánh `spec-14a-foundation` có SPEC-12 ngày 14/12. SPEC-12 giữ OPEN 15/18, UX13–15 thuộc SPEC-13. Phần thuần và audit Phase 0/1 giữ nguyên. Các bảng trên ghi kết quả của revision trước.
+
+| ID | Trạng thái revision này | Bằng chứng |
+|---|---|---|
+| A01 | PASS local | `tests/chronicle-ttl.mjs` dùng Next production build và Worker cô lập với TTL 5 giây. Trước khi hết hạn có recap cũ, sau hết hạn cả hai API đọc trả 404. Tiếp theo bộ cấp mã dùng lại chính `AAAA` với `gameNo=1`, UUID và winner khác. Host cũ bị từ chối với 403. Các token cũ không nhận recap mới. |
+| A08, A21 | PASS local | Worker fixture đi qua GET và replay receipt thực tế. Legacy đúng namespace giữ nguyên facts. Preview, schema lạ, V1 có trường thừa ở root/roster/event, ghế sai, roster null, nhãn thắng lệch và legacy có trường ngoài contract đều rơi về recap partial. Player và host nhận cùng fallback, raw state không bị ghi đè. |
+| A13 | PASS với bằng chứng quan sát được | `investigation` tiếp tục ghi verdict Seer/Apprentice và Lycan, Wolf Seer/Sorcerer, Fox, Medium. `knowledgeVerdict` ghi Beholder, Insomniac, Mystic Seer, Aura Seer và P.I. Verdict lấy cùng kết quả engine dùng cho console và chỉ commit sau khi được xác nhận. Việc chia sẻ ngoài bàn, fake wake, thao tác còn cần review và bản nháp cũ thiếu verdict có kiểu vẫn là unknown. |
+| A15 | PASS local | API ghi Doppelgänger kế thừa Seer khi Seer chết, Cursed đổi sang Sói và Drunk mở vai Sói ở đêm 3. Lượt API khác rút Dân thường nên không ghi transition. Fixture xác định thứ tự ba đêm với vai dự trữ Guard. Thay đổi trung gian trong một lần resolve chưa quan sát được. |
+| A16 | PASS local | API xác minh lựa chọn Vampire → lịch hẹn đêm → thực thi sau phiếu thứ hai. Martyr thế chỗ ghế bị xử và death fact trỏ đến đúng người chết. Unit kiểm lịch bị giữ khi Hunter còn chờ, mục tiêu đã chết cho `noDeath` khi tiêu thụ lịch, và xử lý hai lượt biểu quyết. |
+
+### Nguồn thông tin và giới hạn
+
+| Nguồn | Dữ liệu có thể ghi |
+|---|---|
+| Seer, Apprentice, Lycan | Verdict đối với mục tiêu theo engine lúc ghi. Lycan có thể hiện là Sói trong verdict dù phe là Dân. Holder chỉ xuất hiện khi xác định duy nhất. |
+| Wolf Seer, Sorcerer, Fox, Medium | Lần lượt kiểm tra Tiên tri, nhóm có Sói, hoặc linh hồn Sói. Mục tiêu Medium có thể đã chết. |
+| Beholder, Mystic Seer, Aura Seer, P.I., Insomniac | Ghế Tiên tri hoặc null, vai hiệu dụng, có vai đặc biệt, nhóm có Sói, hoặc kết quả dựa trên lượt kề đã ghi. Insomniac cần kiểm lại nếu có sửa lượt liên quan. |
+| Bear Tamer, Ghost, Witch | Growl của engine, chữ cái đã nhập, và các lựa chọn/kết quả cắn–cứu có fact riêng. Thấy hay truyền tin ở bàn vẫn là unknown. |
+| Mason, Minion, Little Girl, nhận mặt bầy Sói và Cặp đôi | Lượt nhận mặt hoặc ghép đôi có thể hiện trong ứng dụng. Không ghi ai thực sự nhìn thấy, nghe được hay nhận ra vai nào. |
+
+### Data integrity và tương thích
+
+- Kiểm tra toàn bộ tree ở điểm trả snapshot sau khi đã qua điều kiện quyền xem, trạng thái finished, public revision và nhãn winner. Đối chiếu cả `gameId` và thời điểm bắt đầu từ identity nội bộ. Lượt polling trước finish không duyệt events. Lượt polling sau finish đọc và kiểm snapshot đã lưu, không chạy lại luật hoặc dựng lại Chronicle V1. Tái dựng tối thiểu chỉ dùng cho fallback legacy.
+- Xử lý payload tuyến tính, giới hạn 10.000 facts ở validator và 1.000.000 byte ở Worker. Benchmark thuần Node 24 với 100 lần kiểm sau warm-up dùng 20 ghế. Với 63/1.000/10.000 facts, median lần lượt là 0,053/0,497/5,755 ms, p95 là 0,323/1,629/9,266 ms. Mẫu 10.000 facts dài 1.352.189 byte vượt trần lưu của Worker, chỉ đo CPU validator. Không thêm cache vì mỗi read có thể gặp raw revision mới từ CAS hoặc thay đổi quyền xem.
+- Audit mixed writers theo source: CAS so exact raw state, vì vậy writer cũ không thể ghi kết quả dựa trên raw revision đã bị writer mới thay thế. Writer cũ reload thành công vẫn có thể commit thiếu fact mới, hoặc downgrade recap V1 về legacy nếu validator chưa hiểu kind mới. GET tại `c7c927e` chỉ kiểm discriminator và identity, nên rollback về bản đó mất kiểm tra cấu trúc ở biên đọc. Giữ bản vá projection trên mọi instance phục vụ API. Không backfill các fact vắng mặt.
+- GET không migrate và không tạo identity. Cửa sổ Redis fallback của SPEC-11 có thể trả dữ liệu Redis cũ nếu Worker miss và cửa sổ legacy vẫn mở. Test TTL chỉ dùng Durable Object cô lập. Chưa chạy hai revision thật chung backend hoặc kiểm rollback sang Redis thật. Vé WebSocket cũ còn hạn gắn với mã phòng và chỉ nhận invalidation; GET kiểm tra token trên room instance hiện hành.
+
+### Kết quả chạy trên revision này
+
+- `npm test`, `npx tsc --noEmit` và `npm run build` PASS với Node 24.18 và Next.js 16.4.5. `node --experimental-strip-types tests/chronicle-lifecycle.mjs` và `node --experimental-strip-types tests/chronicle-ttl.mjs` PASS với Next production local.
+- `WEREWOLF_TEST_LEGACY_STORAGE=1 node tests/cloudflare-v2.mjs` PASS với Worker local. Ca transfer hết hạn đặt đồng hồ hết hạn trong bản ghi tổng hợp qua CAS, rồi xác minh host GET ẩn transfer, claim trả từ chối chung HTTP 403 và host cũ giữ quyền. Production TTL không được rút ngắn. `npm run test:limits` PASS với quota thấp trên Worker local riêng, kiểm 429, `Retry-After`, `no-store`, giả header IP và lobby 20 thiết bị.
+- Lượt full E2E đầu dừng trong recovery với HTTP 503 thay vì 403. Log limiter Worker local ghi timeout cho `recovery`, `recoveryRoom` và `recoveryIp`. Lượt chạy lại trên build cuối dùng Worker local mới và `WEREWOLF_LIMITER_TIMEOUT_MS=5000` cho môi trường kiểm thử. `npm run test:e2e` PASS 15/15, exit 0. Browser fault injection đo polling sync 817 ms. Card Inspection và hai biến thể Double Face đều qua.
+
+### Đo ván dài trên revision này
+
+`tests/chronicle-load.mjs 7 15 20` PASS qua Next production và Worker local. Mỗi bàn chạy 30 đêm, 30 phiếu và công bố 63 facts. Median dựa trên năm lượt GET của người chơi sau công bố. Baseline đối chiếu thuộc bảng lịch sử ở trên. Các lượt chạy đồng máy với browser E2E.
+
+| Ghế | Player payload trước finish, byte | V1 snapshot, byte | Room lưu, byte | Median GET sau finish, ms |
+|---|---:|---:|---:|---:|
+| 7 | 644 | 10.320 | 36.389 | 64 |
+| 15 | 787 | 11.653 | 38.447 | 45 |
+| 20 | 877 | 12.488 | 39.732 | 57 |
+
+### Source và handoff
+
+- ZIP trước dùng `git archive`. SPEC-10A, `.gitattributes` và `HANDOFF-ma-soi.md` đều tồn tại ở máy làm việc nhưng chưa được Git theo dõi. SPEC-10A và `.gitattributes` được đưa vào source. Root handoff ngày 11/12 là ghi chú làm việc cũ, giữ ở máy gốc. Handoff dùng khi review là [Spec/spec-14a-handoff.md](spec-14a-handoff.md).
+- Worker chuẩn nằm ở `cloudflare/werewolf-ws`. Hai checkout lồng nhau không có trong commit hoặc ZIP source. Script đóng gói source/evidence không đổi. Ảnh kiểm thử cũ và dữ liệu local giữ nguyên.
+- 11 snapshot tổng hợp có trong [fixture handoff](fixtures/chronicle-v1-handoff.json) và [data contract](spec-14a-data-contract.md). Kiểm thử unit so từng fixture xuất với dữ liệu sinh từ source. SPEC-14A giữ OPEN với giới hạn xác minh mixed writers/rollback thực tế và dữ liệu ngoài bàn đã ghi rõ. Kết quả kiểm thử thuộc production build chạy local.

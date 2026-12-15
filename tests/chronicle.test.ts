@@ -6,6 +6,7 @@ import { committedIdentityChanges } from "../lib/chronicle-events.ts";
 import { CUPID_WIN, VAMPIRE_WIN, checkWinner, newGame, type GameState, type Roles } from "../lib/game.ts";
 import { buildRecap, confirmedWinner, type CommittedStory } from "../lib/recap.ts";
 import { ROLE_ORDER } from "../lib/roles.ts";
+import { fixtures } from "./fixtures/chronicle-fixtures.ts";
 
 const gameId = "a2345678-1234-4abc-8123-123456789abc";
 const label = "🧑‍🌾 Phe Dân làng thắng!";
@@ -64,6 +65,7 @@ assert.deepEqual(audited.sort(), [...ROLE_ORDER].sort());
 const example: unknown = JSON.parse(readFileSync("Spec/fixtures/chronicle-v1.json", "utf8"));
 assert.ok(isPublishedChronicle(example));
 assert.equal(chronicleStatistics(example).durationMs, 360_000);
+assert.deepEqual(JSON.parse(readFileSync("Spec/fixtures/chronicle-v1-handoff.json", "utf8")), JSON.parse(JSON.stringify(fixtures)));
 const roles = { 1: "drunk" as const, 2: "villager" as const };
 const before = newGame();
 const activated = { ...before, ultimate: { roles: { 1: "seer" as const } } };

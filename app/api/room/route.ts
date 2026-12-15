@@ -28,7 +28,7 @@ import {
 } from "@/lib/manual";
 import { parseDayDecision, resolveDayDecision, reviewDayAction, type DayDraft } from "@/lib/manual-day";
 import { buildRecap, confirmedWinner, deathFact, recordStory, type CommittedStory, type FinishedGameSnapshot, type StoryFact } from "@/lib/recap";
-import { asLegacyPublication, freezeChronicle, type ChronicleIdentity, type ChroniclePreview, type LegacyPublication, type PublishedChronicleV1 } from "@/lib/chronicle";
+import { asLegacyPublication, freezeChronicle, isLegacyRecap, isPublishedChronicle, type ChronicleIdentity, type ChroniclePreview, type LegacyPublication, type PublishedChronicleV1 } from "@/lib/chronicle";
 import { committedIdentityChanges, committedInvestigations } from "@/lib/chronicle-events";
 import { readMatchConfig, validateDeck, type DeckConfig, type LobbyDeck, type PublicLobbySettings } from "@/lib/deck";
 
@@ -166,7 +166,7 @@ async function readRoom(req: NextRequest) {
     const known = isHost(current, token) || Object.values(current.seats).some((seat) => token && seat.token === token);
     const readLimited = blocked(await checkLimit(known ? "authRead" : "guestRead", known ? [token, code] : [ip, code]), known ? "authRead" : "guestRead");
     if (readLimited) return readLimited;
-    const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story, finished } = current;
+    const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story } = current;
     const room = current;
     const serverNow = Date.now();
     const names = Object.fromEntries(Object.entries(seats).map(([id, seat]) => [id, seat.name]));
@@ -179,19 +179,7 @@ async function readRoom(req: NextRequest) {
     const version = { gameNo: room.gameNo, publicRevision: publicState?.publicRevision ?? 0 };
     const published = manualV2 && room.status === "dealt" && publicState?.gameNo === room.gameNo
       && publicState.status === "finished" && publicState.announcement?.kind === "win" && !game?.pendingHunter;
-    const recap = () => {
-      if (!published || !game || !room.roles || publicState.announcement?.kind !== "win") return undefined;
-      if (finished?.gameNo === room.gameNo && finished.publicRevision === version.publicRevision) {
-        if ("schemaVersion" in finished) {
-          if (finished.schemaVersion === 1 && finished.publication === "published" && finished.gameId === room.chronicle?.gameId) return finished;
-        } else if (!("publication" in finished) || finished.publication === "legacy") {
-          return asLegacyPublication(finished);
-        }
-      }
-      // This older room has a verified publication but no stored structured timeline.
-      const publishedAt = game.log.findLast((event) => event.kind === "win")?.ts;
-      return freezeChronicle(buildRecap(game, room.roles, names, undefined, publicState.announcement.winner, { ...version, publishedAt }, true));
-    };
+    const recap = () => publishedRecap(room, names);
 
     if (isHost(current, token)) {
       const withGame = req.nextUrl.searchParams.get("game") === "1";
@@ -868,6 +856,21 @@ function manualRequestDigest(body: Record<string, unknown>) {
     ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)).digest("hex");
 }
 
+function publishedRecap(room: Room, names?: Record<string, string>): PublishedChronicleV1 | LegacyPublication | undefined {
+  const { game, roles, publicState, finished, chronicle } = room;
+  if (!room.manualV2 || room.status !== "dealt" || !game || !roles || game.pendingHunter || publicState?.gameNo !== room.gameNo ||
+    publicState.status !== "finished" || publicState.announcement?.kind !== "win") return undefined;
+  const { publicRevision, announcement: { winner } } = publicState;
+  if (finished?.gameNo === room.gameNo && finished.publicRevision === publicRevision && finished.winner?.label === winner) {
+    if (isPublishedChronicle(finished) && chronicle?.gameId === finished.gameId && finished.startedAt ===
+      (Number.isSafeInteger(chronicle.startedAt) && chronicle.startedAt > 0 ? chronicle.startedAt : null)) return finished;
+    if (isLegacyRecap(finished)) return asLegacyPublication(finished);
+  }
+  const publishedAt = game.log.findLast((event) => event.kind === "win")?.ts;
+  const seatNames = names ?? Object.fromEntries(Object.entries(room.seats).map(([seat, entry]) => [seat, entry.name]));
+  return asLegacyPublication(buildRecap(game, roles, seatNames, undefined, winner, { gameNo: room.gameNo, publicRevision, publishedAt }, true));
+}
+
 function manualDay(room: Room, body: Record<string, unknown>) {
   const { game, roles } = room;
   if (!room.manualV2 || room.status !== "dealt" || !game || !roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
@@ -877,7 +880,7 @@ function manualDay(room: Room, body: Record<string, unknown>) {
     gameRevision: room.gameRevision,
     dayDraft: room.dayDraft ?? null,
     publicState: room.publicState ?? null,
-    finished: room.finished,
+    finished: room.finished ? publishedRecap(room) : undefined,
   });
   const action = body.action;
   const publishing = action === "manualPublishDay" || action === "manualResolveHunter" || action === "manualPublishFinish";
@@ -963,6 +966,7 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   if (!publishing) return { _readOnly: true, review: { ...outcome.review, reference, gameRevision: room.gameRevision, draftRevision } };
   const facts: StoryFact[] = [hunter ? { kind: "hunter", seat } : { kind: "vote", seat, ...(tally && { tally }),
     ...(room.chronicle && { voteIndex: game.ultimate?.firstVotePublished ? 2 : 1 }) }];
+  facts.push(...outcome.facts);
   for (const target of outcome.review.revealed) {
     const role = roles[String(target)];
     if (role === "idiot" || role === "prince") facts.push({ kind: "immune", seat: target, role });
