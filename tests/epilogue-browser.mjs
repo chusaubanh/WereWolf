@@ -53,6 +53,10 @@ try {
         await page.getByRole("heading", { name: "All role cards revealed" }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Present", exact: true }).count(), 0);
       } else {
+        const verdict = page.locator(".epilogue h1");
+        await verdict.waitFor();
+        assert.doesNotMatch(await verdict.innerText(), /^\p{Extended_Pictographic}/u, key);
+        assert.equal(await verdict.locator('svg[aria-hidden="true"]').count(), 1, key);
         await page.getByRole("button", { name: "Summary and next game", exact: true }).click();
         if (width >= 1024) assert.equal(Math.round((await page.locator(".epilogue").boundingBox()).width), 1208);
         await page.getByRole("heading", { name: "Another Night Awaits" }).waitFor();
@@ -151,8 +155,11 @@ try {
       await page.close();
     }
 
-    const { page, reads } = await fixture(fixtures.longNames, { width: 390, height: 844 }, { "masoi:name": "Người xem" });
+    const { page, reads } = await fixture(fixtures.longNames, { width: 360, height: 640 }, { "masoi:name": "Người xem" });
     await page.getByRole("button", { name: "Tóm tắt và ván mới", exact: true }).waitFor();
+    const vietnameseVerdict = page.getByRole("heading", { name: "Phe Dân làng thắng!", exact: true });
+    assert.match(await vietnameseVerdict.evaluate((element) => getComputedStyle(element).fontFamily), /Manrope Variable/);
+    await screenshot(page, "verdict-360-vi");
     await page.getByText("6 phút", { exact: true }).waitFor();
     const controls = page.getByRole("tab", { name: "Lá bài", exact: true });
     await controls.click();

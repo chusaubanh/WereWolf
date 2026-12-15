@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Maximize, Monitor, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Heart, Maximize, Monitor, Moon, PawPrint, ScrollText, Trophy, Wheat, X } from "lucide-react";
 import { useLanguage, useTranslate } from "@/components/Language";
 import { RoleArt } from "@/components/RoleArt";
 import { epilogueModel, formatEpilogueDuration, type Chapter, type Highlight } from "@/lib/epilogue";
@@ -24,6 +24,7 @@ const pages = [
 ] as const;
 type Page = typeof pages[number]["id"];
 const presentationPages = pages.filter(({ id }) => id !== "next");
+const verdictIcons = { village: Wheat, wolf: PawPrint, vampire: Moon, cupid: Heart, solo: Trophy, neutral: ScrollText };
 type ReplayOrigin = { page: Page; eventId: string; trigger: string };
 const highlightTitle: Record<Highlight["kind"], string> = {
   identityChange: "Thân phận đổi thay", revive: "Trở lại ngôi làng", martyrSubstitution: "Hy sinh thay người bị xử",
@@ -39,6 +40,8 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   const t = useTranslate();
   const language = useLanguage();
   const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
+  const winnerTitle = t(snapshot.winner.label).replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200D\uFE0F]*\s+/u, "").normalize("NFC");
+  const VerdictIcon = verdictIcons[snapshot.winner.faction ?? "neutral"];
   const [active, setActive] = useState<Page>("verdict");
   const [page, setPage] = useState(0);
   const [first, setFirst] = useState(0);
@@ -214,7 +217,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     const { stats } = model;
     return <header className={styles.hero} aria-label={t("Phán quyết cuối cùng")} data-faction={winner.faction ?? "neutral"}>
       <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
-      <h1>{t(winner.label)}</h1>
+      <h1><VerdictIcon className={styles.verdictIcon} aria-hidden="true" />{winnerTitle}</h1>
       {winner.reason && <p>{t(winner.reason)}</p>}
       {winner.seats.length > 3 ? <details className={styles.winnerList}>
         <summary>{winner.seats.length} · {t("Xem danh sách thắng")}</summary>
@@ -308,7 +311,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       <Tabs.Content value="replay">{active === "replay" && replayView(false)}</Tabs.Content>
       <Tabs.Content value="next">{active === "next" && <>
         <h2>{t("Một đêm nữa đang chờ")}</h2>
-        <p>{t(snapshot.winner.label)}</p>
+        <p>{winnerTitle}</p>
         {!!snapshot.winner.seats.length && <p>{snapshot.winner.seats.map((seat) => label(seat)).join(" / ")}</p>}
         <p>{model.stats.players} {t("Số người chơi")} · {model.stats.finalDead} {t("Bị loại cuối ván")}</p>
         <div className={styles.controls}>

@@ -63,3 +63,8 @@ Mở hai prototype HTML sau khi giải nén evidence cạnh cây source để t�
 - `npm run test:e2e` trên production local `127.0.0.1:3279` thoát `0` với 16/16 suite. Reliability browser phục hồi đồng bộ polling trong **916 ms** ở ca lỗi giả lập.
 - `node tests/replay-browser.mjs`, `node tests/epilogue-browser.mjs` và `node tests/chronicle-lifecycle.mjs` qua trên cùng production build. Worker integration qua trên Miniflare local với cả state legacy.
 - `node tests/recovery-api.mjs` chạy riêng trên dev server local với `WEREWOLF_TRANSFER_TTL_MS=1500` qua cả REC-02. Code hết hạn trả HTTP 403, biến mất khỏi host view và quyền của quản trò hiện tại vẫn hợp lệ.
+
+## Chỉnh tiêu đề hồi kết
+
+- Tiêu đề VI trong Epilogue dùng Manrope có bộ ký tự tiếng Việt. Biểu tượng nét theo phe thay emoji trong tiêu đề của Personal và Shared, còn nhãn đã công bố giữ nguyên trong snapshot.
+- Production build kèm TypeScript qua. Epilogue và Replay browser đều qua 11 fixture trên bản chỉnh. Kiểm tra tiêu đề tiếng Việt ở 360×640 và icon có `aria-hidden`. [Ảnh tiêu đề tiếng Việt](spec-14c-screenshots/verdict-360-vi.png).

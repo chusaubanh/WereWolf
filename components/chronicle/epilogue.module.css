@@ -13,6 +13,11 @@
   line-height: 1.15;
 }
 
+.shell :is(h1, h2, h3):lang(vi), .presentation :is(h1, h2, h3, figcaption):lang(vi) {
+  font-family: "Manrope Variable", system-ui, sans-serif;
+  line-height: 1.25;
+}
+
 .shell :is(button, [role="tab"]) { min-height: 44px; }
 .shell button { white-space: normal; }
 .top, .presentationTop, .controls, .nav, .notice, .pager {
@@ -46,7 +51,15 @@
 .hero[data-faction="village"] { --landscape: url("/site/village-day.webp"); }
 .hero[data-faction="wolf"] { border-color: #bf786b; }
 .hero[data-faction="solo"], .hero[data-faction="cupid"], .hero[data-faction="vampire"] { border-color: #ba9ba9; }
-.hero h1 { font-size: clamp(1.95rem, 5vw, 4.4rem); margin: .5rem 0; }
+.hero h1 { font-size: clamp(1.95rem, 5vw, 4.4rem); margin: .5rem 0; text-wrap: balance; }
+.verdictIcon {
+  inline-size: .82em;
+  block-size: .82em;
+  margin-inline-end: .28em;
+  vertical-align: -.03em;
+  color: var(--gold);
+  stroke-width: 1.65;
+}
 .hero p { max-inline-size: 65ch; }
 .winnerList summary { min-height: 44px; display: list-item; align-content: center; color: var(--gold); cursor: pointer; }
 .winnerList ul { columns: 2 180px; padding-inline-start: 1.25rem; }
