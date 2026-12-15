@@ -91,6 +91,8 @@
 
 ### Handoff riêng tư cho SPEC-14E
 
+[Handoff riêng SPEC-14D → SPEC-14E](spec-14d-handoff.md) tổng hợp điểm nối, contract, quyền riêng tư, dữ liệu ảnh và release gate.
+
 - Nguồn để đọc khi dựng ảnh là kết quả Chronicle V1 đã công bố từ luồng được cấp quyền, hoặc cặp `entry + snapshot` đã kiểm bằng `readArchive`. Với bản `imported-unverified`, preview và ảnh phải có nhãn chưa xác minh. Mã gameId và ID cục bộ không cấp quyền truy cập hoặc xác thực nguồn.
 - Preset ảnh mặc định nên lấy dữ liệu đã công bố có cấu trúc: số ghế, vai đã chia hoặc vai cuối khi có bằng chứng thích hợp, phe, ghế thắng và số liệu quan sát đã được gắn coverage. Hiển thị tên ghế trung tính. Tiêu đề tự đặt, tên roster, lý do thắng và nội dung text tự do có thể chứa dữ liệu cá nhân. Chỉ đưa các trường đó vào ảnh khi có lựa chọn riêng và preview rõ ràng. Có thể bỏ trường khỏi ảnh mà không sửa fact gốc.
 - Chuẩn bị model ảnh allowlist riêng. Không dùng ảnh chụp nguyên màn hình có khả năng chứa quyền quản trò hoặc thông tin phòng. Giữ token, mã khôi phục, link tham gia và dữ liệu chưa công bố ngoài đầu vào ảnh. Không truyền nội dung ván hoặc metadata riêng tư vào telemetry. Dùng artwork vai/làng có sẵn và nguồn ảnh nội bộ.
