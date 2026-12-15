@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, Maximize, Monitor, X } from "lucide-react";
 import { useLanguage, useTranslate } from "@/components/Language";
@@ -12,14 +13,18 @@ import type { FinishedPlayer } from "@/lib/recap";
 import { FACTION_LABEL, ROLES } from "@/lib/roles";
 import styles from "./epilogue.module.css";
 
+const Replay = dynamic(() => import("./Replay"));
 const pages = [
   { id: "verdict", nav: "Kết quả" },
   { id: "cards", nav: "Lá bài" },
   { id: "story", nav: "Diễn biến" },
   { id: "highlights", nav: "Khoảnh khắc" },
+  { id: "replay", nav: "Phát lại" },
   { id: "next", nav: "Ván mới" },
 ] as const;
 type Page = typeof pages[number]["id"];
+const presentationPages = pages.filter(({ id }) => id !== "next");
+type ReplayOrigin = { page: Page; eventId: string; trigger: string };
 const highlightTitle: Record<Highlight["kind"], string> = {
   identityChange: "Thân phận đổi thay", revive: "Trở lại ngôi làng", martyrSubstitution: "Hy sinh thay người bị xử",
   doubleVote: "Hai lượt biểu quyết", vampireResolved: "Vết cắn lúc hoàng hôn", blessed: "Lời ban phước",
@@ -39,6 +44,8 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   const [first, setFirst] = useState(0);
   const [openChapter, setOpenChapter] = useState<string | null>(null);
   const [sharedActive, setSharedActive] = useState<Page>("cards");
+  const [replayOrigin, setReplayOrigin] = useState<ReplayOrigin>();
+  const [sharedReplayOrigin, setSharedReplayOrigin] = useState<ReplayOrigin>();
   const [sharedPage, setSharedPage] = useState(0);
   const [sharedFirst, setSharedFirst] = useState(0);
   const [sharedChapter, setSharedChapter] = useState<string | null>(null);
@@ -69,6 +76,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     setSharedPage(0);
     setSharedFirst(0);
     setSharedChapter(null);
+    setSharedReplayOrigin(undefined);
     setRevealed(new Set());
     setRevealAnnouncement("");
     setFullscreenMessage("");
@@ -93,11 +101,10 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   }
 
   function presentationKeys(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.defaultPrevented || (event.target instanceof HTMLElement && event.target.closest("input, button, select, textarea, summary"))) return;
+    if (event.defaultPrevented || (event.target instanceof HTMLElement && event.target.closest("input, button, select, textarea, summary, [data-chronicle-replay]"))) return;
     const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (!offset) return;
     event.preventDefault();
-    const presentationPages = pages.slice(0, 4);
     const index = presentationPages.findIndex(({ id }) => id === sharedActive);
     const target = presentationPages[index + offset];
     if (target) goTo(target.id, true);
@@ -109,13 +116,28 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     detail.current?.showModal();
   }
 
-  function goTo(target: Page, presentation = false) {
+  function goTo(target: Page, presentation = false, restore?: string) {
     if (presentation) setFlippingSeat(null);
     (presentation ? setSharedActive : setActive)(target);
     requestAnimationFrame(() => {
       const tabs = presentation ? shared.current : shell.current;
-      tabs?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.focus();
+      const button = restore ? document.getElementById(restore) : null;
+      (button ?? tabs?.querySelector<HTMLElement>('[role="tab"][data-state="active"]'))?.focus();
     });
+  }
+
+  function replayLink(eventId: string, origin: "story" | "highlights", presentation: boolean) {
+    const trigger = `replay-link-${presentation ? "shared" : "personal"}-${origin}-${eventId}`;
+    return <button id={trigger} className="btn ghost" type="button" onClick={() => {
+      (presentation ? setSharedReplayOrigin : setReplayOrigin)({ page: origin, eventId, trigger });
+      goTo("replay", presentation);
+    }}>{t("Phát lại sự kiện")}</button>;
+  }
+
+  function replayView(presentation: boolean) {
+    const origin = presentation ? sharedReplayOrigin : replayOrigin;
+    return <Replay snapshot={snapshot} anchor={origin?.eventId} shared={presentation} showNames={showNames}
+      suspended={!presentation && presenting} onBack={() => goTo(origin?.page ?? (presentation ? "cards" : "verdict"), presentation, origin?.trigger)} />;
   }
 
   function pager(index: number, count: number, change: (value: number) => void) {
@@ -232,6 +254,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
             {fact.kind === "vote" && fact.tally && <small>{Object.entries(fact.tally.votes).map(([seat, count]) => `${label(Number(seat), useNames)} · ${count}`).join(" / ")}
               {fact.tally.abstentions !== null && ` · ${t("Phiếu trắng hoặc không bỏ phiếu")}: ${fact.tally.abstentions}`}
             </small>}
+            {replayLink(id, "story", presentation)}
           </li>)}</ul>
           {chapter.events.length > 3 && <button className="btn ghost" type="button" aria-expanded={open === chapter.id}
             onClick={() => setOpen(open === chapter.id ? null : chapter.id)}>{t(open === chapter.id ? "Thu gọn" : "Xem các sự kiện đã ghi")}</button>}
@@ -250,7 +273,10 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       {model.highlights.map(({ id, kind, chapterId, evidence }) => <article className={styles.chapter} key={id}>
         <h3>{t(highlightTitle[kind])}</h3>
         <p>{phaseLabel(evidence[0].phase)}</p>
-        {evidence.map((event) => <p key={event.id}>{describeStoryFact(event.fact, t, (seat) => label(seat, !presentation || showNames))}</p>)}
+        {evidence.map((event) => <div key={event.id}>
+          <p>{describeStoryFact(event.fact, t, (seat) => label(seat, !presentation || showNames))}</p>
+          {replayLink(event.id, "highlights", presentation)}
+        </div>)}
         <button className="btn ghost" type="button" onClick={() => {
           const index = model.chapters.findIndex((chapter) => chapter.id === chapterId);
           (presentation ? setSharedFirst : setFirst)(Math.floor(index / PAGE_SIZE));
@@ -265,7 +291,10 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     {archived && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
       <button type="button" className="btn" onClick={onReturn}>{t("Về ván hiện tại")}</button>
     </div>}
-    <Tabs.Root value={active} onValueChange={(value) => setActive(value as Page)}>
+    <Tabs.Root value={active} onValueChange={(value) => {
+      if (value === "replay") setReplayOrigin(undefined);
+      setActive(value as Page);
+    }}>
       <div className={styles.top}>
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
           {pages.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
@@ -276,6 +305,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       <Tabs.Content value="cards">{active === "cards" && cards(false)}</Tabs.Content>
       <Tabs.Content value="story">{active === "story" && story(false)}</Tabs.Content>
       <Tabs.Content value="highlights">{active === "highlights" && highlights(false)}</Tabs.Content>
+      <Tabs.Content value="replay">{active === "replay" && replayView(false)}</Tabs.Content>
       <Tabs.Content value="next">{active === "next" && <>
         <h2>{t("Một đêm nữa đang chờ")}</h2>
         <p>{t(snapshot.winner.label)}</p>
@@ -310,15 +340,17 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       <span className={styles.srOnly} role="status">{revealAnnouncement}</span>
       <Tabs.Root value={sharedActive} onValueChange={(value) => {
         setFlippingSeat(null);
+        if (value === "replay") setSharedReplayOrigin(undefined);
         setSharedActive(value as Page);
       }}>
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
-          {pages.slice(0, 4).map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
+          {presentationPages.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
         </Tabs.List>
         <Tabs.Content value="verdict">{sharedActive === "verdict" && verdict(true)}</Tabs.Content>
         <Tabs.Content value="cards">{sharedActive === "cards" && cards(true)}</Tabs.Content>
         <Tabs.Content value="story">{sharedActive === "story" && story(true)}</Tabs.Content>
         <Tabs.Content value="highlights">{sharedActive === "highlights" && highlights(true)}</Tabs.Content>
+        <Tabs.Content value="replay">{sharedActive === "replay" && replayView(true)}</Tabs.Content>
       </Tabs.Root></>}
     </dialog>
 

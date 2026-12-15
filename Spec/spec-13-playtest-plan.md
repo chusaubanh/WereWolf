@@ -21,3 +21,13 @@ Không dùng tên, ảnh màn hình hoặc token của người thật trong rep
 | Screen reader thật | VoiceOver, TalkBack và NVDA duyệt kết quả, mở trình chiếu, thao tác lật bằng bàn phím hoặc gesture, nghe trạng thái rồi thoát về vị trí cũ. | Thứ tự focus, accessible name của ghế, số lần live announcement, focus sau khi đóng dialog và kết quả ở cả VI/EN. |
 
 Ba ca này vẫn **NOT RUN** trên thiết bị và công nghệ hỗ trợ thật.
+
+## Ca bổ sung từ SPEC-14C
+
+| Ca | Cách thử | Bằng chứng cần lưu |
+|---|---|---|
+| Replay trên TV | Chiếu bàn 7 ghế rồi 20 ghế, ẩn tên, tua theo chương và mở chi tiết quan sát. Thử thoát fullscreen, dừng để bàn luận và đổi viewport. | Độ đọc từ vị trí ngồi, kích thước ghế, focus bằng bàn phím và khả năng đọc các nhãn “đã ghi nhận”. |
+| Replay trên iOS/Android | Tua nhanh, mở ghế khi đang tự phát, chuyển app rồi quay lại, xoay ngang và bật chữ lớn. | Video thao tác, clipping, vị trí điều khiển, replay có tự chạy lại sau khi quay lại hay không. |
+| Screen reader thật | Duyệt dạng danh sách bằng VoiceOver, TalkBack và NVDA. Thử điều khiển sự kiện và mở link từ Story khi tên bị ẩn. | Thứ tự focus, số thông báo giữa hai bước, tên ghế đọc được và focus trả về sau khi đóng Replay. |
+
+Các ca SPEC-14C này vẫn **NOT RUN** trên thiết bị và công nghệ hỗ trợ thật.

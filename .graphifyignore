@@ -6,3 +6,6 @@
 *.mp3
 public/fonts/
 graphify-out/
+.handoff/
+werewolf-ws/
+werewolf-ws-v2/

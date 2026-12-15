@@ -70,6 +70,7 @@ function Recap({ snapshot, preview = false, children }: {
         {children}
       </header>
       {!preview && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
+      {!preview && <p className="small muted">{t("Kết quả cũ chưa có dữ liệu phát lại.")}</p>}
       <Tabs.Root value={tab} onValueChange={setTab} className="stack">
         <Tabs.List className="chips epilogue-tabs" aria-label={t("Tổng kết ván")}>
           <Tabs.Trigger className={`chip ${tab === "cards" ? "on" : ""}`} value="cards">{t("Lá bài")}</Tabs.Trigger>

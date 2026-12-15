@@ -1,0 +1,74 @@
+.replay { --edge: #806653; --gold: #efbd88; min-width: 0; }
+.header, .boardHeader, .buttons, .transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.header, .boardHeader { justify-content: space-between; }
+.replay :is(h2, h3, p) { margin-block: .35rem; }
+.kicker { color: var(--gold); font-size: .82em; letter-spacing: .08em; text-transform: uppercase; }
+.note { color: #dbc6b3; font-size: .9em; }
+.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .7rem; margin-block: .6rem; }
+.inspector { border: 1px solid var(--edge); background: #251d18; padding: .8rem; min-width: 0; overflow-wrap: anywhere; }
+.board {
+  margin: .5rem 0 0;
+  padding: .65rem;
+  list-style: none;
+  background: linear-gradient(#201712e9, #1c1512f0), url("/site/village-night.webp") center / cover;
+  border: 1px solid var(--edge);
+  display: grid;
+  gap: .45rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+}
+.board li { min-width: 0; }
+.board .center { display: none; }
+.board button {
+  width: 100%;
+  min-height: 52px;
+  height: 100%;
+  display: grid;
+  align-content: center;
+  gap: .15rem;
+  background: #30231b;
+  color: #fff4e7;
+  border: 1px solid var(--edge);
+  border-radius: .25rem;
+  padding: .3rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.board button small { color: #dbc6b3; }
+.board button[data-evidence="true"], .board button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.board[data-layout="list"] { grid-template-columns: 1fr; }
+.board[data-layout="list"] button { text-align: start; padding-inline: .7rem; }
+.transport {
+  position: sticky;
+  z-index: 1;
+  bottom: env(safe-area-inset-bottom, 0px);
+  padding: .6rem;
+  margin: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--edge);
+  background: #1c1512;
+}
+.transport select, .transport input { min-height: 44px; }
+.scrub { display: grid; min-width: min(100%, 130px); flex: 1; }
+.scrub input { max-width: 100%; width: 100%; }
+.art { display: flex; gap: .5rem; }
+.art figure { margin: 0; min-width: 0; flex: 1; }
+.art img { width: 100%; height: auto; max-height: 160px; object-fit: contain; }
+
+@media (min-width: 920px) {
+  .board[data-layout="ring"] { position: relative; display: block; border-radius: 50%; aspect-ratio: 1.45; min-height: 385px; }
+  .board[data-layout="ring"] li { position: absolute; top: var(--y); left: var(--x); transform: translate(-50%, -50%); inline-size: min(17%, 115px); }
+  .board[data-layout="ring"] .center { display: block; top: 50%; left: 50%; inline-size: 40%; text-align: center; color: var(--gold); font: 600 1.4em Georgia, serif; }
+  .board[data-layout="ring"] strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (max-width: 720px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 480px) {
+  .transport { position: static; }
+}
