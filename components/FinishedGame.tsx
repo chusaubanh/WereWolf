@@ -8,23 +8,25 @@ import { useTranslate } from "@/components/Language";
 import { FACTION_LABEL, roleArt, ROLES } from "@/lib/roles";
 import type { FinishedGameSnapshot } from "@/lib/recap";
 import { describeStoryFact } from "@/lib/epilogue-story";
+import type { EpilogueContext } from "./chronicle/Epilogue";
 import { epiloguePublication } from "@/lib/epilogue";
 
 const Epilogue = dynamic(() => import("./chronicle/Epilogue"));
 
-export function FinishedGame({ snapshot, preview = false, children, onReturn, archived = false }: {
+export function FinishedGame({ snapshot, preview = false, children, onReturn, archived = false, local }: {
   snapshot: FinishedGameSnapshot;
   preview?: boolean;
   children?: ReactNode;
   onReturn?: () => void;
   archived?: boolean;
+  local?: Extract<EpilogueContext, { kind: "local" }>;
 }) {
   const t = useTranslate();
   if (preview) return <Recap snapshot={snapshot} preview>{children}</Recap>;
   const publication = epiloguePublication(snapshot);
   if (publication?.kind === "published") {
     return <Epilogue key={`${publication.snapshot.gameId}:${publication.snapshot.publicRevision}`}
-      snapshot={publication.snapshot} onReturn={onReturn} archived={archived}>{children}</Epilogue>;
+      snapshot={publication.snapshot} context={local ?? (archived ? { kind: "pinned", onReturn } : { kind: "live" })}>{children}</Epilogue>;
   }
   if (publication?.kind === "legacy") return <Recap snapshot={publication.snapshot}>{children}</Recap>;
   return <section className="card stack" role="alert">
@@ -71,6 +73,7 @@ function Recap({ snapshot, preview = false, children }: {
       </header>
       {!preview && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
       {!preview && <p className="small muted">{t("Kết quả cũ chưa có dữ liệu phát lại.")}</p>}
+      {!preview && <p className="small muted">{t("Kết quả cũ chưa thể lưu vào thư viện.")}</p>}
       <Tabs.Root value={tab} onValueChange={setTab} className="stack">
         <Tabs.List className="chips epilogue-tabs" aria-label={t("Tổng kết ván")}>
           <Tabs.Trigger className={`chip ${tab === "cards" ? "on" : ""}`} value="cards">{t("Lá bài")}</Tabs.Trigger>

@@ -93,6 +93,7 @@ export default function PlayPage() {
     <section className="entry-page" aria-labelledby="home-title">
       <div className="entry-scene" aria-hidden="true" />
       <SiteNav sound />
+      <Link className="btn ghost" href="/archive" prefetch={false}>{t("Thư viện ván đã lưu")}</Link>
       <div className="entry-hero">
         <div className="entry-intro" data-enter>
           <HeroWordmark headingId="home-title" />

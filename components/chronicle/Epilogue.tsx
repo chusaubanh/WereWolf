@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -13,6 +14,7 @@ import type { FinishedPlayer } from "@/lib/recap";
 import { FACTION_LABEL, ROLES } from "@/lib/roles";
 import styles from "./epilogue.module.css";
 
+const ArchiveSave = dynamic(() => import("./archive/ArchiveSave"));
 const Replay = dynamic(() => import("./Replay"));
 const pages = [
   { id: "verdict", nav: "Kết quả" },
@@ -34,15 +36,23 @@ const highlightTitle: Record<Highlight["kind"], string> = {
 };
 const PAGE_SIZE = 6;
 
-export default function Epilogue({ snapshot, archived, onReturn, children }: {
-  snapshot: PublishedChronicleV1; archived: boolean; onReturn?: () => void; children?: ReactNode;
+export type EpilogueContext =
+  | { kind: "live" }
+  | { kind: "pinned"; onReturn?: () => void }
+  | { kind: "local"; imported: boolean; initialReplay?: boolean; onReturn: () => void };
+
+export default function Epilogue({ snapshot, context, children }: {
+  snapshot: PublishedChronicleV1; context: EpilogueContext; children?: ReactNode;
 }) {
   const t = useTranslate();
   const language = useLanguage();
   const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
   const winnerTitle = t(snapshot.winner.label).replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200D\uFE0F]*\s+/u, "").normalize("NFC");
   const VerdictIcon = verdictIcons[snapshot.winner.faction ?? "neutral"];
-  const [active, setActive] = useState<Page>("verdict");
+  const local = context.kind === "local";
+  const imported = local && context.imported;
+  const pagesForViewer = local ? presentationPages : pages;
+  const [active, setActive] = useState<Page>(local && context.initialReplay ? "replay" : "verdict");
   const [page, setPage] = useState(0);
   const [first, setFirst] = useState(0);
   const [openChapter, setOpenChapter] = useState<string | null>(null);
@@ -233,8 +243,9 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       </ul>
       {!presentation && <div className={styles.controls}>
         <button type="button" className="btn primary" onClick={() => goTo("cards")}><Eye size={17} />{t("Hé lộ thân phận")}</button>
-        <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Tóm tắt và ván mới")}</button>
-        {children}
+        {!local && <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Tóm tắt và ván mới")}</button>}
+        {local ? <Link className="btn ghost" href="/play">{t("Chơi ván mới")}</Link> : <ArchiveSave snapshot={snapshot} />}
+        {local ? null : children}
       </div>}
     </header>;
   }
@@ -291,8 +302,12 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   }
 
   return <section className={`epilogue ${styles.shell}`} ref={shell}>
-    {archived && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
-      <button type="button" className="btn" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+    {context.kind === "pinned" && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
+      <button type="button" className="btn" onClick={context.onReturn}>{t("Về ván hiện tại")}</button>
+    </div>}
+    {local && <div className={styles.notice}>
+      <span>{t(imported ? "Nhập từ file · Chưa xác minh" : "Bản lưu trên thiết bị")}</span>
+      <button type="button" className="btn ghost" onClick={context.onReturn}>{t("Về thư viện")}</button>
     </div>}
     <Tabs.Root value={active} onValueChange={(value) => {
       if (value === "replay") setReplayOrigin(undefined);
@@ -300,7 +315,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     }}>
       <div className={styles.top}>
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
-          {pages.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
+          {pagesForViewer.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
         </Tabs.List>
         <button type="button" className="btn ghost" ref={presentationButton} onClick={beginPresentation}><Monitor size={17} />{t("Trình chiếu")}</button>
       </div>
@@ -318,7 +333,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
           <button className="btn ghost" type="button" onClick={() => goTo("cards")}><Eye size={17} />{t("Lá bài")}</button>
           <button className="btn ghost" type="button" onClick={() => goTo("story")}><BookOpen size={17} />{t("Diễn biến")}</button>
           <button className="btn ghost" type="button" onClick={() => goTo("highlights")}>{t("Khoảnh khắc")}</button>
-          {children ?? (archived ? <button className="btn" type="button" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+          {children ?? (context.kind === "pinned" ? <button className="btn" type="button" onClick={context.onReturn}>{t("Về ván hiện tại")}</button>
             : <p>{t("Chờ quản trò bắt đầu ván mới.")}</p>)}
         </div>
       </>}</Tabs.Content>
@@ -330,7 +345,9 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
         setPresenting(false);
         presentationButton.current?.focus();
       }}>
-      {presenting && <><div className={styles.presentationTop}>
+      {presenting && <>
+      {imported && <p className={styles.notice}>{t("Nhập từ file · Chưa xác minh")}</p>}
+      <div className={styles.presentationTop}>
         <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
         <div className={styles.controls}>
           <button type="button" className="btn ghost" aria-pressed={showNames} onClick={() => setShowNames(!showNames)}>{t(showNames ? "Ẩn tên người chơi" : "Hiện tên người chơi")}</button>
