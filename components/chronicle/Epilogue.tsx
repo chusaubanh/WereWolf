@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { archiveNameNotice } from "./archive/messages";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -348,6 +349,11 @@ export default function Epilogue({ snapshot, context, children }: {
       {presenting && <>
       {imported && <p className={styles.notice}>{t("Nhập từ file · Chưa xác minh")}</p>}
       <div className={styles.presentationTop}>
+      <details className={styles.presentationPrivacy}>
+        <summary>{t("Quyền riêng tư khi trình chiếu")}</summary>
+        <p>{t(archiveNameNotice)}</p>
+      </details>
+
         <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
         <div className={styles.controls}>
           <button type="button" className="btn ghost" aria-pressed={showNames} onClick={() => setShowNames(!showNames)}>{t(showNames ? "Ẩn tên người chơi" : "Hiện tên người chơi")}</button>

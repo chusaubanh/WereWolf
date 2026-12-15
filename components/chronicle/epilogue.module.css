@@ -185,3 +185,6 @@
 @media (prefers-reduced-motion: reduce) {
   .presentation .sharedFace[data-flipping="true"] { animation: none; }
 }
+
+.presentationPrivacy { max-inline-size: 60ch; margin-block: .2rem .35rem; font-size: .84em; }
+.presentationPrivacy summary { cursor: pointer; min-block-size: 44px; align-content: center; }

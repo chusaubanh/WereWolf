@@ -119,6 +119,16 @@ export async function readArchive(id: string) {
   });
 }
 
+export function findSavedArchive(snapshot: PublishedChronicleV1) {
+  return transaction(["entries", "snapshots"], "readonly", async (tx) => {
+    const entries = tx.objectStore("entries");
+    const key = await result(entries.index("gameId").getKey(snapshot.gameId));
+    if (!isArchiveId(key)) return null;
+    const existing = await readPair(tx, await result(entries.get(key)), key);
+    return samePublication(existing.snapshot, snapshot) ? existing.entry.id : null;
+  });
+}
+
 async function classify(tx: IDBTransaction, candidate: LocalGame): Promise<{ status: ImportStatus; id: string }> {
   const entries = tx.objectStore("entries");
   const key = await result(entries.index("gameId").getKey(candidate.entry.gameId));
@@ -218,6 +228,26 @@ export async function removeArchive(id?: IDBValidKey) {
     }
   });
   changed();
+}
+
+export function inspectArchiveBackup(id?: string) {
+  return transaction(["entries", "snapshots"], "readonly", async (tx) => {
+    const entries = tx.objectStore("entries");
+    const keys = id === undefined ? await result(entries.getAllKeys()) : [id];
+    if (keys.length > MAX_BACKUP_ENTRIES) throw new ArchiveError("limit");
+    const ids: string[] = [];
+    let damaged = 0;
+    for (const key of keys) {
+      try {
+        const game = await readPair(tx, await result(entries.get(key)), key);
+        ids.push(game.entry.id);
+      } catch (error) {
+        if (!(error instanceof ArchiveError) || error.code !== "corrupt") throw error;
+        damaged++;
+      }
+    }
+    return { ids, damaged };
+  });
 }
 
 export async function backupArchive(ids: string[] | undefined, names: boolean, titles: boolean) {

@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Archive, BookOpen, Download, Play, Star, Trash2, Upload } from "lucide-react";
+import { Archive, BookOpen, Download, MoreHorizontal, Pencil, Play, Star, Trash2, Upload } from "lucide-react";
 import { FinishedGame } from "@/components/FinishedGame";
 import { LanguageSwitch, useLanguage, useTranslate } from "@/components/Language";
 import { formatEpilogueDuration } from "@/lib/epilogue";
 import { FACTION_LABEL } from "@/lib/roles";
 import { ArchiveError, isArchiveId, MAX_BACKUP_BYTES, parseBackup, type Entry, type LocalGame } from "@/lib/archive/contract";
 import {
-  backupArchive, commitImport, listArchive, prepareImport, previewImport, readArchive, removeArchive, updateEntry, watchArchive,
+  backupArchive, commitImport, inspectArchiveBackup, listArchive, prepareImport, previewImport, readArchive, removeArchive, updateEntry, watchArchive,
 } from "@/lib/archive/repository";
-import { archiveErrorText } from "./messages";
+import { archiveErrorText, archiveNameNotice } from "./messages";
 import css from "./archive.module.css";
 
 const PAGE = 20;
@@ -39,10 +39,12 @@ export default function ArchiveLibrary() {
   const [winner, setWinner] = useState("");
   const [ruleset, setRuleset] = useState("");
   const [sort, setSort] = useState("published");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [confirm, setConfirm] = useState<Confirmation>();
   const [title, setTitle] = useState("");
   const [keepNames, setKeepNames] = useState(false);
+  const [backupPlan, setBackupPlan] = useState<Awaited<ReturnType<typeof inspectArchiveBackup>>>();
   const [keepTitles, setKeepTitles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importFile, setImportFile] = useState<ReturnType<typeof parseBackup>>();
@@ -132,7 +134,7 @@ export default function ArchiveLibrary() {
     return (library?.entries ?? []).filter((entry) => {
       const { summary } = entry;
       const side = summary.winner === null ? "unknown" : ["village", "wolf"].includes(summary.winner) ? summary.winner : "other";
-      return (!winner || winner === side) && (!ruleset || ruleset === (summary.ruleset ?? "unknown")) &&
+      return (!favoritesOnly || entry.favorite) && (!winner || winner === side) && (!ruleset || ruleset === (summary.ruleset ?? "unknown")) &&
         (!search || [entry.title ?? defaultTitle(entry), ...summary.names].some((value) => fold(value).includes(search)));
     }).sort((a, b) => {
       const names = () => (a.title ?? defaultTitle(a)).localeCompare(b.title ?? defaultTitle(b), language);
@@ -140,7 +142,7 @@ export default function ArchiveLibrary() {
         : (sort === "favorites" ? Number(b.favorite) - Number(a.favorite) : 0) || b.summary.publishedAt - a.summary.publishedAt)
         || a.id.localeCompare(b.id);
     });
-  }, [library, language, query, winner, ruleset, sort, defaultTitle]);
+  }, [library, language, query, winner, ruleset, sort, defaultTitle, favoritesOnly]);
 
   const last = Math.max(0, Math.ceil(filtered.length / PAGE) - 1);
   const now = Math.min(last, page);
@@ -172,13 +174,17 @@ export default function ArchiveLibrary() {
   }
 
   function openManage(action: Confirmation, element: HTMLElement) {
-    restore.current = element;
+    const menu = element.closest("details");
+    restore.current = menu?.querySelector("summary") ?? element;
+    if (menu) menu.open = false;
     setConfirm(action);
     setTitle(action.kind === "rename" ? action.entry.title ?? "" : "");
     setKeepNames(false);
     setKeepTitles(false);
+    setBackupPlan(undefined);
     toast("");
     manageDialog.current?.showModal();
+    if (action.kind === "export") void run(async () => setBackupPlan(await inspectArchiveBackup(action.id)));
   }
   async function manage() {
     if (!confirm) return;
@@ -190,7 +196,8 @@ export default function ArchiveLibrary() {
         await updateEntry(confirm.entry.id, { title });
         toast("Đã cập nhật tiêu đề.");
       } else {
-        const text = await backupArchive(confirm.id ? [confirm.id] : undefined, keepNames, keepTitles);
+        if (!backupPlan?.ids.length) return;
+        const text = await backupArchive(backupPlan.ids, keepNames, keepTitles);
         const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
         const anchor = document.createElement("a");
         anchor.href = url;
@@ -236,7 +243,7 @@ export default function ArchiveLibrary() {
 
   const actionName = !confirm ? "" : confirm.kind === "rename" ? "Đổi tiêu đề" : confirm.kind === "export" ? "Xuất bản sao" :
     confirm.id === undefined ? "Xóa toàn bộ thư viện" : "Xóa bản lưu";
-  const clear = () => { setQuery(""); setWinner(""); setRuleset(""); setSort("published"); setPage(0); };
+  const clear = () => { setQuery(""); setWinner(""); setRuleset(""); setSort("published"); setFavoritesOnly(false); setPage(0); };
 
   return <div className={css.shell}>
     <div hidden={!!current.id}>
@@ -271,6 +278,7 @@ export default function ArchiveLibrary() {
             <label>{t("Sắp xếp")}<select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0); }}>
               {Object.entries({ published: "Mới công bố", saved: "Mới lưu", title: "Tiêu đề", favorites: "Yêu thích trước" }).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
             </select></label>
+            <label className={css.check}><input type="checkbox" checked={favoritesOnly} onChange={(event) => { setFavoritesOnly(event.target.checked); setPage(0); }} />{t("Chỉ hiện ván yêu thích")}</label>
           </div>}
           {!filtered.length ? <div className={css.empty}><Archive size={28} aria-hidden="true" />
             <h3>{t(library.entries.length ? "Không tìm thấy ván phù hợp" : "Thư viện chưa có ván nào")}</h3>
@@ -280,24 +288,38 @@ export default function ArchiveLibrary() {
             {filtered.slice(now * PAGE, (now + 1) * PAGE).map((entry) => {
               const s = entry.summary;
               return <li key={entry.id} className={css.card} data-archive-entry={entry.id} data-faction={s.winner ?? "neutral"}>
-                <div className={css.heading}>
-                  <h3>{entry.title ?? defaultTitle(entry)}</h3>
-                  <button className="btn ghost" type="button" aria-label={t("Yêu thích")} aria-pressed={entry.favorite} disabled={busy}
-                    onClick={() => void run(() => updateEntry(entry.id, { favorite: !entry.favorite }))}><Star size={17} fill={entry.favorite ? "currentColor" : "none"} aria-hidden="true" /></button>
+                <div className={css.cover}>
+                  <div className={css.cardTools}>
+                    <button className="btn ghost" type="button" aria-label={t("Yêu thích")} aria-pressed={entry.favorite} disabled={busy}
+                      onClick={() => void run(() => updateEntry(entry.id, { favorite: !entry.favorite }))}><Star size={17} fill={entry.favorite ? "currentColor" : "none"} aria-hidden="true" /></button>
+                    <details className={css.cardMenu} name="archive-card-actions" onKeyDown={(event) => {
+                      if (event.key !== "Escape" || !event.currentTarget.open) return;
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary")?.focus();
+                      event.stopPropagation();
+                    }}>
+                      <summary className="btn ghost" aria-label={t("Tùy chọn bản lưu")}><MoreHorizontal size={19} aria-hidden="true" /></summary>
+                      <div className={css.cardMenuItems}>
+                        <button className="btn ghost" type="button" onClick={(event) => openManage({ kind: "rename", entry }, event.currentTarget)}><Pencil size={16} aria-hidden="true" />{t("Đổi tiêu đề")}</button>
+                        <button className="btn ghost" type="button" onClick={(event) => openManage({ kind: "export", id: entry.id }, event.currentTarget)}><Download size={16} aria-hidden="true" />{t("Xuất bản sao ván này")}</button>
+                        <button className="btn ghost" type="button" onClick={(event) => openManage({ kind: "delete", id: entry.id }, event.currentTarget)}><Trash2 size={16} aria-hidden="true" />{t("Xóa bản lưu")}</button>
+                      </div>
+                    </details>
+                  </div>
+                  <div className={css.coverTitle}>
+                    <p className={css.kicker}>{s.winner ? t(FACTION_LABEL[s.winner]) : t(s.winnerLabel)}</p>
+                    <h3>{entry.title ?? defaultTitle(entry)}</h3>
+                  </div>
                 </div>
-                <p className={css.kicker}>{s.winner ? t(FACTION_LABEL[s.winner]) : t(s.winnerLabel)}</p>
-                <p>{new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(s.publishedAt)} · {s.players} {t("người chơi")}</p>
-                <p>{s.nights.count} {t(s.nights.complete ? "Đêm" : "Đêm đã ghi nhận")}{s.durationMs !== null && ' · ' + formatEpilogueDuration(s.durationMs, language)}</p>
-                {s.ruleset && <p>{t(s.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
-                {entry.source === "imported-unverified" && <p className={css.note}>{t("Nhập từ file · Chưa xác minh")}</p>}
-                <div className={css.actions}>
-                  <button className="btn primary" type="button" onClick={(event) => { restore.current = event.currentTarget; navigate(entry.id); }}><BookOpen size={17} aria-hidden="true" />{t("Mở hồi kết")}</button>
-                  <button className="btn ghost" type="button" onClick={(event) => { restore.current = event.currentTarget; navigate(entry.id, true); }}><Play size={17} aria-hidden="true" />{t("Phát lại")}</button>
-                </div>
-                <div className={css.actions}>
-                  <button className="btn ghost" type="button" onClick={(event) => openManage({ kind: "rename", entry }, event.currentTarget)}>{t("Đổi tiêu đề")}</button>
-                  <button className="btn ghost" type="button" onClick={(event) => openManage({ kind: "export", id: entry.id }, event.currentTarget)}>{t("Xuất bản sao ván này")}</button>
-                  <button className="btn ghost" type="button" aria-label={t("Xóa bản lưu")} onClick={(event) => openManage({ kind: "delete", id: entry.id }, event.currentTarget)}><Trash2 size={16} aria-hidden="true" /></button>
+                <div className={css.cardBody}>
+                  <p className={css.cardMeta}>{entry.title && new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(s.publishedAt) + " · "}
+                    {s.players} {t("người chơi")} · {s.nights.count} {t(s.nights.complete ? "Đêm" : "Đêm đã ghi nhận")}{s.durationMs !== null && ' · ' + formatEpilogueDuration(s.durationMs, language)}</p>
+                  {s.ruleset && <p className={css.cardMeta}>{t(s.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
+                  {entry.source === "imported-unverified" && <p className={css.imported}>{t("Nhập từ file · Chưa xác minh")}</p>}
+                  <div className={css.actions}>
+                    <button className="btn primary" type="button" onClick={(event) => { restore.current = event.currentTarget; navigate(entry.id); }}><BookOpen size={17} aria-hidden="true" />{t("Mở hồi kết")}</button>
+                    <button className="btn ghost" type="button" onClick={(event) => { restore.current = event.currentTarget; navigate(entry.id, true); }}><Play size={17} aria-hidden="true" />{t("Phát lại")}</button>
+                  </div>
                 </div>
               </li>;
             })}
@@ -338,13 +360,17 @@ export default function ArchiveLibrary() {
         {confirm?.kind === "delete" && <p>{t("Hãy xuất bản sao trước nếu muốn giữ lại dữ liệu ván chơi.")}</p>}
         {confirm?.kind === "export" && <>
           <p>{t("File JSON có thông tin ván chơi và không được mã hóa.")}</p>
+          <p>{t(archiveNameNotice)}</p>
+          {backupPlan?.damaged ? <p role="status" className={css.imported}>
+            {t("Bản hỏng")}: {backupPlan.damaged} · {t("Có thể xuất")}: {backupPlan.ids.length}. {t("Bản hỏng vẫn nằm trong thư viện.")}
+          </p> : null}
           <label className={css.check}><input type="checkbox" checked={keepNames} onChange={(event) => setKeepNames(event.target.checked)} />{t("Giữ tên người chơi")}</label>
           <label className={css.check}><input type="checkbox" checked={keepTitles} onChange={(event) => setKeepTitles(event.target.checked)} />{t("Giữ tiêu đề tự đặt")}</label>
         </>}
         {message && <p role="alert">{messageText}</p>}
         <div className={css.actions}>
           <button className="btn ghost" type="button" disabled={busy} onClick={() => manageDialog.current?.close()}>{t("Hủy")}</button>
-          <button className="btn primary" disabled={busy}>{t(busy ? "Đang xử lý…" : "Xác nhận")}</button>
+          <button className="btn primary" disabled={busy || (confirm?.kind === "export" && !backupPlan?.ids.length)}>{t(busy ? "Đang xử lý…" : backupPlan?.damaged ? "Xuất các bản hợp lệ" : "Xác nhận")}</button>
         </div>
       </form>
     </dialog>
@@ -358,6 +384,7 @@ export default function ArchiveLibrary() {
         {!importPlan && busy && <p role="status">{t("Đang kiểm tra file…")}</p>}
         {importFile && importPlan && <>
           <p>{t("Nhập từ file · Chưa xác minh")}</p>
+          <p>{t(archiveNameNotice)}</p>
           <p data-import-counts>{t("Có thể nhập")}: {importPlan.decisions.filter((status) => status === "new").length} · {t("Trùng")}: {importPlan.decisions.filter((status) => status === "duplicate").length} · {t("Xung đột")}: {importPlan.decisions.filter((status) => status === "conflict").length} · {t("Không hợp lệ")}: {importFile.invalid}</p>
           <label className={css.check}><input type="checkbox" checked={importNames} disabled={busy} onChange={(event) => setImportNames(event.target.checked)} />{t("Giữ tên người chơi")}</label>
           <ul className={css.importList}>

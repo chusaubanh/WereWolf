@@ -17,3 +17,5 @@ export function archiveErrorText(error: unknown) {
   }
   return "Không thể dùng bộ nhớ của thư viện. Hãy thử lại.";
 }
+
+export const archiveNameNotice = "Bỏ tên chỉ loại bỏ tên hiển thị trong danh sách ghế. Tiêu đề và nội dung ghi chép khác vẫn có thể chứa thông tin cá nhân.";

@@ -27,6 +27,20 @@ const archive = base + "/archive";
 const card = (surface) => surface.locator("[data-archive-entry]");
 const entry = (snapshot, title = null) => ({ title, favorite: false, nameMode: "keep-names", snapshot });
 const modal = (surface, name) => surface.getByRole("dialog", { name, exact: true });
+const privacy = /Removing names only removes roster display names/;
+async function options(gameCard, action) {
+  await gameCard.locator('summary[aria-label="Saved game options"]').click();
+  await gameCard.getByRole("button", { name: action, exact: true }).click();
+}
+async function downloadBackup(surface, dialog, label = "Confirm") {
+  const event = surface.waitForEvent("download");
+  await dialog.getByRole("button", { name: label, exact: true }).click();
+  const download = await event;
+  const text = readFileSync(await download.path(), "utf8");
+  await dialog.waitFor({ state: "hidden" });
+  return text;
+}
+
 const openFile = (surface, text) => surface.locator('input[type="file"]').setInputFiles({ name: "fixture.json", mimeType: "application/json", buffer: Buffer.from(text) });
 async function preview(surface, text) {
   await openFile(surface, text);
@@ -66,6 +80,7 @@ async function database(surface, operation, id) {
       let value;
       if (operation === "counts") value = await Promise.all([r(entries.count()), r(store.count())]);
       else if (operation === "read") value = await r(store.get(id));
+      else if (operation === "metadata") value = await r(entries.get(id));
       else if (operation === "corrupt") await r(store.put({ publication: "preview" }, id));
       await done;
       return value;
@@ -104,8 +119,18 @@ try {
     const id = new URL(await saved.getAttribute("href"), base).searchParams.get("game");
     return database(surface, "read", id);
   };
+  await host.bringToFront();
   await saveOpen(host);
   assert.deepEqual(await confirmSave(host, true), published);
+  const savedAnchor = await host.getByRole("link", { name: "Saved on this device", exact: true }).elementHandle();
+  const refetch = host.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/room" && url.searchParams.get("code") === game.code && response.request().method() === "GET";
+  });
+  await host.evaluate(() => window.dispatchEvent(new Event("online")));
+  await (await refetch).finished();
+  await host.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  assert.equal(await savedAnchor.evaluate((anchor) => anchor.isConnected), true, "same publication stays saved through host refresh");
   await saveOpen(player);
   const { gameRevision } = await game.read();
   await game.send("rematch", { gameRevision, opId: crypto.randomUUID() });
@@ -123,6 +148,7 @@ try {
   await page.getByRole("button", { name: "Save game", exact: true }).click();
   let dialog = modal(page, "Save game");
   assert.equal(await dialog.getByRole("checkbox").isChecked(), false);
+  await dialog.getByText(privacy).waitFor();
   await shot(page, "archive-save-mobile");
   await dialog.getByRole("button", { name: "Confirm save" }).click();
   const saved = page.getByRole("link", { name: "Saved on this device" });
@@ -148,13 +174,24 @@ try {
   await page.reload();
   await card(page).waitFor();
 
-  await card(page).getByRole("button", { name: "Rename" }).click();
+  const more = card(page).locator('summary[aria-label="Saved game options"]');
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await card(page).getByRole("button", { name: "Rename" }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await more.evaluate((element) => document.activeElement === element), true);
+  await options(card(page), "Rename");
   dialog = modal(page, "Rename");
   await dialog.getByRole("textbox").fill("<img src=x onerror=alert(1)> Đêm dài");
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await card(page).getByRole("heading", { name: "<img src=x onerror=alert(1)> Đêm dài" }).waitFor();
   assert.equal(await card(page).locator("img").count(), 0);
   await card(page).getByRole("button", { name: "Favorite" }).click();
+  await card(page).getByRole("button", { name: "Favorite", pressed: true }).waitFor();
+  const favorites = page.getByRole("checkbox", { name: "Favorites only", exact: true });
+  await favorites.check();
+  await card(page).waitFor();
+  await favorites.uncheck();
   await page.getByRole("searchbox").fill("dem dai");
   await card(page).waitFor();
   await page.getByRole("searchbox").fill("no match");
@@ -164,10 +201,8 @@ try {
 
   await page.getByRole("button", { name: "Export backup", exact: true }).click();
   dialog = modal(page, "Export backup");
-  const downloadEvent = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
-  const download = await downloadEvent;
-  const backupText = readFileSync(await download.path(), "utf8");
+  await dialog.getByText(privacy).waitFor();
+  const backupText = await downloadBackup(page, dialog);
   const exported = JSON.parse(backupText);
   assert.equal(exported.entries[0].title, null);
   assert.equal(exported.entries[0].favorite, true);
@@ -179,6 +214,7 @@ try {
   const mixed = makeBackup([entry(snapshots.longNames), entry(conflict), entry(snapshots.legacy), entry(snapshots.doubleFace)], now);
   dialog = await preview(page, mixed);
   await dialog.locator("[data-import-counts]").getByText(/Ready to import: 1.*Duplicates: 1.*Conflicts: 1.*Invalid: 1/).waitFor();
+  await dialog.getByText(privacy).waitFor();
   await shot(page, "archive-import-preview-mobile");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   assert.deepEqual(await database(page, "counts"), [1, 1]);
@@ -201,6 +237,9 @@ try {
   await page.getByRole("button", { name: "Present", exact: true }).click();
   const shared = modal(page, "Present the epilogue");
   await shared.getByText("Imported from a file · Unverified", { exact: true }).waitFor();
+  await shared.getByText("Presentation privacy", { exact: true }).click();
+  await shared.getByText(privacy).waitFor();
+  await shared.getByText("Presentation privacy", { exact: true }).click();
   assert.equal(await shared.getByRole("button", { name: "Save game", exact: true }).count(), 0);
   assert.equal(await shared.getByRole("button", { name: "Show player names", exact: true }).count(), 1);
   await shared.getByRole("button", { name: "Exit presentation", exact: true }).click();
@@ -224,7 +263,7 @@ try {
   await card(page).last().waitFor();
   assert.deepEqual(await database(page, "counts"), [10, 10]);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await shot(page, "archive-library-desktop");
+  await shot(page, "polish-after-desktop");
   assert.ok(await noOverflow(page));
   await page.setViewportSize({ width: 360, height: 640 });
   const zoom = await page.addStyleTag({ content: "html { font-size: 200%; }" });
@@ -235,9 +274,16 @@ try {
   await page.getByRole("button", { name: "Tiếng Việt", exact: true }).click();
   await page.getByRole("heading", { name: "Biên niên sử bị lãng quên", exact: true }).waitFor();
   await page.getByRole("status").getByText(/Đã nhập: 10/).waitFor();
-  await shot(page, "archive-library-vi-mobile");
+  await shot(page, "polish-after-mobile");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await card(page).first().waitFor();
+
+  await card(page).first().getByRole("button", { name: "Favorite" }).click();
+  await card(page).first().getByRole("button", { name: "Favorite", pressed: true }).waitFor();
+  await favorites.check();
+  assert.equal(await card(page).count(), 1);
+  await favorites.uncheck();
+  assert.equal(await card(page).count(), 10);
 
   const damaged = await card(page).first().getAttribute("data-archive-entry");
   await database(page, "corrupt", damaged);
@@ -245,7 +291,22 @@ try {
   await page.getByRole("alert").getByText("The saved game is damaged. You can delete it from the library.").waitFor();
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
   await card(page).first().waitFor();
-  await page.locator('[data-archive-entry="' + damaged + '"]').getByRole("button", { name: "Delete saved game" }).click();
+  const damagedCard = page.locator('[data-archive-entry="' + damaged + '"]');
+  await options(damagedCard, "Export this game");
+  dialog = modal(page, "Export backup");
+  await dialog.getByRole("status").getByText(/Damaged: 1.*Ready to export: 0/).waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Export valid games" }).isDisabled(), true);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Export backup", exact: true }).click();
+  dialog = modal(page, "Export backup");
+  await dialog.getByRole("status").getByText(/Damaged: 1.*Ready to export: 9/).waitFor();
+  await shot(page, "polish-mixed-backup-mobile");
+  const recovered = JSON.parse(await downloadBackup(page, dialog, "Export valid games"));
+  assert.equal(recovered.entries.length, 9);
+  assert.ok(recovered.entries.every(({ snapshot }) => snapshot.publication === "published"));
+  assert.deepEqual(await database(page, "counts"), [10, 10]);
+  assert.deepEqual(await database(page, "read", damaged), { publication: "preview" });
+  await options(damagedCard, "Delete saved game");
   dialog = modal(page, "Delete saved game");
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -307,6 +368,90 @@ try {
     times.push(await page.evaluate(() => Math.round(performance.now() - performance.getEntriesByName("archive-db-open")[0].startTime)));
   }
   console.log(JSON.stringify({ archiveGames: 200, largestEvents: 10000, bulkMs: Math.round(bulkMs), openMs: Math.round(openMs), listMs: times }));
+
+  const isolated = await browser.newContext();
+  await isolated.addInitScript(() => {
+    localStorage.setItem("masoi:language", "en");
+    localStorage.setItem("masoi:name", "Archive consistency fixture");
+  });
+  await isolated.route("**/api/room*", (route) => route.fulfill({
+    json: room(new URL(route.request().url()).searchParams.get("code") === "EFGH" ? snapshots.wolf : snapshots.longNames),
+  }));
+  const live = await isolated.newPage();
+  const manager = await isolated.newPage();
+  await live.goto(base + "/p/ABCD");
+  await saveOpen(live);
+  await manager.goto(archive);
+  dialog = await preview(manager, makeBackup([entry(snapshots.longNames, "Original imported title")], now));
+  await dialog.getByText(/Ready to import: 1/).waitFor();
+  await dialog.getByRole("checkbox", { name: "Keep player names" }).check();
+  await dialog.getByRole("button", { name: "Import selected games" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const importedId = await card(manager).getAttribute("data-archive-entry");
+  const existingMetadata = await database(manager, "metadata", importedId);
+  const duplicate = await confirmSave(live);
+  assert.deepEqual(duplicate, snapshots.longNames);
+  assert.equal(existingMetadata.source, "imported-unverified");
+  assert.equal(existingMetadata.nameMode, "keep-names");
+  assert.deepEqual(await database(manager, "metadata", importedId), existingMetadata);
+  assert.deepEqual(await database(manager, "counts"), [1, 1]);
+  const archived = await isolated.newPage();
+  await archived.goto(archive + "?game=" + importedId);
+  await archived.getByRole("button", { name: "Back to library", exact: true }).waitFor();
+  await options(card(manager), "Delete saved game");
+  dialog = modal(manager, "Delete saved game");
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await live.getByRole("button", { name: "Save game", exact: true }).waitFor();
+  assert.equal(await live.getByRole("link", { name: "Saved on this device" }).count(), 0);
+  await archived.getByRole("status").getByText("This game was deleted in another tab.", { exact: true }).waitFor();
+  assert.equal(new URL(archived.url()).search, "");
+  await archived.close();
+  assert.deepEqual(await database(manager, "counts"), [0, 0]);
+  await saveOpen(live);
+  const redacted = await confirmSave(live);
+  assert.ok(redacted.roster.every(({ displayName }) => !displayName));
+  dialog = await preview(manager, makeBackup([entry(snapshots.longNames)], now));
+  await dialog.getByText(/Duplicates: 1/).waitFor();
+  assert.ok(await dialog.getByRole("button", { name: "Import selected games" }).isDisabled());
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await live.goto(base + "/p/EFGH");
+  await live.getByRole("button", { name: "Save game", exact: true }).waitFor();
+  assert.equal(await live.getByRole("link", { name: "Saved on this device" }).count(), 0);
+
+  const oldWriter = await isolated.newPage();
+  await oldWriter.goto(base + "/icon.svg");
+  await oldWriter.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("werewolf-archive", 1);
+    request.onsuccess = () => { window.archiveOldWriter = request.result; resolve(); };
+    request.onerror = () => reject(request.error);
+  }));
+  const upgrade = await isolated.newPage();
+  await upgrade.goto(base + "/icon.svg");
+  await upgrade.evaluate(() => {
+    const request = indexedDB.open("werewolf-archive", 2);
+    request.onblocked = () => { window.archiveUpgradeBlocked = true; };
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(["entries", "snapshots"]);
+      const entries = tx.objectStore("entries").count();
+      const snapshots = tx.objectStore("snapshots").count();
+      tx.oncomplete = () => { window.archiveUpgradeCounts = [entries.result, snapshots.result]; db.close(); };
+    };
+  });
+  await upgrade.waitForFunction(() => window.archiveUpgradeBlocked === true);
+  await oldWriter.evaluate(() => window.archiveOldWriter.close());
+  await upgrade.waitForFunction(() => !!window.archiveUpgradeCounts);
+  assert.deepEqual(await upgrade.evaluate(() => window.archiveUpgradeCounts), [1, 1]);
+  await manager.reload();
+  await manager.getByRole("alert").getByText(/Update WereWolf/).waitFor();
+  await isolated.close();
+  const privateSession = await browser.newContext();
+  const privatePage = await privateSession.newPage();
+  await privateSession.addInitScript(() => localStorage.setItem("masoi:language", "en"));
+  await privatePage.goto(archive);
+  await privatePage.getByText("Your library is empty").waitFor();
+  await privateSession.close();
 
   for (const newer of [true, false]) {
     const unavailable = await browser.newContext();
