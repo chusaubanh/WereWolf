@@ -37,3 +37,13 @@ Cập nhật: 2026-12-11.
 
 - Chạy performance regression riêng trên modal desktop.
 - Nếu cần đóng spec hoàn toàn: kiểm tra thêm một vai có nội dung dài và một vai phe Sói/phe thứ ba bằng screenshot thực tế.
+
+## Bổ sung CSS ngày 2026-12-12
+
+- Sửa hai cột desktop từ `43% + 57% + gap` (có thể vượt khung và bị `overflow: hidden` cắt mép phải) sang tỷ lệ `43fr / 57fr` trong phần chiều rộng **còn lại sau gap**. Chỉ thay `app/(info)/card-inspect.css`.
+- `tests/card-inspection-browser.mjs` kiểm cột thông tin nằm trong phần padding của dialog; chạy lại toàn bộ ca modal và PASS. Không thay artwork, nội dung vai, routing hay logic trò chơi.
+- SPEC-10B vẫn `OPEN` vì chưa có phép đo performance regression riêng và kiểm tra vai nội dung dài trên thiết bị thật.
+
+## Sau design freeze
+
+Đã tắt `transform` của thẻ ở cả trạng thái thường và hover khi `prefers-reduced-motion: reduce`. Browser test hover trên thẻ desktop và xác minh computed transform là `none`. Kết quả PASS. Trạng thái và thiết kế SPEC-10B giữ theo baseline đã chốt.

@@ -118,7 +118,7 @@ function DayForm({ game, roles, name, seatName, draft, gameRevision, busy, save,
           {activeReview.pendingHunter && <li>{t("Còn lượt Thợ săn. Kết quả thắng sẽ được xác định sau lượt này.")}</li>}
           {activeReview.winner && <li>{t("Dự kiến thắng")}: {t(activeReview.winner)}</li>}
         </ul>
-        <div className="manual-day-actions">
+        <div className="manual-day-actions manual-day-primary-actions">
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setReview(null)}>{t("Quay lại chỉnh sửa")}</button>
           <button type="button" className="btn danger" disabled={busy} onClick={() => void publish(hunter ? "hunter" : "day", activeReview)}>{t("Xác nhận & công bố")}</button>
         </div>
@@ -182,7 +182,7 @@ function DayForm({ game, roles, name, seatName, draft, gameRevision, busy, save,
         <input type="checkbox" disabled={busy} checked={sacrifice} onChange={(event) => setSacrifice(event.currentTarget.checked)} />
         {t("Kẻ tử vì đạo chọn chết thay")} · {name(martyr)}
       </label>}
-      <div className="manual-day-actions">
+      <div className="manual-day-actions manual-day-primary-actions">
         {!hunter && <button type="button" className="btn ghost" disabled={busy || !valid || !edited} onClick={async () => {
           if (formDecision) {
             const saved = await save(formDecision, revision);

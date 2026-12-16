@@ -49,6 +49,17 @@ async function snapshot(page, label) {
     }).map((img) => img.decode()));
   });
   await page.screenshot({ path: join(output, `${label}.png`), fullPage: page.viewportSize().width < 541 });
+  if (process.env.WEREWOLF_CONSOLE_MATRIX && /^(01|03|05|07)-/.test(label)) {
+    const original = page.viewportSize();
+    for (const [width, height] of [[360,640], [390,844], [412,915], [768,1024], [1280,720], [1440,900], [844,390]]) {
+      await page.setViewportSize({ width, height });
+      const panel = page.locator(".manual-host-tabs [role=tabpanel]:visible").first();
+      await panel.evaluate(el => window.scrollTo({top: el.getBoundingClientRect().top + scrollY - (document.querySelector(".game-hud")?.getBoundingClientRect().height || 140), behavior:"instant"}));
+      assert.ok(await noOverflow(page), label + " " + width);
+      await page.screenshot({ path: join(output, `${label}-${width}x${height}.png`), animations: "disabled" });
+    }
+    await page.setViewportSize(original);
+  }
 }
 
 try {
@@ -128,6 +139,13 @@ try {
   await page.reload();
   await btn("Confirm & publish morning").waitFor();
   await snapshot(page, "03-night-private-public-review-desktop");
+  const rejectPublish = (route) => route.request().method() === "POST" && route.request().postDataJSON()?.action === "manualPublishNight"
+    ? route.fulfill({ status: 400, json: { error: "Test publish rejected" } }) : route.fallback();
+  await page.route("**/api/room", rejectPublish);
+  await btn("Confirm & publish morning").click();
+  await page.getByText("Test publish rejected", { exact: true }).waitFor();
+  await btn("Confirm & publish morning").waitFor();
+  await page.unroute("**/api/room", rejectPublish);
   await btn("Confirm & publish morning").click();
   await page.locator("[data-pending-event]").waitFor();
   await snapshot(page, "04-hunter-interruption-desktop");
@@ -154,6 +172,9 @@ try {
 
   const large = await fixture(20, { wolf: 3, guard: 1, seer: 1, villager: 15 });
   const mobile = await hostPage(large, 360, false);
+  assert.equal(await mobile.locator('.gm-timeline ol').isVisible(), false, "mobile call list starts collapsed");
+  await mobile.getByRole("button", { name: "Mở lịch gọi", exact: true }).click();
+  assert.equal(await mobile.locator('.gm-timeline ol').isVisible(), true, "mobile call list can be opened");
   await mobile.locator('[data-step="seer"]').click();
   await mobile.locator('.gm-board [data-seat="20"]').waitFor();
   await snapshot(mobile, "07-console-20-seats-mobile");

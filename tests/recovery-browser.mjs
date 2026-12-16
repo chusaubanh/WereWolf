@@ -78,7 +78,7 @@ async function run(lang, viewport, label) {
   const titles = dealt.nightConsole.steps.map((step) => T(step.title));
   await A.page.reload();
   await A.page.locator(".gm-console").waitFor();
-  const draftHtml = (title) => A.page.locator(".gm-console").innerText().then((text) => text.includes(title));
+  const draftHtml = (title) => A.page.locator(".gm-timeline ol").textContent().then((text) => text.includes(title));
   for (const title of titles) assert.ok(await draftHtml(title), `host A sees ${title}`);
   const draftBefore = await A.page.locator(".gm-console").innerText();
 

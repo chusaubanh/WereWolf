@@ -46,18 +46,35 @@ function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecord
   const roles: Roles = { 1: "wolf", 2: "vampire", 3: "troublemaker", 4: "martyr", 5: "tanner", 6: "hunter", 7: "villager" };
   const game = newGame();
   const draft = recordNight(game, roles, { stepId: "troublemaker" }, { stepId: "vampire", target: 6 });
-  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  const dawn = commitManualNight(game, roles, draft, names(roles), 0);
+  const day = dawn.game!;
+  assert.deepEqual(dawn.facts?.filter(({ kind }) => kind === "vampireScheduled"), [{ kind: "vampireScheduled", seat: 6 }]);
   assert.equal(day.ultimate?.vampireTarget, 6);
-  const first = commitManualDay(day, roles, 5, names(roles), 1, 1, true, true).game!;
+  const firstVote = commitManualDay(day, roles, 5, names(roles), 1, 1, true, true);
+  const first = firstVote.game!;
+  assert.deepEqual(firstVote.facts, [{ kind: "martyrSubstitution", condemnedSeat: 5, martyrSeat: 4 }]);
   assert.equal(first.dead[4], "Hy sinh thay người bị xử");
   assert.equal(first.dead[5], undefined);
   assert.equal(first.dayVoteDone, false);
   assert.equal(first.winner, null);
   assert.equal(first.dead[6], undefined);
-  const second = commitManualDay(first, roles, null, names(roles), 1, 2).game!;
+  const secondVote = commitManualDay(first, roles, null, names(roles), 1, 2);
+  const second = secondVote.game!;
+  assert.deepEqual(secondVote.facts, [{ kind: "vampireResolved", seat: 6, outcome: "died" }]);
   assert.equal(second.dead[6], "Bị Ma cà rồng cắn");
   assert.deepEqual(second.pendingHunterSeats, [6]);
   assert.equal(commitManualHunter(second, roles, null, names(roles), 1, 3).game?.pendingHunter, false);
+  assert.deepEqual(commitManualDay(day, roles, 6, names(roles), 1, 1).facts, []);
+  const deadTarget = { ...first, dead: { ...first.dead, 6: "Điều chỉnh của quản trò" } };
+  assert.deepEqual(commitManualDay(deadTarget, roles, null, names(roles), 1, 2).facts,
+    [{ kind: "vampireResolved", seat: 6, outcome: "noDeath" }]);
+  const singleVote = { ...day, ultimate: { ...day.ultimate, secondVote: false, vampireTarget: 7 } };
+  const hunterVote = commitManualDay(singleVote, roles, 6, names(roles), 1, 1);
+  assert.ok(hunterVote.game?.pendingHunter);
+  assert.deepEqual(hunterVote.facts, []);
+  const hunterResolution = commitManualHunter(hunterVote.game, roles, null, names(roles), 1, 2);
+  assert.deepEqual(hunterResolution.facts, [{ kind: "vampireResolved", seat: 7, outcome: "died" }]);
+  assert.equal(hunterResolution.game?.dead[7], "Bị Ma cà rồng cắn");
 }
 
 {
@@ -84,7 +101,9 @@ function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecord
   assert.deepEqual(nightHolders(kill(game, roles, 1, "Bị treo cổ").g, roles, wolf), [1, 2]);
   const draft = recordNight(game, roles, { stepId: "wolf", target: 5 }, { stepId: "priest", target: 9 },
     { stepId: "oldhag", target: 8 }, { stepId: "spellcaster", target: 7 });
-  const day = commitManualNight(game, roles, draft, names(roles), 0).game!;
+  const firstResolution = commitManualNight(game, roles, draft, names(roles), 0);
+  const day = firstResolution.game!;
+  assert.ok(firstResolution.facts?.some((fact) => fact.kind === "specialOutcome" && fact.outcome === "biteDeferred" && fact.seat === 5));
   assert.equal(day.dead[4], "Hồn ma rời làng");
   assert.equal(day.dead[5], undefined);
   assert.equal(day.ultimate?.delayedBites?.[5], 2);
@@ -92,7 +111,9 @@ function recordNight(game: GameState, roles: Roles, ...inputs: Omit<ManualRecord
   assert.equal(dayCandidates(day, roles).includes(8), false);
   const night = startNight({ ...day, dayVoteDone: true }, roles);
   const secondDraft = recordNight(night, roles, { stepId: "wolf", target: 9 }, { stepId: "ghost", note: "Á" });
-  const second = commitManualNight(night, roles, secondDraft, names(roles), 1).game!;
+  const secondResolution = commitManualNight(night, roles, secondDraft, names(roles), 1);
+  const second = secondResolution.game!;
+  assert.ok(secondResolution.facts?.some((fact) => fact.kind === "specialOutcome" && fact.outcome === "blessed" && fact.seat === 9));
   assert.equal(second.dead[5], "Vết cắn phát tác");
   assert.equal(second.dead[9], undefined);
   assert.equal(second.ultimate?.blessing, undefined);

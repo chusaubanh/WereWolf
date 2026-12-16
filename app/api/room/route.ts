@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { kv } from "@/lib/store";
 import { realtimeTicket } from "@/lib/realtime-ticket";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -28,6 +28,8 @@ import {
 } from "@/lib/manual";
 import { parseDayDecision, resolveDayDecision, reviewDayAction, type DayDraft } from "@/lib/manual-day";
 import { buildRecap, confirmedWinner, deathFact, recordStory, type CommittedStory, type FinishedGameSnapshot, type StoryFact } from "@/lib/recap";
+import { asLegacyPublication, freezeChronicle, isLegacyRecap, isPublishedChronicle, type ChronicleIdentity, type ChroniclePreview, type LegacyPublication, type PublishedChronicleV1 } from "@/lib/chronicle";
+import { committedIdentityChanges, committedInvestigations } from "@/lib/chronicle-events";
 import { readMatchConfig, validateDeck, type DeckConfig, type LobbyDeck, type PublicLobbySettings } from "@/lib/deck";
 
 interface Seat {
@@ -54,7 +56,8 @@ interface Room {
   manualReceipts?: Record<string, string>;
   publicState?: PublicGameState | null;
   story?: CommittedStory;
-  finished?: FinishedGameSnapshot;
+  chronicle?: ChronicleIdentity;
+  finished?: FinishedGameSnapshot | PublishedChronicleV1 | LegacyPublication;
   lastSettings?: DeckConfig;
   deckDraft?: DeckConfig;
   deckRevision?: number;
@@ -163,7 +166,7 @@ async function readRoom(req: NextRequest) {
     const known = isHost(current, token) || Object.values(current.seats).some((seat) => token && seat.token === token);
     const readLimited = blocked(await checkLimit(known ? "authRead" : "guestRead", known ? [token, code] : [ip, code]), known ? "authRead" : "guestRead");
     if (readLimited) return readLimited;
-    const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story, finished } = current;
+    const { seats, game, gameRevision, guided, manualV2, manualDraft, dayDraft, publicState, story } = current;
     const room = current;
     const serverNow = Date.now();
     const names = Object.fromEntries(Object.entries(seats).map(([id, seat]) => [id, seat.name]));
@@ -176,13 +179,7 @@ async function readRoom(req: NextRequest) {
     const version = { gameNo: room.gameNo, publicRevision: publicState?.publicRevision ?? 0 };
     const published = manualV2 && room.status === "dealt" && publicState?.gameNo === room.gameNo
       && publicState.status === "finished" && publicState.announcement?.kind === "win" && !game?.pendingHunter;
-    const recap = () => {
-      if (!published || !game || !room.roles || publicState.announcement?.kind !== "win") return undefined;
-      if (finished?.gameNo === room.gameNo && finished.publicRevision === version.publicRevision) return finished;
-      // This older room has a verified publication but no stored structured timeline.
-      const publishedAt = game.log.findLast((event) => event.kind === "win")?.ts;
-      return buildRecap(game, room.roles, names, undefined, publicState.announcement.winner, { ...version, publishedAt }, true);
-    };
+    const recap = () => publishedRecap(room, names);
 
     if (isHost(current, token)) {
       const withGame = req.nextUrl.searchParams.get("game") === "1";
@@ -202,7 +199,9 @@ async function readRoom(req: NextRequest) {
         dayDraft: withGame && dayDraft?.day === game?.phase.n ? dayDraft : undefined,
         publicState: publicState ?? null,
         finished: withGame ? recap() : undefined,
-        finishReview: winner && game && room.roles ? buildRecap(game, room.roles, names, story, winner, version) : undefined,
+        finishReview: winner && game && room.roles ? {
+          ...buildRecap(game, room.roles, names, story, winner, version), publication: "preview",
+        } satisfies ChroniclePreview : undefined,
         serverNow,
         realtime: realtimeFor(),
         recovery: { configured: Boolean(current.recovery) },
@@ -491,7 +490,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       const dealing = body.action === "deal";
       if (dealing && room.status === "dealt" && body.gameNo === room.gameNo - 1 && room.dealReceipt && body.opId === room.dealReceipt) {
         if (body.deckRevision !== (room.deckRevision ?? 0) || body.rosterRevision !== (room.rosterRevision ?? 0)) return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
-        return { _readOnly: true, idempotent: true, gameNo: room.gameNo };
+        return { _readOnly: true, idempotent: true, gameNo: room.gameNo, ...room.chronicle };
       }
       if (JSON.stringify(body).length > 4096) return fail("Bộ bài không hợp lệ.", 413);
       const { deckRevision, rosterRevision, config } = roomDeck(room);
@@ -529,6 +528,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
         room.game.ultimate = { reserve: candidates[randomInt(candidates.length)] };
       }
       room.gameNo++;
+      room.chronicle = { gameId: randomUUID(), startedAt: Date.now() };
       room.gameRevision = 0;
       room.status = "dealt";
       room.lastSettings = current;
@@ -545,7 +545,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       room.manualDraft = initManualNightDraft(room.game, room.roles, room.gameNo);
       room.publicState = toPublicGameState(room.game, room.gameNo, 0, null);
       room.lastOp = null;
-      return {};
+      return { gameNo: room.gameNo, ...room.chronicle };
     }
     case "rematch":
     case "reset": {
@@ -572,6 +572,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       delete room.manualReceipts;
       delete room.story;
       delete room.finished;
+      delete room.chronicle;
       delete room.dealReceipt;
       delete room.publicState;
       delete room.lastOp;
@@ -673,9 +674,13 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
       const incomplete = room.manualDraft.console ? manualConsole(room.game, room.roles, room.manualDraft).incomplete.length : undefined;
       const res = commitManualNight(room.game, room.roles, room.manualDraft, seatNames, prevPubRev);
       if (res.error || !res.game || !res.publicState) return fail(res.error ?? "Không thể công bố trời sáng.");
+      const evidence = room.chronicle ? [
+        ...committedInvestigations(room.manualDraft),
+        ...committedIdentityChanges(room.game, res.game, room.roles, "nightResolution"),
+      ] : [];
       room.game = res.game;
       room.gameRevision++;
-      room.story = recordStory(room.story, { kind: "night", n: room.manualDraft.night }, res.facts ?? [], Boolean(incomplete ?? res.preview?.incompleteSteps.length));
+      room.story = recordStory(room.story, { kind: "night", n: room.manualDraft.night }, [...(res.facts ?? []), ...evidence], Boolean(incomplete ?? res.preview?.incompleteSteps.length));
       room.manualDraft = null;
       room.publicState = res.publicState;
       if (opId) room.lastOp = { id: opId, action: "manualPublishNight", gameRevision: room.gameRevision };
@@ -698,12 +703,16 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
         return fail("Mã thao tác đã dùng cho một yêu cầu khác.", 409);
       }
       if (opId && room.lastOp?.id === opId && room.lastOp.action === "manualStartNight") {
-        return { idempotent: true, game: room.game, gameRevision: room.gameRevision, draft: room.manualDraft ?? null, publicState: room.publicState ?? null };
+        return { _readOnly: true, idempotent: true, game: room.game, gameRevision: room.gameRevision, draft: room.manualDraft ?? null, publicState: room.publicState ?? null };
       }
       if (body.gameRevision !== room.gameRevision) return fail("Ván đã thay đổi trên máy chủ.", 409);
       const prevPubRev = room.publicState?.publicRevision ?? 0;
       const res = startManualNextNight(room.game, room.roles, room.gameNo, prevPubRev);
       if (res.error || !res.game || !res.draft || !res.publicState) return fail(res.error ?? "Không thể sang đêm tiếp theo.");
+      if (room.chronicle) {
+        const changes = committedIdentityChanges(room.game, res.game, room.roles, "nightStart");
+        if (changes.length) room.story = recordStory(room.story, res.game.phase, changes);
+      }
       room.game = res.game;
       room.gameRevision++;
       room.manualDraft = res.draft;
@@ -790,6 +799,7 @@ function mutate(room: Room, body: Record<string, unknown>, token: string) {
         const changes: StoryFact[] = kind === "setLovers" ? [{ kind: "lovers", seats: res.game.lovers }]
           : kind === "revive" && typeof body.override.seat === "number" ? [{ kind: "revive", seat: body.override.seat }]
             : Object.keys(res.game.dead).filter((seat) => !Object.hasOwn(room.game!.dead, seat)).map((seat) => deathFact(Number(seat), res.game!.dead[seat]));
+        if (room.chronicle) changes.push(...committedIdentityChanges(room.game, res.game, room.roles, "override"));
         room.story = recordStory(room.story, room.game.phase, changes);
       }
       room.game = res.game;
@@ -846,6 +856,21 @@ function manualRequestDigest(body: Record<string, unknown>) {
     ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)).digest("hex");
 }
 
+function publishedRecap(room: Room, names?: Record<string, string>): PublishedChronicleV1 | LegacyPublication | undefined {
+  const { game, roles, publicState, finished, chronicle } = room;
+  if (!room.manualV2 || room.status !== "dealt" || !game || !roles || game.pendingHunter || publicState?.gameNo !== room.gameNo ||
+    publicState.status !== "finished" || publicState.announcement?.kind !== "win") return undefined;
+  const { publicRevision, announcement: { winner } } = publicState;
+  if (finished?.gameNo === room.gameNo && finished.publicRevision === publicRevision && finished.winner?.label === winner) {
+    if (isPublishedChronicle(finished) && chronicle?.gameId === finished.gameId && finished.startedAt ===
+      (Number.isSafeInteger(chronicle.startedAt) && chronicle.startedAt > 0 ? chronicle.startedAt : null)) return finished;
+    if (isLegacyRecap(finished)) return asLegacyPublication(finished);
+  }
+  const publishedAt = game.log.findLast((event) => event.kind === "win")?.ts;
+  const seatNames = names ?? Object.fromEntries(Object.entries(room.seats).map(([seat, entry]) => [seat, entry.name]));
+  return asLegacyPublication(buildRecap(game, roles, seatNames, undefined, winner, { gameNo: room.gameNo, publicRevision, publishedAt }, true));
+}
+
 function manualDay(room: Room, body: Record<string, unknown>) {
   const { game, roles } = room;
   if (!room.manualV2 || room.status !== "dealt" || !game || !roles) return fail("Phòng không ở chế độ Quản trò V2.", 409);
@@ -855,7 +880,7 @@ function manualDay(room: Room, body: Record<string, unknown>) {
     gameRevision: room.gameRevision,
     dayDraft: room.dayDraft ?? null,
     publicState: room.publicState ?? null,
-    finished: room.finished,
+    finished: room.finished ? publishedRecap(room) : undefined,
   });
   const action = body.action;
   const publishing = action === "manualPublishDay" || action === "manualResolveHunter" || action === "manualPublishFinish";
@@ -877,7 +902,9 @@ function manualDay(room: Room, body: Record<string, unknown>) {
       return fail("Chưa thể công bố kết thúc ván.", 409);
     }
     const names = Object.fromEntries(Object.entries(room.seats).map(([id, seat]) => [id, seat.name]));
-    room.finished = buildRecap(game, roles, names, room.story, winner, { gameNo: room.gameNo, publicRevision: previous + 1, publishedAt: Date.now() });
+    room.finished = freezeChronicle(buildRecap(game, roles, names, room.story, winner, {
+      gameNo: room.gameNo, publicRevision: previous + 1, publishedAt: Date.now(),
+    }), room.chronicle);
     room.game = addLog(game, winner, "win");
     room.gameRevision++;
     room.publicState = toPublicGameState(game, room.gameNo, previous + 1, { kind: "win", winner });
@@ -937,12 +964,15 @@ function manualDay(room: Room, body: Record<string, unknown>) {
   const outcome = reviewDayAction(kind, game, roles, seat, names, room.gameNo, previous, publishing, sacrifice, scapegoatVoters);
   if (!outcome.game) return fail(outcome.error);
   if (!publishing) return { _readOnly: true, review: { ...outcome.review, reference, gameRevision: room.gameRevision, draftRevision } };
-  const facts: StoryFact[] = [hunter ? { kind: "hunter", seat } : { kind: "vote", seat, ...(tally && { tally }) }];
+  const facts: StoryFact[] = [hunter ? { kind: "hunter", seat } : { kind: "vote", seat, ...(tally && { tally }),
+    ...(room.chronicle && { voteIndex: game.ultimate?.firstVotePublished ? 2 : 1 }) }];
+  facts.push(...outcome.facts);
   for (const target of outcome.review.revealed) {
     const role = roles[String(target)];
     if (role === "idiot" || role === "prince") facts.push({ kind: "immune", seat: target, role });
   }
   facts.push(...outcome.review.deaths.map((target) => deathFact(target, outcome.review.causes[String(target)])));
+  if (room.chronicle) facts.push(...committedIdentityChanges(game, outcome.game, roles, hunter ? "hunter" : "dayResolution"));
   room.story = recordStory(room.story, game.phase, facts);
   room.game = tallyNote ? addLog(outcome.game, tallyNote, "note") : outcome.game;
   room.gameRevision++;

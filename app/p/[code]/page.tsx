@@ -8,6 +8,7 @@ import { SiteNav } from "@/components/SiteNav";
 import { GameHud, GameShell } from "@/components/GameHud";
 import { FinishedGame } from "@/components/FinishedGame";
 import type { FinishedGameSnapshot } from "@/lib/recap";
+import { isPublishedChronicle, type PublishedChronicleV1 } from "@/lib/chronicle";
 import { shouldAcceptPublicSnapshot, toPlayerHudState } from "@/lib/hud";
 import type { PublicAnnouncement, PublicGameState } from "@/lib/manual";
 import { api, ApiError, deviceToken, isAbort, outcomeOf, safeGet, safeSet, usePoll, type PollOutcome, type Realtime } from "@/lib/client";
@@ -41,10 +42,14 @@ interface PlayerState {
 }
 
 export default function PlayerPage() {
-  const t = useTranslate();
   const code = String(useParams<{ code: string }>().code).toUpperCase();
+  return <PlayerRoom key={code} code={code} />;
+}
+
+function PlayerRoom({ code }: { code: string }) {
+  const t = useTranslate();
   const [token, setToken] = useState("");
-  const [st, setSt] = useState<PlayerState | null>(null);
+  const [st, setSt] = useState<(PlayerState & { pin?: { seat: number; snapshot: PublishedChronicleV1 } }) | null>(null);
   const [name, setName] = useState("");
   const [named, setNamed] = useState<boolean | null>(null);
   const [err, setErr] = useState("");
@@ -67,7 +72,23 @@ export default function PlayerPage() {
     try {
       const s = await api<PlayerState>("GET", token, undefined, `?code=${code}`, signal);
       if (id !== request.current) return;
-      setSt((prev) => (shouldAcceptPublicSnapshot(prev, s) ? s : prev));
+      setSt((prev) => {
+        // A recycled room may restart its game counter. A fresh unseated response revokes the old view.
+        if (s.mySeat === null && prev?.mySeat != null) return s;
+        if (!shouldAcceptPublicSnapshot(prev, s)) return prev;
+        const previous = prev?.pin;
+        if (s.mySeat === null) return s;
+        if (previous?.seat === s.mySeat && (s.status === "lobby" || s.gameNo > previous.snapshot.gameNo)) {
+          return { ...s, pin: previous };
+        }
+        if (s.status === "dealt" && s.publicState?.status === "finished" &&
+          s.finished?.gameNo === s.gameNo && s.finished.publicRevision === s.publicState.publicRevision && isPublishedChronicle(s.finished)) {
+          const pin = previous?.snapshot.gameId === s.finished.gameId && previous.snapshot.publicRevision === s.finished.publicRevision
+            ? previous : { seat: s.mySeat, snapshot: s.finished };
+          return { ...s, pin };
+        }
+        return s;
+      });
       setLoadError("");
       setFatal("");
       return true;
@@ -159,8 +180,9 @@ export default function PlayerPage() {
 
   const dealt = st.status === "dealt";
   const ended = dealt && st.publicState?.status === "finished";
-  const recap = ended && st.publicState && st.finished?.gameNo === st.gameNo
-    && st.finished.publicRevision === st.publicState.publicRevision ? st.finished : null;
+  const recap = st.pin?.snapshot ?? (ended && st.publicState && st.finished?.gameNo === st.gameNo
+    && st.finished.publicRevision === st.publicState.publicRevision ? st.finished : null);
+  const archived = Boolean(st.pin && (!ended || st.pin.snapshot.gameNo !== st.gameNo));
   const playerHud = toPlayerHudState({
     status: st.status,
     gameNo: st.gameNo,
@@ -182,10 +204,12 @@ export default function PlayerPage() {
       {loadError && <div className="warn notice" role="status">{t("Mất kết nối với phòng. Đang thử kết nối lại…")}</div>}
       {st.legacyGuided && <div className="error notice" role="alert">{t("Ván này dùng chế độ cũ, hãy tạo ván mới.")}</div>}
       {dealt && err && <div className="error notice" role="alert">{t(err)}</div>}
+      {recap && <FinishedGame key={recap.gameNo} snapshot={recap} archived={archived}
+        onReturn={() => setSt((current) => current && { ...current, pin: undefined })} />}
+      {!archived && <>
       {!ended && st.ghostClue && <div className="notice card">{t("Manh mối của Hồn ma")} · <strong>{st.ghostClue}</strong></div>}
       {!ended && st.banished && <div className="notice warn">{t("Bạn tạm rời làng trong ngày này.")}</div>}
       {!ended && st.silenced && <div className="notice warn">{t("Hôm nay bạn không được nói nhưng vẫn có quyền bỏ phiếu.")}</div>}
-      {recap && <FinishedGame key={recap.gameNo} snapshot={recap} />}
       {ended && !recap && (
         <section className="card stack">
           <h1>{t("Ván chơi kết thúc")}</h1>
@@ -274,6 +298,7 @@ export default function PlayerPage() {
           {st.mySeat != null && <button className="btn ghost block" onClick={() => setMoving(false)} disabled={busy}>{t("Quay lại sảnh chờ")}</button>}
         </div>
       )}
+      </>}
     </GameShell>
   );
 }

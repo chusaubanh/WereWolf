@@ -55,7 +55,13 @@ try {
   assert.ok(await create.evaluate(node => document.activeElement === node), "The create-room link is reachable by tabbing");
   assert.equal(await create.evaluate(node => getComputedStyle(node).outlineStyle), "solid");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Tạo phòng", exact: true }).click();
+  const [created] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/room" &&
+      response.request().method() === "POST" && response.request().postDataJSON()?.action === "create"),
+    page.getByRole("button", { name: "Tạo phòng", exact: true }).click(),
+  ]);
+  assert.equal(created.status(), 200, `Create-room HTTP status ${created.status()} (Retry-After: ${created.headers()["retry-after"] ?? "none"})`);
+  assert.equal(typeof (await created.json()).recoveryCode, "string", "Successful create must issue a recovery code in this fixture");
   await page.getByRole("button", { name: "Tôi đã lưu mã", exact: true }).click(); // the one-time recovery code panel
   await page.waitForURL(/\/host\/[A-Z0-9]{4}$/);
   await page.getByRole("heading", { name: "Sảnh chờ", exact: true }).waitFor();

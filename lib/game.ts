@@ -299,7 +299,7 @@ export function validTonight(g: GameState, roles: Roles): Tonight {
 }
 
 /** Tính kết quả đêm. notes = sự kiện bí mật cho quản trò (hoá Sói, Già làng…). */
-type NightEffect = Extract<StoryFact, { kind: "nightOutcome" }> | { kind: "resolvedDeath"; seat: number; cause: string };
+type NightEffect = Extract<StoryFact, { kind: "nightOutcome" | "specialOutcome" }> | { kind: "resolvedDeath"; seat: number; cause: string };
 
 export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: number[]; notes: string[]; outcomes: NightEffect[] } {
   if (g.phase.kind !== "night" || g.pendingHunter || g.winner) return { g, died: [], notes: [], outcomes: [] };
@@ -332,7 +332,10 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
     const blessed = state.ultimate?.blessing === s;
     const r = kill(state, roles, s, cause);
     state = r.g;
-    if (blessed && state.ultimate?.blessing === undefined && !r.died.length) notes.push("Lời ban phước đã chặn một lần tử vong.");
+    if (blessed && state.ultimate?.blessing === undefined && !r.died.length) {
+      notes.push("Lời ban phước đã chặn một lần tử vong.");
+      outcomes.push({ kind: "specialOutcome", outcome: "blessed", seat: s });
+    }
     died.push(...r.died);
     for (const seat of r.died) outcomes.push({ kind: "resolvedDeath", seat, cause: state.dead[String(seat)] });
   };
@@ -368,6 +371,7 @@ export function resolveNight(g: GameState, roles: Roles): { g: GameState; died: 
     }
     if (id === "toughguy" && state.ultimate?.delayedBites?.[v] === undefined && state.ultimate?.blessing !== v) {
       state.ultimate = { ...state.ultimate, delayedBites: { ...state.ultimate?.delayedBites, [v]: g.phase.n + 1 } };
+      outcomes.push({ kind: "specialOutcome", outcome: "biteDeferred", seat: v });
       return;
     }
     doKill(v, "Bị Sói cắn");

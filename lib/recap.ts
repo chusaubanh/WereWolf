@@ -8,6 +8,14 @@ const deathCauses = ["Bị Sói cắn", "Bị Phù thủy đầu độc", "Bị 
   "Vết cắn phát tác", "Hồn ma rời làng", "Ông lão qua đời", "Bị Ma cà rồng cắn", "Hy sinh thay người bị xử", "Kẻ thế tội bị loại do hòa phiếu"] as const;
 type DeathCause = typeof deathCauses[number] | "Điều chỉnh của quản trò" | "Chưa ghi nhận nguyên nhân";
 
+export type KnowledgeVerdict = { kind: "knowledgeVerdict"; holder?: { seat: number; role: RoleId } } & (
+  | { check: "beholder"; seerSeat: number | null }
+  | { check: "insomniac"; neighborAwake: boolean }
+  | { check: "mysticseer"; seat: number; observedRole: RoleId }
+  | { check: "auraseer"; seat: number; special: boolean }
+  | { check: "pi"; seat: number; hasWolf: boolean }
+);
+
 export type StoryFact =
   | { kind: "setup"; players: number }
   | { kind: "victory"; label: string }
@@ -15,10 +23,19 @@ export type StoryFact =
   | { kind: "ultimateAction"; role: RoleId; seats: number[] }
   | { kind: "ghostClue"; letter: string }
   | { kind: "nightOutcome"; outcome: NightOutcome; seat: number }
+  | { kind: "specialOutcome"; outcome: "blessed" | "biteDeferred"; seat: number }
+  | { kind: "investigation"; check: "seer" | "isSeer" | "fox" | "medium"; seat: number; matched: boolean;
+      holder?: { seat: number; role: RoleId } }
+  | KnowledgeVerdict
+  | { kind: "vampireScheduled"; seat: number }
+  | { kind: "vampireResolved"; seat: number; outcome: "died" | "noDeath" }
+  | { kind: "martyrSubstitution"; condemnedSeat: number; martyrSeat: number }
+  | { kind: "identityChange"; source: "nightResolution" | "nightStart" | "dayResolution" | "hunter" | "override"; seat: number;
+      roleBefore: RoleId; roleAfter: RoleId; factionBefore: GameFaction; factionAfter: GameFaction }
   | { kind: "lovers"; seats: [number, number] | null }
   | { kind: "bear"; growl: boolean }
   | { kind: "morning"; deaths: number }
-  | { kind: "vote"; seat: number | null; tally?: { votes: Record<string, number>; abstentions: number | null } }
+  | { kind: "vote"; seat: number | null; voteIndex?: 1 | 2; tally?: { votes: Record<string, number>; abstentions: number | null } }
   | { kind: "immune"; seat: number; role: "prince" | "idiot" }
   | { kind: "hunter"; seat: number | null }
   | { kind: "death"; seat: number; cause: DeathCause }
@@ -76,7 +93,7 @@ export interface FinishedGameSnapshot {
 
 export function deathFact(seat: number, cause: string): StoryFact {
   const code = deathCauses.find((candidate) => candidate === cause);
-  return { kind: "death", seat, cause: code ?? (cause.startsWith("Điều chỉnh:") ? "Điều chỉnh của quản trò" : "Chưa ghi nhận nguyên nhân") };
+  return { kind: "death", seat, cause: code ?? (cause === "Điều chỉnh của quản trò" || cause.startsWith("Điều chỉnh:") ? "Điều chỉnh của quản trò" : "Chưa ghi nhận nguyên nhân") };
 }
 
 export function recordStory(story: CommittedStory | undefined, phase: Phase, facts: StoryFact[], partial = false): CommittedStory {

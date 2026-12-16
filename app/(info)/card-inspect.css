@@ -57,7 +57,7 @@
     inset: 0; margin: auto; width: min(1000px, calc(100vw - 48px)); height: auto; max-height: min(88vh, 860px); max-height: min(88dvh, 860px);
     border: 1px solid var(--ci-line); border-radius: 10px; box-shadow: 0 18px 48px #000c;
   }
-  .ci-body { display: grid; grid-template-columns: minmax(0, 43%) minmax(0, 57%); gap: clamp(24px, 3vw, 40px); overflow: hidden; padding: 22px 28px 24px; }
+  .ci-body { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: clamp(24px, 3vw, 40px); overflow: hidden; padding: 22px 28px 24px; }
   .ci-card { align-self: start; position: sticky; top: 0; padding: 10px; border: 1px solid var(--ci-line); border-radius: 9px; background: #201c17; box-shadow: 0 12px 24px #0008, inset 0 0 0 1px #e7c6811a; transform: perspective(1000px) rotateX(0deg) rotateY(0deg); transition: transform 220ms ease, box-shadow 220ms ease; }
   .ci-card::before { content: ""; position: absolute; inset: 7px; pointer-events: none; border: 1px solid #e6c2765c; border-radius: 6px; }
   .ci-card:hover { transform: perspective(1000px) rotateX(.4deg) rotateY(-.7deg) translateY(-2px); box-shadow: 0 16px 30px #000a, inset 0 0 0 1px #e7c6812d; }
@@ -92,4 +92,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card-inspect[open], .card-inspect[open]::backdrop, .card-inspect[data-swap] .ci-card, .card-inspect[data-swap] .ci-info, .ci-card { animation: none; transition: none; }
+  .ci-card, .ci-card:hover { transform: none; }
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { chronicleStatistics, isPublishedChronicle } from "../lib/chronicle.ts";
 import { randomUUID } from "node:crypto";
 import { base as defaultBase, prepareDeck } from "./helpers.mjs";
 
@@ -62,6 +63,9 @@ const reviewed = await prepare(composition);
 const deals = await Promise.all([1, 2].map(() => send(hostToken, "deal", reviewed)));
 assert.deepEqual(deals.map(({ status }) => status).sort(), [200, 200]);
 assert.equal(deals.filter(({ data }) => data.idempotent).length, 1);
+assert.equal(deals[0].data.gameId, deals[1].data.gameId);
+assert.equal(deals[0].data.startedAt, deals[1].data.startedAt);
+assert.match(deals[0].data.gameId, /^[0-9a-f-]{36}$/);
 const host = (await read(hostToken)).data;
 assert.equal(host.room.gameNo, 1);
 assert.equal(host.gameRevision, 0);
@@ -196,6 +200,7 @@ assert.equal(beforeFinish.publicState.status, "playing");
 assert.equal(beforeFinish.finished, undefined);
 assert.equal(beforeFinish.finishReview, undefined);
 assert.equal((await hunterRoom.read(hunterRoom.hostToken)).data.finishReview.roster.length, 5);
+assert.equal((await hunterRoom.read(hunterRoom.hostToken)).data.finishReview.publication, "preview");
 assert.equal((await gm("manualStartNight", { gameRevision: 3 })).status, 400);
 assert.equal((await hunterRoom.send("", "manualPublishFinish", { gameNo: 1, gameRevision: 3, opId: "finish" })).status, 403);
 assert.equal((await gm("manualOverride", { gameRevision: 3, override: { kind: "note", reason: "SECRET HOST NOTE SAMPLE" } })).status, 200);
@@ -208,6 +213,9 @@ assert.equal(finish.status, 200);
 assert.equal(finish.data.publicState.status, "finished");
 assert.equal((await gm("manualPublishFinish", ending)).data.idempotent, true);
 const snapshot = finish.data.finished;
+assert.ok(isPublishedChronicle(snapshot));
+assert.deepEqual(finishRace[0].data.finished, finishRace[1].data.finished);
+assert.ok(snapshot.startedAt <= snapshot.publishedAt);
 assert.deepEqual(snapshot.winner.seats, [find("tanner")]);
 assert.equal(snapshot.roster.length, 5);
 assert.equal(snapshot.roster.filter((p) => p.status === "dead").length, 3);
@@ -241,7 +249,9 @@ assert.equal((await gm("reviewDeck", { deckRevision: rematchLobby.room.lobbyDeck
   rosterRevision: (await hunterRoom.read(hunterRoom.hostToken)).data.room.lobbyDeck.rosterRevision, acknowledgeWarnings: true })).status, 400);
 assert.equal((await hunterRoom.send(newPlayer, "seat", { gameNo: 1, seat: 5, name: "New player" })).status, 200);
 assert.equal((await hunterRoom.read(newPlayer)).data.finished, undefined);
-assert.equal((await gm("deal", await hunterRoom.prepare(rematchLobby.room.lastSettings.composition))).status, 200);
+const newDeal = await gm("deal", await hunterRoom.prepare(rematchLobby.room.lastSettings.composition));
+assert.equal(newDeal.status, 200);
+assert.notEqual(newDeal.data.gameId, snapshot.gameId);
 const secondGame = (await hunterRoom.read(hunterRoom.hostToken)).data;
 assert.equal(secondGame.room.gameNo, 2);
 assert.equal(secondGame.game.winner, null);
@@ -269,7 +279,79 @@ assert.equal(dawnWinner.finished, undefined);
 assert.equal((await nightWin.read(nightWin.hostToken)).data.finishReview.winner.faction, "wolf");
 const publishedNight = await nightGm("manualPublishFinish", { gameRevision: 1, opId: "finish-night" });
 assert.equal(publishedNight.status, 200, JSON.stringify(publishedNight.data));
+assert.ok(isPublishedChronicle(publishedNight.data.finished));
+assert.notEqual(publishedNight.data.finished.gameId, snapshot.gameId);
 assert.equal(publishedNight.data.finished.events.some(({ fact }) => fact.kind === "death" && fact.seat === victim), true);
+
+// Lifecycle evidence is written only with an accepted commit. Lycan's historical
+// Seer verdict differs from their faction, and a revived player may die twice.
+await testCommittedEvidence();
+
+async function testCommittedEvidence() {
+  const evidenceRoom = await fixture(6);
+  const evidenceHost = () => evidenceRoom.read(evidenceRoom.hostToken).then(({ data }) => data);
+  const evidenceSend = (action, fields) => evidenceRoom.send(evidenceRoom.hostToken, action, { gameNo: 1, ...fields });
+  for (let seat = 1; seat <= 6; seat++) {
+    assert.equal((await evidenceRoom.send(randomUUID(), "seat", { seat, name: `Fixture ${seat}` })).status, 200);
+  }
+  assert.equal((await evidenceSend("deal", await evidenceRoom.prepare({ wolf: 1, seer: 1, lycan: 1, troublemaker: 1, villager: 2 }))).status, 200);
+  const origin = await evidenceHost();
+  const findEvidenceSeat = (role) => Number(Object.keys(origin.room.roles).find((seat) => origin.room.roles[seat] === role));
+  const lycan = findEvidenceSeat("lycan"), ordinary = findEvidenceSeat("villager"), wolf = findEvidenceSeat("wolf");
+  const privateReason = "SYNTHETIC MODERATOR REASON";
+  for (const [gameRevision, kind] of ["kill", "revive", "kill"].entries()) {
+    const command = { gameRevision, opId: `override-${gameRevision}`, override: { kind, seat: ordinary, reason: privateReason } };
+    assert.equal((await evidenceSend("manualPreviewOverride", command)).status, 200);
+    const contender = gameRevision === 0 ? { ...command, opId: "competing-override" } : command;
+    const writes = await Promise.all([evidenceSend("manualOverride", command), evidenceSend("manualOverride", contender)]);
+    assert.deepEqual(writes.map(({ status }) => status).sort(), gameRevision === 0 ? [200, 409] : [200, 200]);
+    assert.equal(writes.filter(({ data }) => data.idempotent).length, gameRevision === 0 ? 0 : 1);
+  }
+  const seerStep = (await evidenceHost()).nightConsole.steps.find(({ id }) => id === "seer").instance;
+  let stalePreview;
+  for (const command of [{ kind: "record", targets: [wolf] }, { kind: "record", targets: [lycan], reason: privateReason }, { kind: "acknowledge" }]) {
+    const { manualDraft } = await evidenceHost();
+    const recorded = await evidenceSend("manualConsole", { gameRevision: 3, draftRevision: manualDraft.revision, opId: randomUUID(), command: { ...command, instance: seerStep } });
+    assert.equal(recorded.status, 200);
+    if (command.targets?.[0] === wolf) {
+      stalePreview = { gameRevision: 3, draftRevision: recorded.data.draft.revision, allowIncomplete: true };
+      assert.equal((await evidenceSend("manualPreviewNight", stalePreview)).status, 200);
+    }
+  }
+  assert.ok(stalePreview);
+  assert.equal((await evidenceSend("manualPublishNight", { ...stalePreview, opId: "stale-evidence-night" })).status, 409);
+  const troublemaker = (await evidenceHost()).nightConsole.steps.find(({ id }) => id === "troublemaker").instance;
+  for (const kind of ["record", "acknowledge"]) {
+    const { manualDraft } = await evidenceHost();
+    assert.equal((await evidenceSend("manualConsole", { gameRevision: 3, draftRevision: manualDraft.revision, opId: randomUUID(),
+      command: { kind, instance: troublemaker } })).status, 200);
+  }
+  const { manualDraft } = await evidenceHost();
+  const nightCommit = { gameRevision: 3, draftRevision: manualDraft.revision, allowIncomplete: true, opId: "evidence-night" };
+  assert.equal((await evidenceSend("manualPreviewNight", nightCommit)).status, 200);
+  assert.equal((await evidenceSend("manualPreviewNight", nightCommit)).status, 200);
+  assert.equal((await evidenceSend("manualPublishNight", nightCommit)).status, 200);
+  assert.equal((await evidenceSend("manualPublishNight", nightCommit)).data.idempotent, true);
+  for (const [index, target] of [null, wolf].entries()) {
+    const day = { gameRevision: 4 + index, draftRevision: 0 };
+    assert.equal((await evidenceSend("manualSaveDay", { ...day, decision: { kind: "direct", seat: target } })).status, 200);
+    day.draftRevision++;
+    const vote = (await evidenceSend("manualPreviewDay", day)).data.review;
+    assert.equal((await evidenceSend("manualPublishDay", { ...day, reference: vote.reference, opId: vote.reference })).status, 200);
+  }
+  const evidenceFinish = await evidenceSend("manualPublishFinish", { gameRevision: 6, opId: "evidence-finish" });
+  assert.equal(evidenceFinish.status, 200);
+  const chronicle = evidenceFinish.data.finished;
+  assert.ok(isPublishedChronicle(chronicle), JSON.stringify({ publication: chronicle.publication, events: chronicle.events }));
+  assert.deepEqual(chronicle.events.filter(({ fact }) => fact.kind === "investigation").map(({ fact }) => fact),
+    [{ kind: "investigation", check: "seer", seat: lycan, matched: true, holder: { seat: findEvidenceSeat("seer"), role: "seer" } }]);
+  assert.equal(chronicle.roster.find(({ seat }) => seat === lycan).finalFactionId, "village");
+  assert.deepEqual(chronicle.events.filter(({ fact }) => fact.seat === ordinary).map(({ fact }) => fact.kind), ["death", "revive", "death"]);
+  assert.equal(chronicleStatistics(chronicle).deaths.count, 3);
+  assert.equal(chronicle.stats.eliminated, 2);
+  assert.deepEqual(chronicle.events.filter(({ fact }) => fact.kind === "vote").map(({ phase, fact }) => [phase.n, fact.voteIndex]), [[1, 1], [1, 2]]);
+  assert.ok(!JSON.stringify(chronicle).includes(privateReason));
+}
 
 const deckRoom = await fixture(5);
 const hostDeck = (action, fields = {}) => deckRoom.send(deckRoom.hostToken, action, { gameNo: 0, ...fields });

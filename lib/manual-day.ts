@@ -114,6 +114,7 @@ export function reviewDayAction(
   return {
     game: next,
     publicState: result.publicState,
+    facts: result.facts ?? [],
     review: {
       seat,
       deaths,

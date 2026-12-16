@@ -1,6 +1,7 @@
 import { canSecondWolfBite, effectiveRole, foxSmells, gameFaction, hasRolePower, isAlive, isWolfSeat, nightHolders, seerSeesWolf, wolfBiteBlocked, type GameState, type Roles } from "./game.ts";
-import { activeNightSteps, describeStepAction, isStepAvailable, recordManualAction, ultimateNightResult, type ManualNightDraft, type ManualRecordInput } from "./manual.ts";
+import { activeNightSteps, describeStepAction, isStepAvailable, recordManualAction, ultimateNightFeedback, type ManualNightDraft, type ManualRecordInput } from "./manual.ts";
 import { NIGHT_STEPS, ROLES, type GameFaction, type NightStep, type RoleId } from "./roles.ts";
+import type { KnowledgeVerdict, StoryFact } from "./recap.ts";
 
 type AbilityId = "action" | "save" | "poison" | "curse";
 type Decision = "recorded" | "declined" | "pending" | "not-applicable" | "needs-review";
@@ -13,6 +14,8 @@ export type ConsoleCommand = {
   reason?: string;
 };
 export type ConsoleFeedback = { message: string; targets: number[]; timing: "immediate" | "deferred"; recordedAtRevision: number;
+  investigation?: Extract<StoryFact, { kind: "investigation" }>;
+  knowledge?: KnowledgeVerdict;
   actual?: { role: RoleId; faction: GameFaction } };
 export interface ConsoleDraftState {
   cursor?: string;
@@ -69,19 +72,30 @@ function engineInput(draft: ManualNightDraft, step: NightStep, ability: AbilityI
   return { stepId: step.id, mode, target: targets[0], target2: targets[1], curse: ability === "curse", ...(text !== undefined && { note: text }) };
 }
 
-function verdict(game: GameState, roles: Roles, draft: ManualNightDraft, step: NightStep, targets: number[]): ConsoleFeedback {
+function verdict(game: GameState, roles: Roles, draft: ManualNightDraft, step: NightStep, targets: number[],
+  holder?: NonNullable<ConsoleFeedback["investigation"]>["holder"]): ConsoleFeedback {
   const seat = targets[0];
   let message: string | RoleId | number | null = null;
-  if (step.action === "seer") message = seerSeesWolf(game, roles, seat) ? "👍 Ra hiệu: LÀ SÓI" : "👎 Ra hiệu: KHÔNG PHẢI SÓI";
-  if (step.action === "isSeer") message = nightHolders(game, roles, NIGHT_STEPS.find(({ id }) => id === "seer")!).some((s) => s === seat && isAlive(game, s))
-    ? "👍 Ra hiệu: LÀ TIÊN TRI" : "👎 Ra hiệu: Không phải Tiên tri";
-  if (step.action === "fox") message = foxSmells(game, roles, seat) ? "👍 Ra hiệu: CÓ SÓI trong 3 người" : "👎 Ra hiệu: KHÔNG có Sói (Cáo mất năng lực)";
-  if (step.action === "medium") message = isWolfSeat(game, roles, seat) ? "👍 Ra hiệu: Linh hồn LÀ SÓI" : "👎 Ra hiệu: Linh hồn KHÔNG PHẢI SÓI";
-  if (step.action === "ultimateConfirm" || step.action === "ultimateTarget") message = ultimateNightResult(game, roles, draft, step.id);
+  let investigation: ConsoleFeedback["investigation"];
+  let knowledge: KnowledgeVerdict | undefined;
+  const check = (kind: NonNullable<ConsoleFeedback["investigation"]>["check"], matched: boolean, yes: string, no: string) => {
+    investigation = { kind: "investigation", check: kind, seat, matched, ...(holder && { holder }) };
+    message = matched ? yes : no;
+  };
+  if (step.action === "seer") check("seer", seerSeesWolf(game, roles, seat), "👍 Ra hiệu: LÀ SÓI", "👎 Ra hiệu: KHÔNG PHẢI SÓI");
+  if (step.action === "isSeer") check("isSeer", nightHolders(game, roles, NIGHT_STEPS.find(({ id }) => id === "seer")!).some((s) => s === seat && isAlive(game, s)),
+    "👍 Ra hiệu: LÀ TIÊN TRI", "👎 Ra hiệu: Không phải Tiên tri");
+  if (step.action === "fox") check("fox", foxSmells(game, roles, seat), "👍 Ra hiệu: CÓ SÓI trong 3 người", "👎 Ra hiệu: KHÔNG có Sói (Cáo mất năng lực)");
+  if (step.action === "medium") check("medium", isWolfSeat(game, roles, seat), "👍 Ra hiệu: Linh hồn LÀ SÓI", "👎 Ra hiệu: Linh hồn KHÔNG PHẢI SÓI");
+  if (step.action === "ultimateConfirm" || step.action === "ultimateTarget") {
+    ({ message, knowledge } = ultimateNightFeedback(game, roles, draft, step.id));
+  }
   if (step.id === "cupid") message = "Ra hiệu để hai người được ghép nhận mặt nhau.";
   const result = typeof message === "number" ? `Ghế ${message}` : message && Object.hasOwn(ROLES, message) ? ROLES[message as RoleId].name : message;
   const actualRole = result && seat !== undefined ? effectiveRole(game, roles, seat) : null;
   return { message: result ?? "Đã ghi nhận. Hiệu lực được xác định khi xem trước.", targets, timing: result ? "immediate" : "deferred", recordedAtRevision: draft.revision,
+    ...(investigation && { investigation }),
+    ...(knowledge && { knowledge: { ...knowledge, ...(holder && { holder }) } }),
     ...(actualRole && { actual: { role: actualRole, faction: gameFaction(game, roles, seat) } }) };
 }
 
@@ -167,7 +181,9 @@ export function applyConsoleCommand(game: GameState, roles: Roles, draft: Manual
       next.corrections = [...state.corrections, { instance: current.instance, reason: command.reason!.trim(), previous: current.feedback, revision: result.revision }];
     }
     next.reviewNeeded = next.reviewNeeded.filter((instance) => instance !== current.instance);
-    if (command.kind === "record") next.feedback[current.instance] = verdict(game, roles, result, step, ability?.id === "save" ? [draft.tonight.wolf!] : targets);
+    if (command.kind === "record") next.feedback[current.instance] = verdict(game, roles, result, step,
+      ability?.id === "save" ? [draft.tonight.wolf!] : targets,
+      current.holders.length === 1 ? { seat: current.holders[0], role: current.role } : undefined);
     else delete next.feedback[current.instance];
     if (step.id === "wolf" && draft.tonight.save && result.tonight.wolf !== draft.tonight.wolf) {
       const witch = `${draft.gameNo}:night:${draft.night}:witch`;
