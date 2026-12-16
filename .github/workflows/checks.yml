@@ -60,6 +60,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Managed Worker (local wrangler, throwaway secret) and API suites
         env:
           WEREWOLF_TEST_URL: http://127.0.0.1:3000
