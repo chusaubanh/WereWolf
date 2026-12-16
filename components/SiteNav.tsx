@@ -70,6 +70,7 @@ export function SiteFooter() {
       <BrandLink title="WereWolf" />
       <nav aria-label={t("Điều hướng cuối trang")}>
         {siteLinks.map(([href, label]) => <Link key={href} href={href}>{t(label)}</Link>)}
+        <Link href="/archive" prefetch={false}>{t("Thư viện ván đã lưu")}</Link>
       </nav>
     </footer>
   );

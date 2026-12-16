@@ -1,5 +1,6 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
 import { useState } from "react";
 import { useTranslate } from "@/components/Language";
 import { ConsoleTargets } from "@/components/NightConsole";
@@ -116,7 +117,7 @@ function DayForm({ game, roles, name, seatName, draft, gameRevision, busy, save,
           )) : <li>{t("Không có người tử vong.")}</li>}
           {activeReview.revealed.map((n) => <li key={n}>{name(n)} · {t(ROLES[roles[String(n)]].name)} · {t(roles[String(n)] === "idiot" ? "Lật bài, sống và mất quyền bỏ phiếu." : "Lật bài và vẫn sống.")}</li>)}
           {activeReview.pendingHunter && <li>{t("Còn lượt Thợ săn. Kết quả thắng sẽ được xác định sau lượt này.")}</li>}
-          {activeReview.winner && <li>{t("Dự kiến thắng")}: {t(activeReview.winner)}</li>}
+          {activeReview.winner && <li>{t("Dự kiến thắng")}: {winnerText(t(activeReview.winner))}</li>}
         </ul>
         <div className="manual-day-actions manual-day-primary-actions">
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setReview(null)}>{t("Quay lại chỉnh sửa")}</button>

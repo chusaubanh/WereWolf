@@ -1,4 +1,5 @@
 "use client";
+import { winnerText } from "@/lib/translate";
 import { useState } from "react";
 import { BookOpen, Eye, Moon, RotateCcw, ScrollText, ShieldAlert, Sun, Users } from "lucide-react";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -163,7 +164,7 @@ export function ManualHost({
         <Tabs.Content value="play" className="stack">
           {game.winner && !game.pendingHunter ? (
             <div className="card stack">
-              <h1 className="phase">{t(game.winner)}</h1>
+              <h1 className="phase">{winnerText(t(game.winner))}</h1>
               <p className="muted small" role="status">{t("Đang tải tổng kết ván…")}</p>
             </div>
           ) : game.pendingHunter ? (
@@ -225,7 +226,7 @@ export function ManualHost({
                 )}
 
                 {activePreview.winner && (
-                  <div className="warn">{t("🏆 Đạt điều kiện thắng:")} {t(activePreview.winner)}</div>
+                  <div className="warn">{t("🏆 Đạt điều kiện thắng:")} {winnerText(t(activePreview.winner))}</div>
                 )}
 
                 <section className="gm-feedback">
@@ -357,7 +358,7 @@ export function ManualHost({
               {!!reviewedOverride.deaths.length && <p>{t("Dự kiến tử vong")}: {reviewedOverride.deaths.map(nm).join(" · ")}</p>}
               {!!reviewedOverride.revived.length && <p>{t("Hồi sinh người chơi")}: {reviewedOverride.revived.map(nm).join(" · ")}</p>}
               {!!reviewedOverride.pendingHunter.length && <p>{t("Thợ săn trả thù")}: {reviewedOverride.pendingHunter.map(nm).join(" · ")}</p>}
-              {reviewedOverride.winner && <p>{t(reviewedOverride.winner)}</p>}
+              {reviewedOverride.winner && <p>{winnerText(t(reviewedOverride.winner))}</p>}
               <p>{t("Lý do điều chỉnh")}: {ovReason}</p>
             </section>}
             <button

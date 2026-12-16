@@ -535,7 +535,9 @@ try {
     assert.equal(await dialog(p).evaluate((el) => el.dataset.swap ?? ""), "", "first open: no swap animation");
     await p.keyboard.press("ArrowRight");
     await p.waitForURL(`${base}/roles/guard`);
-    const name = await dialog(p).locator(".ci-info").evaluate((el) => getComputedStyle(el).animationName);
+    // The URL can change before React replaces the keyed role details.
+    const info = p.locator('dialog[open][data-swap="next"] .ci-info:has(#ci-title:text-is("Bảo vệ"))');
+    const name = await info.evaluate((el) => getComputedStyle(el).animationName);
     await p.close();
     return name;
   };

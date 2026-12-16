@@ -125,6 +125,17 @@ try {
       }
       if (width === 844) {
         assert.equal(await dialog.locator(".recap-hand img").count(), 12);
+        const bounds = await dialog.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return [...el.querySelectorAll("[data-epilogue-seat]")].slice(0,3).map(card => {
+            const rect = card.getBoundingClientRect();
+            return { top: rect.top - box.top, bottom: box.bottom - rect.bottom };
+          });
+        });
+        assert.equal(bounds.length,3);
+        assert.ok(bounds.every(card => card.top >= 0 && card.bottom >= 0));
+        console.log("Double Face 844x390 clearance", JSON.stringify(bounds));
+        if (output) await page.screenshot({ path: output + "/landscape-844x390.png" });
         const roleUrls = await dialog.locator("[data-epilogue-seat='1'] img").evaluateAll((images) =>
           images.map((image) => new URL(image.src).searchParams.get("url") ?? new URL(image.src).pathname));
         assert.deepEqual(roleUrls, snapshot.roster[0].hand.map((id) => `/roles/${id}.webp`));

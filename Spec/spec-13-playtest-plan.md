@@ -31,3 +31,8 @@ Ba ca này vẫn **NOT RUN** trên thiết bị và công nghệ hỗ trợ th�
 | Screen reader thật | Duyệt dạng danh sách bằng VoiceOver, TalkBack và NVDA. Thử điều khiển sự kiện và mở link từ Story khi tên bị ẩn. | Thứ tự focus, số thông báo giữa hai bước, tên ghế đọc được và focus trả về sau khi đóng Replay. |
 
 Các ca SPEC-14C này vẫn **NOT RUN** trên thiết bị và công nghệ hỗ trợ thật.
+
+## SPEC-14D — Local Archive
+
+- NOT RUN trên thiết bị thật: Safari/iOS, Android Chrome, hồ sơ riêng tư, thiết bị dùng chung và trình đọc màn hình VoiceOver/TalkBack/NVDA.
+- Kiểm luồng lưu/xem lại sau rematch và reload, thao tác file JSON giữa hai hồ sơ, hạn mức thật, xử lý upgrade khi tab cũ vẫn mở, xóa dữ liệu site và khởi động lạnh khi mất mạng.

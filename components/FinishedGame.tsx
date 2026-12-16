@@ -1,5 +1,6 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -8,23 +9,25 @@ import { useTranslate } from "@/components/Language";
 import { FACTION_LABEL, roleArt, ROLES } from "@/lib/roles";
 import type { FinishedGameSnapshot } from "@/lib/recap";
 import { describeStoryFact } from "@/lib/epilogue-story";
+import type { EpilogueContext } from "./chronicle/Epilogue";
 import { epiloguePublication } from "@/lib/epilogue";
 
 const Epilogue = dynamic(() => import("./chronicle/Epilogue"));
 
-export function FinishedGame({ snapshot, preview = false, children, onReturn, archived = false }: {
+export function FinishedGame({ snapshot, preview = false, children, onReturn, archived = false, local }: {
   snapshot: FinishedGameSnapshot;
   preview?: boolean;
   children?: ReactNode;
   onReturn?: () => void;
   archived?: boolean;
+  local?: Extract<EpilogueContext, { kind: "local" }>;
 }) {
   const t = useTranslate();
   if (preview) return <Recap snapshot={snapshot} preview>{children}</Recap>;
   const publication = epiloguePublication(snapshot);
   if (publication?.kind === "published") {
     return <Epilogue key={`${publication.snapshot.gameId}:${publication.snapshot.publicRevision}`}
-      snapshot={publication.snapshot} onReturn={onReturn} archived={archived}>{children}</Epilogue>;
+      snapshot={publication.snapshot} context={local ?? (archived ? { kind: "pinned", onReturn } : { kind: "live" })}>{children}</Epilogue>;
   }
   if (publication?.kind === "legacy") return <Recap snapshot={publication.snapshot}>{children}</Recap>;
   return <section className="card stack" role="alert">
@@ -61,7 +64,7 @@ function Recap({ snapshot, preview = false, children }: {
     <section className="epilogue stack">
       <header className="card epilogue-banner stack" data-faction={winner.faction ?? "neutral"}>
         <p className="epilogue-label"><Trophy size={17} aria-hidden="true" /> {t(preview ? "Xem trước kết quả cuối ván" : "Ván chơi kết thúc")}</p>
-        <h1>{t(winner.label)}</h1>
+        <h1>{winnerText(t(winner.label))}</h1>
         {snapshot.ruleset && <p>{t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
         {preview && winner.reason && <p>{t(winner.reason)}</p>}
         {winner.seats.length > 0 && <p className="epilogue-winners">{names(winner.seats)}</p>}
@@ -71,6 +74,7 @@ function Recap({ snapshot, preview = false, children }: {
       </header>
       {!preview && <p className="warn">{t("Một phần diễn biến chưa được ghi nhận.")}</p>}
       {!preview && <p className="small muted">{t("Kết quả cũ chưa có dữ liệu phát lại.")}</p>}
+      {!preview && <p className="small muted">{t("Kết quả cũ chưa thể lưu vào thư viện.")}</p>}
       <Tabs.Root value={tab} onValueChange={setTab} className="stack">
         <Tabs.List className="chips epilogue-tabs" aria-label={t("Tổng kết ván")}>
           <Tabs.Trigger className={`chip ${tab === "cards" ? "on" : ""}`} value="cards">{t("Lá bài")}</Tabs.Trigger>

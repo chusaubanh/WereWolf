@@ -19,7 +19,9 @@
   <a href="https://were-wolf-oo.vercel.app/support">Support the maker</a>
 </p>
 
-![WereWolf home page under a blood moon](screenshots/en/01-landing-desktop.png)
+| Night falls | Hold to reveal | Victory poster |
+| :---: | :---: | :---: |
+| ![Night falls](screenshots/mobile/en/01-landing.png) | ![Hold to reveal](screenshots/mobile/en/06b-player-role-revealed.png) | ![Victory poster](screenshots/mobile/en/23-studio.png) |
 
 ## Werewolf around the table
 
@@ -29,53 +31,81 @@ WereWolf is built for in-person games with 3–20 players and a host. Players jo
 - **Manual play.** The host calls each role and records night actions. The table votes in person during the day. The host records the decision or tally and previews the result in private before publishing who was eliminated.
 - **Reveal and rematch.** When the host publishes the end of a Manual game, seated players see every role and the recorded story. Playing again keeps the room, seats, and deck settings, then takes the table back to the lobby.
 
-## Screenshots
+## WereWolf Chronicles
 
-The screenshots show sample games with the interface set to English.
+Once the host publishes the result, open the **Epilogue** together, turn over the cards and step through recorded events in **Replay**. Gaps in the record stay unknown.
 
-[Deck Collection](screenshots/en/spec-08/01-deck-collection-desktop.png) · [Character Selection](screenshots/en/spec-08/04-character-selection-desktop.png) · [Double Face God View](screenshots/en/spec-08/06-double-face-god-view-desktop.png) · [Double Face Mortal View](screenshots/en/spec-08/07-double-face-mortal-view-mobile.png) · [Double Face recap](screenshots/en/spec-08/08-double-face-recap-mobile.png)
+- **Archive** saves games you choose in this browser on this device. Roster names are removed by default, but titles and notes may still contain names. Export a JSON backup before clearing browser data.
+- **Poster Studio** turns the verdict, cast or a recorded highlight into a square or 9:16 PNG. Download it or share directly on supported devices. Names are hidden by default. Posters from imported games carry an unverified label.
 
-[Mobile home](screenshots/en/02-landing-mobile.png) · [Room entry](screenshots/en/03-play-entry-desktop.png) · [Face-down role card](screenshots/en/06a-player-role-hidden-mobile.png)
+## Mobile screenshots
 
-### Host controls
+Captured in Chromium at a simulated phone size of 390 × 844 using local sample games. Room codes and QR codes are examples only. Select an image to enlarge it.
 
-| Invite players and choose a deck | Review the deck before dealing |
+| Verdict | Role cards | Story |
+| :---: | :---: | :---: |
+| ![Verdict](screenshots/mobile/en/14-verdict.png) | ![Role cards](screenshots/mobile/en/12-player-recap.png) | ![Story](screenshots/mobile/en/13-player-story.png) |
+
+<details>
+<summary>Replay, archive and posters</summary>
+
+| Replay | Local archive |
 | :---: | :---: |
-| ![Host lobby with a QR code, seats, and the current deck](screenshots/en/04-host-lobby-desktop.png) | ![Deck review showing the chosen roles and play mode](screenshots/en/10-deck-review-desktop.png) |
+| ![Replay](screenshots/mobile/en/22-replay.png) | ![Local archive](screenshots/mobile/en/25-archive.png) |
 
-| Record night actions | Review a daytime vote |
+| Cast poster | Legend poster |
 | :---: | :---: |
-| ![Manual host controls for the first night](screenshots/en/07-host-night-phase-desktop.png) | ![Private preview of the daytime vote result](screenshots/en/11-host-day-review-desktop.png) |
+| ![Cast poster](screenshots/mobile/en/24-cast.png) | ![Legend poster](screenshots/mobile/en/29-legend.png) |
 
-### Player view
+</details>
 
-| Wait for the deal | Hold to reveal your role |
+<details>
+<summary>Players · Joining and receiving a role</summary>
+
+| Create or join | Pick a seat | Hidden role |
+| :---: | :---: | :---: |
+| ![Create or join](screenshots/mobile/en/03-play-entry.png) | ![Pick a seat](screenshots/mobile/en/05-player-seat.png) | ![Hidden role](screenshots/mobile/en/06a-player-role-hidden.png) |
+
+</details>
+
+<details>
+<summary>Host · From the deal to the vote</summary>
+
+| Lobby and QR code | Choose roles | Review the deck |
+| :---: | :---: | :---: |
+| ![Lobby and QR code](screenshots/mobile/en/04-host-lobby.png) | ![Choose roles](screenshots/mobile/en/21-selection.png) | ![Review the deck](screenshots/mobile/en/10-deck-review.png) |
+
+| Night actions | Private day preview |
 | :---: | :---: |
-| ![Player lobby on a phone](screenshots/en/05-player-seat-mobile.png) | ![Werewolf card revealed while held](screenshots/en/06b-player-role-revealed-mobile.png) |
+| ![Night actions](screenshots/mobile/en/07-host-night-phase.png) | ![Private day preview](screenshots/mobile/en/11-host-day-review.png) |
 
-| Reveal every role | Read the story |
+</details>
+
+<details>
+<summary>Double Face</summary>
+
+| Host view of both cards | Secret faction | Double Face reveal |
+| :---: | :---: | :---: |
+| ![Host view of both cards](screenshots/mobile/en/26-double-host.png) | ![Secret faction](screenshots/mobile/en/27-double-player.png) | ![Double Face reveal](screenshots/mobile/en/28-double-recap.png) |
+
+</details>
+
+<details>
+<summary>Roles, rules and home page</summary>
+
+| Role library | How to play | The Witch |
+| :---: | :---: | :---: |
+| ![Role library](screenshots/mobile/en/08-features-roles.png) | ![How to play](screenshots/mobile/en/09-how-to-play.png) | ![The Witch](screenshots/mobile/en/18-role-detail.png) |
+
+| Decks | Classic deck | Draw a card |
+| :---: | :---: | :---: |
+| ![Decks](screenshots/mobile/en/16-decks.png) | ![Classic deck](screenshots/mobile/en/17-deck-detail.png) | ![Draw a card](screenshots/mobile/en/20-home-draw.png) |
+
+| Daytime home page | About WereWolf |
 | :---: | :---: |
-| ![All role cards revealed after a Manual game ends](screenshots/en/12-player-recap-mobile.png) | ![The recorded night and daytime events on a phone](screenshots/en/13-player-story-mobile.png) |
+| ![Daytime home page](screenshots/mobile/en/15-home-day.png) | ![About WereWolf](screenshots/mobile/en/19-about.png) |
 
-### Role library and guide
-
-| Browse the role cards | Learn the flow for hosts and players |
-| :---: | :---: |
-| ![Searchable role card library](screenshots/en/08-features-roles-desktop.png) | ![How-to-play guide](screenshots/en/09-how-to-play-desktop.png) |
-
-### The website
-
-| Home page by day | Draw a card on your phone |
-| :---: | :---: |
-| ![Home page in daylight with the deck and an invitation to play](screenshots/en/15-home-day-desktop.png) | ![Drawing a fate card on a phone](screenshots/en/20-home-mobile-draw.png) |
-
-| Choose a deck | Inside one deck |
-| :---: | :---: |
-| ![Deck collection](screenshots/en/16-decks-desktop.png) | ![Classic deck detail](screenshots/en/17-deck-detail-desktop.png) |
-
-| Meet a role | About the game |
-| :---: | :---: |
-| ![Witch role detail page](screenshots/en/18-role-detail-desktop.png) | ![About WereWolf](screenshots/en/19-about-desktop.png) |
+</details>
 
 ## Start a game
 

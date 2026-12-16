@@ -1,9 +1,12 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
+import Link from "next/link";
+import { archiveNameNotice } from "./archive/messages";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Heart, Maximize, Monitor, Moon, PawPrint, ScrollText, Trophy, Wheat, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Heart, ImagePlus, Maximize, Monitor, Moon, PawPrint, ScrollText, Trophy, Wheat, X } from "lucide-react";
 import { useLanguage, useTranslate } from "@/components/Language";
 import { RoleArt } from "@/components/RoleArt";
 import { epilogueModel, formatEpilogueDuration, type Chapter, type Highlight } from "@/lib/epilogue";
@@ -13,6 +16,8 @@ import type { FinishedPlayer } from "@/lib/recap";
 import { FACTION_LABEL, ROLES } from "@/lib/roles";
 import styles from "./epilogue.module.css";
 
+const ArchiveSave = dynamic(() => import("./archive/ArchiveSave"));
+const PosterStudio = dynamic(() => import("./share/PosterStudio"));
 const Replay = dynamic(() => import("./Replay"));
 const pages = [
   { id: "verdict", nav: "Kết quả" },
@@ -34,15 +39,23 @@ const highlightTitle: Record<Highlight["kind"], string> = {
 };
 const PAGE_SIZE = 6;
 
-export default function Epilogue({ snapshot, archived, onReturn, children }: {
-  snapshot: PublishedChronicleV1; archived: boolean; onReturn?: () => void; children?: ReactNode;
+export type EpilogueContext =
+  | { kind: "live" }
+  | { kind: "pinned"; onReturn?: () => void }
+  | { kind: "local"; imported: boolean; initialReplay?: boolean; onReturn: () => void };
+
+export default function Epilogue({ snapshot, context, children }: {
+  snapshot: PublishedChronicleV1; context: EpilogueContext; children?: ReactNode;
 }) {
   const t = useTranslate();
   const language = useLanguage();
   const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
-  const winnerTitle = t(snapshot.winner.label).replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200D\uFE0F]*\s+/u, "").normalize("NFC");
+  const winnerTitle = winnerText(t(snapshot.winner.label));
   const VerdictIcon = verdictIcons[snapshot.winner.faction ?? "neutral"];
-  const [active, setActive] = useState<Page>("verdict");
+  const local = context.kind === "local";
+  const imported = local && context.imported;
+  const pagesForViewer = local ? presentationPages : pages;
+  const [active, setActive] = useState<Page>(local && context.initialReplay ? "replay" : "verdict");
   const [page, setPage] = useState(0);
   const [first, setFirst] = useState(0);
   const [openChapter, setOpenChapter] = useState<string | null>(null);
@@ -59,6 +72,8 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   const [revealAnnouncement, setRevealAnnouncement] = useState("");
   const [fullscreenMessage, setFullscreenMessage] = useState("");
   const shared = useRef<HTMLDialogElement>(null);
+  const [studio, setStudio] = useState(false);
+  const studioButton = useRef<HTMLButtonElement>(null);
   const presentationButton = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLDialogElement>(null);
   const detailButton = useRef<HTMLElement>(null);
@@ -140,7 +155,7 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   function replayView(presentation: boolean) {
     const origin = presentation ? sharedReplayOrigin : replayOrigin;
     return <Replay snapshot={snapshot} anchor={origin?.eventId} shared={presentation} showNames={showNames}
-      suspended={!presentation && presenting} onBack={() => goTo(origin?.page ?? (presentation ? "cards" : "verdict"), presentation, origin?.trigger)} />;
+      suspended={!presentation && (presenting || studio)} onBack={() => goTo(origin?.page ?? (presentation ? "cards" : "verdict"), presentation, origin?.trigger)} />;
   }
 
   function pager(index: number, count: number, change: (value: number) => void) {
@@ -233,8 +248,9 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
       </ul>
       {!presentation && <div className={styles.controls}>
         <button type="button" className="btn primary" onClick={() => goTo("cards")}><Eye size={17} />{t("Hé lộ thân phận")}</button>
-        <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Tóm tắt và ván mới")}</button>
-        {children}
+        {!local && <button type="button" className="btn ghost" onClick={() => goTo("next")}>{t("Tóm tắt và ván mới")}</button>}
+        {local ? <Link className="btn ghost" href="/play">{t("Chơi ván mới")}</Link> : <ArchiveSave snapshot={snapshot} />}
+        {local ? null : children}
       </div>}
     </header>;
   }
@@ -291,8 +307,12 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
   }
 
   return <section className={`epilogue ${styles.shell}`} ref={shell}>
-    {archived && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
-      <button type="button" className="btn" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+    {context.kind === "pinned" && <div className={styles.notice} role="status">{t("Phòng đã chuyển sang ván mới.")}
+      <button type="button" className="btn" onClick={context.onReturn}>{t("Về ván hiện tại")}</button>
+    </div>}
+    {local && <div className={styles.notice}>
+      <span>{t(imported ? "Nhập từ file · Chưa xác minh" : "Bản lưu trên thiết bị")}</span>
+      <button type="button" className="btn ghost" onClick={context.onReturn}>{t("Về thư viện")}</button>
     </div>}
     <Tabs.Root value={active} onValueChange={(value) => {
       if (value === "replay") setReplayOrigin(undefined);
@@ -300,8 +320,11 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
     }}>
       <div className={styles.top}>
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
-          {pages.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
+          {pagesForViewer.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
         </Tabs.List>
+        <button type="button" className="btn ghost" ref={studioButton} onClick={() => setStudio(true)}>
+          <ImagePlus size={17}/>{language === "en" ? "Create a keepsake" : "Tạo ảnh kỷ niệm"}
+        </button>
         <button type="button" className="btn ghost" ref={presentationButton} onClick={beginPresentation}><Monitor size={17} />{t("Trình chiếu")}</button>
       </div>
       <Tabs.Content value="verdict">{active === "verdict" && verdict()}</Tabs.Content>
@@ -318,19 +341,28 @@ export default function Epilogue({ snapshot, archived, onReturn, children }: {
           <button className="btn ghost" type="button" onClick={() => goTo("cards")}><Eye size={17} />{t("Lá bài")}</button>
           <button className="btn ghost" type="button" onClick={() => goTo("story")}><BookOpen size={17} />{t("Diễn biến")}</button>
           <button className="btn ghost" type="button" onClick={() => goTo("highlights")}>{t("Khoảnh khắc")}</button>
-          {children ?? (archived ? <button className="btn" type="button" onClick={onReturn}>{t("Về ván hiện tại")}</button>
+          {children ?? (context.kind === "pinned" ? <button className="btn" type="button" onClick={context.onReturn}>{t("Về ván hiện tại")}</button>
             : <p>{t("Chờ quản trò bắt đầu ván mới.")}</p>)}
         </div>
       </>}</Tabs.Content>
     </Tabs.Root>
 
+    {studio && <PosterStudio snapshot={snapshot} imported={imported} pinned={context.kind === "pinned"}
+      close={() => { setStudio(false); studioButton.current?.focus(); }} />}
     <dialog ref={shared} className={styles.presentation} aria-label={t("Trình chiếu hồi kết")} onKeyDown={presentationKeys}
       onClose={() => {
         if (document.fullscreenElement === shared.current) void document.exitFullscreen().catch(() => {});
         setPresenting(false);
         presentationButton.current?.focus();
       }}>
-      {presenting && <><div className={styles.presentationTop}>
+      {presenting && <>
+      {imported && <p className={styles.notice}>{t("Nhập từ file · Chưa xác minh")}</p>}
+      <div className={styles.presentationTop}>
+      <details className={styles.presentationPrivacy}>
+        <summary>{t("Quyền riêng tư khi trình chiếu")}</summary>
+        <p>{t(archiveNameNotice)}</p>
+      </details>
+
         <p className={styles.brand}>WereWolf Chronicles — The Epilogue</p>
         <div className={styles.controls}>
           <button type="button" className="btn ghost" aria-pressed={showNames} onClick={() => setShowNames(!showNames)}>{t(showNames ? "Ẩn tên người chơi" : "Hiện tên người chơi")}</button>

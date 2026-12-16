@@ -1,0 +1,89 @@
+.shell { --edge: #806653; --gold: #efbd88; color: #fff4e7; min-width: 0; overflow-wrap: anywhere; margin: 1rem auto 4rem; max-width: 78rem; }
+.hero { display: grid; gap: .45rem; padding: clamp(1rem, 5vw, 4rem); border: 1px solid var(--edge); background: linear-gradient(90deg, #181310 5%, #181310aa), url("/site/village-night.webp") center 53% / cover; outline: 1px solid #efbd8855; outline-offset: -7px; }
+.hero h1 { margin: 0; font: 700 clamp(2rem, 5vw, 4.2rem)/1.13 Georgia, serif; text-wrap: balance; }
+.hero h1:lang(vi) { font-family: "Manrope Variable", system-ui, sans-serif; }
+.hero p { max-width: 65ch; margin: 0; }
+.hero .actions { justify-content: space-between; margin-bottom: .65rem; }
+.kicker { color: var(--gold); font-size: .82em; letter-spacing: .08em; text-transform: uppercase; }
+.shelf, .viewer { padding-block: 1.2rem; }
+.heading, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.heading { justify-content: space-between; }
+.heading :is(h2, h3) { margin: 0; overflow-wrap: anywhere; }
+.shell :is(button, select, input[type="search"]), .dialog .btn { min-height: 44px; min-width: 44px; max-width: 100%; }
+.shell :global(.btn), .dialog :global(.btn) { white-space: normal; overflow-wrap: anywhere; }
+.actions svg { flex: none; }
+.filters { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: .65rem; margin: 1rem 0; }
+.filters label { min-width: 0; }
+.filters input { width: 100%; border: 1px solid var(--edge); border-radius: .38rem; background: #191411; color: inherit; padding: .4rem; }
+.cards { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 0; }
+.card, .empty { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: start; gap: .55rem; padding: 1rem; background: #221a16; border: 1px solid var(--edge); border-top: 3px solid var(--gold); }
+.card[data-faction="wolf"] { border-top-color: #bf786b; }
+.card[data-faction="cupid"], .card[data-faction="solo"], .card[data-faction="vampire"] { border-top-color: #ba9ba9; }
+.card p, .empty p { margin: 0; }
+.empty { justify-items: start; margin-block: 1rem; }
+.note { color: #dbc6b3; overflow-wrap: anywhere; }
+.deleteBar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem; border-top: 1px solid var(--edge); margin-top: 1.3rem; padding-top: .8rem; }
+.dialog { width: min(94vw, 35rem); max-height: 90dvh; padding: 1.25rem; background: #211914; color: #fff4e7; border: 1px solid #806653; border-radius: .3rem; }
+.dialog::backdrop { background: #0b0908dd; }
+.dialog h2 { margin: 0; }
+.dialog .actions { justify-content: end; }
+.check { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; }
+.check input { width: 1.2rem; height: 1.2rem; flex: none; accent-color: #efbd88; }
+.importList { list-style: none; max-height: 28dvh; overflow: auto; margin: 0; padding: 0; }
+@media (max-width: 960px) { .cards, .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .cards, .filters { grid-template-columns: minmax(0, 1fr); } }
+
+.card {
+  grid-template-rows: auto 1fr;
+  gap: 0;
+  padding: 0;
+  border-top-width: 1px;
+  border-color: #705743;
+}
+.cover {
+  --cover-image: url("/site/village-night.webp");
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: end;
+  gap: .45rem;
+  min-block-size: 9.5rem;
+  padding: .7rem .75rem .8rem;
+  background: linear-gradient(0deg, #1a130ff7 3%, #1a130feb 27%, #1a130f22), var(--cover-image) center 53% / cover;
+  border-bottom: 1px solid #806653a0;
+}
+.card[data-faction="village"] .cover { --cover-image: url("/site/village-day.webp"); }
+.coverTitle { min-width: 0; }
+.coverTitle h3 {
+  margin: .12rem 0 0;
+  font: 700 clamp(1.2rem, 1.8vw, 1.55rem) / 1.18 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.coverTitle h3:lang(vi) { font-family: "Manrope Variable", system-ui, sans-serif; }
+.cardTools { display: flex; justify-content: end; gap: .3rem; align-items: start; }
+.cardTools :global(.btn) { min-width: 44px; min-height: 44px; padding: 0; border-color: #dec29a8c; background: #211914ee; }
+.cardTools button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+.cardMenu { position: relative; }
+.cardMenu summary { justify-content: center; list-style: none; }
+.cardMenu summary::-webkit-details-marker { display: none; }
+.cardMenuItems {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto auto;
+  display: grid;
+  width: min(13.5rem, 72vw);
+  padding: .3rem;
+  border: 1px solid var(--edge);
+  background: #211914;
+  box-shadow: 0 6px 16px #0008;
+}
+.cardMenuItems :global(.btn) { padding-inline: .45rem; justify-content: start; border-color: transparent; text-align: start; }
+.cardMenuItems svg { flex: none; }
+.cardBody { display: flex; flex-direction: column; align-items: start; gap: .38rem; padding: .65rem .75rem .8rem; }
+.cardBody .actions { margin-top: auto; padding-top: .24rem; }
+.cardMeta { color: #dbc6b3; font-size: .86em; }
+.imported { color: #efd2a8; font-size: .85em; border-inline-start: 2px solid #c59866; padding-inline-start: .45rem; }
+@media (max-width: 480px) {
+  .cards { gap: .6rem; }
+  .cover { min-block-size: 7.2rem; padding: .4rem .56rem .56rem; gap: .15rem; }
+  .cardBody { padding: .48rem .56rem .55rem; gap: .25rem; }
+}
