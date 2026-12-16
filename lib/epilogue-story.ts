@@ -1,3 +1,4 @@
+import { winnerText } from "./translate.ts";
 import { FACTION_LABEL, ROLES } from "./roles.ts";
 import type { NightAction, StoryFact } from "./recap.ts";
 
@@ -21,7 +22,7 @@ export function describeStoryFact(fact: StoryFact, t: (text: string) => string, 
   const names = (seats: number[]) => seats.map(name).join(", ");
   switch (fact.kind) {
     case "setup": return t(`Quản trò đã chia vai cho ${fact.players} người.`);
-    case "victory": return t(fact.label);
+    case "victory": return winnerText(t(fact.label));
     case "nightAction": return nightCopy[fact.action] ? t(nightCopy[fact.action].replace("{0}", () => names(fact.seats))) : null;
     case "ultimateAction": return ROLES[fact.role] ? `${t(ROLES[fact.role].name)} · ${names(fact.seats)}` : null;
     case "ghostClue": return `${t("Manh mối của Hồn ma")} · ${fact.letter}`;

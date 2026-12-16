@@ -1,4 +1,5 @@
 "use client";
+import { winnerText } from "@/lib/translate";
 import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyRound } from "lucide-react";
@@ -376,7 +377,7 @@ function formatPublicAnnouncement(
   if (!ann) return null;
   switch (ann.kind) {
     case "win":
-      return t(ann.winner);
+      return winnerText(t(ann.winner));
     case "deaths":
       return `${t("Đã tử vong")}: ${ann.deadSeats.map(labelSeat).join(", ")}`;
     case "night": {

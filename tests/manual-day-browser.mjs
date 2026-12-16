@@ -80,6 +80,8 @@ try {
     await done.check();
     await preview.click();
     await host.getByRole("heading", { name: pick("Kết quả dự kiến — Chưa công bố", "Preview — Not published") }).waitFor();
+    const result = pick("Phe Dân làng thắng!", "The village team wins!");
+    await host.getByText(pick("Dự kiến thắng", "Expected winner") + ": " + result, { exact: true }).waitFor();
     await snap(host, "host-review");
     assert.equal(await text(player, pick("Đã tử vong", "Eliminated")).count(), 0);
 
@@ -141,6 +143,9 @@ try {
     await story.focus();
     await player.keyboard.press("Space");
     await player.getByRole("heading", { name: pick("Câu chuyện của ván đấu", "The story of this game"), exact: true }).waitFor();
+    const victory = player.locator("[data-epilogue-story] li").filter({ hasText: result });
+    await victory.waitFor();
+    assert.ok((await victory.innerText()).trim().startsWith(result));
     await player.locator("[data-epilogue-story] li").filter({ hasText: pick("Cả bàn chọn treo", "The table chose to execute") }).waitFor();
     if (viewport.width === 390) {
       const unknownFact = async (route) => {

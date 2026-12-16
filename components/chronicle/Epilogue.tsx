@@ -1,5 +1,6 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
 import Link from "next/link";
 import { archiveNameNotice } from "./archive/messages";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -49,7 +50,7 @@ export default function Epilogue({ snapshot, context, children }: {
   const t = useTranslate();
   const language = useLanguage();
   const model = useMemo(() => epilogueModel(snapshot), [snapshot]);
-  const winnerTitle = t(snapshot.winner.label).replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200D\uFE0F]*\s+/u, "").normalize("NFC");
+  const winnerTitle = winnerText(t(snapshot.winner.label));
   const VerdictIcon = verdictIcons[snapshot.winner.faction ?? "neutral"];
   const local = context.kind === "local";
   const imported = local && context.imported;

@@ -1,4 +1,6 @@
 import { ENGLISH } from "./english.ts";
+export const winnerText = (translated: string) => translated.replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200D\uFE0F]*\s+/u, "").normalize("NFC");
+
 export const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
 
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

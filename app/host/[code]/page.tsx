@@ -1,4 +1,5 @@
 "use client";
+import { winnerText } from "@/lib/translate";
 import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -867,7 +868,7 @@ function GameView({
         ))}
       </nav>
 
-      {game.winner && <h1 className="banner" role="status">{t(game.winner)}</h1>}
+      {game.winner && <h1 className="banner" role="status">{winnerText(t(game.winner))}</h1>}
       {tab === "play" && (game.pendingHunter || game.winner) && game.announce && <p className="warn notice">{t(game.announce)}</p>}
 
       {game.pendingHunter && (

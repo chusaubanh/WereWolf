@@ -1,5 +1,6 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Archive, BookOpen, Download, MoreHorizontal, Pencil, Play, Star, Trash2, Upload } from "lucide-react";
@@ -307,7 +308,7 @@ export default function ArchiveLibrary() {
                     </details>
                   </div>
                   <div className={css.coverTitle}>
-                    <p className={css.kicker}>{s.winner ? t(FACTION_LABEL[s.winner]) : t(s.winnerLabel)}</p>
+                    <p className={css.kicker}>{s.winner ? t(FACTION_LABEL[s.winner]) : winnerText(t(s.winnerLabel))}</p>
                     <h3>{entry.title ?? defaultTitle(entry)}</h3>
                   </div>
                 </div>

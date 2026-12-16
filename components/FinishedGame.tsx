@@ -1,5 +1,6 @@
 "use client";
 
+import { winnerText } from "@/lib/translate";
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -63,7 +64,7 @@ function Recap({ snapshot, preview = false, children }: {
     <section className="epilogue stack">
       <header className="card epilogue-banner stack" data-faction={winner.faction ?? "neutral"}>
         <p className="epilogue-label"><Trophy size={17} aria-hidden="true" /> {t(preview ? "Xem trước kết quả cuối ván" : "Ván chơi kết thúc")}</p>
-        <h1>{t(winner.label)}</h1>
+        <h1>{winnerText(t(winner.label))}</h1>
         {snapshot.ruleset && <p>{t(snapshot.ruleset === "double-public-role" ? "Vai công khai, phe bí mật" : "Hai lá bí mật")}</p>}
         {preview && winner.reason && <p>{t(winner.reason)}</p>}
         {winner.seats.length > 0 && <p className="epilogue-winners">{names(winner.seats)}</p>}
