@@ -1,5 +1,67 @@
 # SPEC-14E · The Legend Lives On
 
+**OPEN · 16/12/2026 · Ứng viên Chronicles Feature Freeze**. Mã triển khai `2ab3104`, nhánh `spec-14e-poster`, baseline `26f0fa4`. Xem [checklist phát hành](chronicles-release-checklist.md). Không deploy.
+
+## Visual polish và hồi quy từ 26f0fa4
+
+Kết quả dưới đây thay thế kết quả tương ứng của đợt đầu, đặc biệt lỗi 844×390. Bản ghi đợt đầu được giữ ở cuối tài liệu để đối chiếu. Evidence mới nằm trong [spec-14e-polish-screenshots](spec-14e-polish-screenshots/).
+
+### Ma trận bằng chứng
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Verdict | [Feed](spec-14e-polish-screenshots/before/wolf-verdict-feed.png) | [Feed](spec-14e-polish-screenshots/after/wolf-verdict-feed.png) · [Story](spec-14e-polish-screenshots/after/village-verdict-story.png) |
+| Legend | [Đổi vai](spec-14e-polish-screenshots/before/identityChanges-legend-0-feed.png) | [Feed](spec-14e-polish-screenshots/after/identityChanges-legend-0-feed.png) · [Story](spec-14e-polish-screenshots/after/identityChanges-legend-0-story.png) |
+| Cast | [Double Face](spec-14e-polish-screenshots/before/doubleFace-cast-feed-1.png) | [Feed](spec-14e-polish-screenshots/after/doubleFace-cast-feed-1.png) · [Trang cuối Story](spec-14e-polish-screenshots/after/public-role-story-2.png) |
+| Studio | [360 px](spec-14e-polish-screenshots/before/ui-cast-360.png) | [360 px](spec-14e-polish-screenshots/after/ui-cast-360.png) · [Zoom](spec-14e-polish-screenshots/after/ui-zoom-360.png) · [Desktop VI](spec-14e-polish-screenshots/after/ui-vi-legend.png) |
+| Shared | [844×390](spec-14e-polish-screenshots/before/regression-shared-final.png) | [844×390](spec-14e-polish-screenshots/epilogue/landscape-844x390.png) |
+
+- Verdict dùng hero phủ nền, lớp tối chuyển dần dưới tựa, Manrope đậm cho chữ Việt và giữ thông tin chính trong biên Story. Art Sói, Cupid, Ma cà rồng minh họa phe đã ghi nhận. Dân làng dùng cảnh làng ngày. Phe độc lập và kết quả không rõ dùng cảnh làng trung tính để tránh đoán vai thắng.
+- Legend chọn minh họa cùng evidence với moment được hiển thị. Vai trước/sau từ identityChange theo đúng thứ tự. Feed đặt cạnh nhau, Story xếp dọc. Các outcome saved, guarded, hunter, vampireResolved và martyrSubstitution có art tương ứng. Không lấy vai cuối làm vai lịch sử hoặc xác định ghế thực hiện kỹ năng. Hồi sinh, hai lần vote, biteDeferred và sự kiện không có ánh xạ giữ cảnh làng. BiteDeferred không đủ để gán Vampire. Bổ sung [sáu ảnh test tổng hợp](spec-14e-polish-screenshots/synthetic/) cho Phù thủy, Bảo vệ, Thợ săn, không phải sự kiện của ván thật.
+- Cast dùng nhãn ghế trên lớp chuyển sắc, tăng chiều cao art Double Face Feed bốn ghế từ 150 lên 227 px. Trang cuối lẻ kéo rộng ô cuối, hai ghế Story xếp dọc. Giữ 4/6 ghế mỗi trang, chữ tối thiểu 26 px. Không thêm công tắc Compact/Full vì bố cục tự thích ứng và ảnh phải đọc được đủ cả hai lá. Bàn 20 ghế vẫn xuất 5 Feed, 4 Story.
+- Trên mobile, thanh tải bám đáy có bù safe area. Zoom dùng lại cùng URL ảnh trong vùng cuộn, không tạo một PNG khác. Không có text tự do hay QR. Ảnh tên tắt sẵn, seat-only khóa tùy chọn, mọi trang nhập có nhãn chưa xác minh. Không đổi PosterModel, allowlist dữ liệu, schema, engine, Worker hoặc API. Chỉ chuyển ID artwork nội bộ từ phép chọn minh họa sang Canvas.
+- Lỗi Shared tại dòng 122 tái hiện với build gốc. Khi privacy, brand và controls xuống hai hàng, đáy ghế vượt mép 7,83 px. Trong landscape cao tối đa 550 px và rộng từ 800 px, grid xếp tiêu đề và nút vào cùng hàng. Bản sau dư **24,89 px** dưới cả ba ghế. Giữ assertion gốc, kiểm thêm biên trên và dưới từng ghế, đủ 12 artwork Double Face, chuyển trang, tên, fullscreen fallback, VI, rematch, phòng tái cấp và 30 đêm. Không sửa CSS desktop thường hoặc portrait.
+
+### Nghiệm thu bản 2ab3104
+
+| Lệnh hoặc kiểm tra | Kết quả |
+|---|---|
+| npm test | PASS · 14 suite, 10 published và 1 legacy, mapping art, stress model 10.000 sự kiện 24 ms |
+| TypeScript --noEmit và npm run build -- --webpack | PASS · exit 0, Next 16.4.5, 125 trang tĩnh |
+| node tests/epilogue-browser.mjs | PASS · hết suite, đủ 11 fixture, 30 đêm p95 27 ms ở lượt độc lập |
+| node tests/poster-browser.mjs | PASS · 73 PNG kiểm kích thước, alpha, hash preview, provenance, stale render, deletion, rematch, VI/EN, zoom và 6 viewport |
+| npm run test:e2e | PASS · exit 0, 19/19. API, security, recovery, reliability, Epilogue, Replay, Archive và Studio đều qua. Replay 10.000 sự kiện p95 30 ms, Archive 200 ván mở trong 237 ms ở lượt này. |
+| npm run test:limits và node tests/recovery-api.mjs | PASS · dev cô lập kiểm ngưỡng thấp và mã hết hạn 1.500 ms. Không thay đổi TTL production. |
+
+Kiểm tra [lazy loading](spec-14e-polish-screenshots/lazy-boundary.json) xác nhận không tải chunk Studio và Worker trước click. Preview, legacy và snapshot sai cấu trúc đều không có CTA. Đổi từ 390×844 sang 844×390 khi zoom vẫn giữ URL, Escape trả focus. Gói evidence mới có 79 poster sau sửa, trong đó 73 PNG từ suite và 6 PNG synthetic cho ba kỹ năng. Ảnh lịch sử đợt đầu nằm trong gói 26f0fa4.
+
+Đã đối chiếu [pipeline](spec-14e-polish-screenshots/pipeline.json) với package.json của 26f0fa4 và mọi tệp tests/*-browser.mjs. Giữ đủ 18 suite và thêm Epilogue. Các phép đo riêng và thử ngưỡng thấp chạy ngoài pipeline. Cấu hình production local dùng Worker Miniflare ở 8809, Next ở 3291 và quota riêng cho fixture.
+
+### Hiệu năng và giới hạn
+
+Đối chiếu [mốc 26f0fa4](spec-14e-polish-screenshots/before/performance-final.jsonl) đã lưu và [lượt mới](spec-14e-polish-screenshots/performance-final.jsonl) theo cùng tests/poster-perf.mjs. Chromium, 1440×900, 10 context lạnh, 20 ghế và 10.000 sự kiện. Đơn vị JS là encodedBodySize của chunk Next. Đo từ click đến decode, p95 nearest rank.
+
+| Chỉ số | Nền | Bản mới |
+|---|---:|---:|
+| /play | 245.754 B | 245.755 B |
+| /archive | 232.593 B | 232.594 B |
+| Sảnh median | 246.182 B | 246.183 B |
+| JS thêm sau mở Studio | 6.464 B | 7.337 B |
+| Mở lần đầu median / p95 | 257,5 / 279 ms | 271 / 304 ms |
+| Sang Cast median / p95 | 145,5 / 158 ms | 153 / 194 ms |
+| Long task lớn nhất | 73 ms | 80 ms |
+| JS heap làm tròn sau Cast | 17,1 MB | 17,1 MB |
+
+Độ trễ tăng nhưng vẫn dưới mốc desktop 2 giây lạnh và 1 giây ấm. Kết quả chịu ảnh hưởng tải máy khi chạy đồng thời các suite. [Probe bổ sung](spec-14e-polish-screenshots/verify-artwork.mjs) thử bốn chu kỳ mở, tải hoặc đổi ảnh và đóng, mỗi lần đổi khổ nhanh 30 lần. [Sau GC](spec-14e-polish-screenshots/synthetic/memory.json), cả bốn lần còn 0 object URL và 0 Worker. Heap tăng từ 6,08 lên 6,54 MB, chưa đủ để kết luận tình trạng bộ nhớ dài hạn. Đây là số đo JS, chưa đo peak GPU hoặc máy yếu. Artwork vai gốc 510×340 có thể mềm khi phóng lớn.
+
+### Trạng thái hiện hành E01–E24
+
+E01–E15, E18, E19 và E23 PASS local. E16, E20, E21 và E22 PARTIAL cho native share, lỗi thiết bị, accessibility và hiệu năng máy thật. E17 DEFERRED chờ canonical được duyệt. E24 PASS ở phạm vi build và bàn giao local, xem [log 19 suite](spec-14e-polish-screenshots/e2e.txt). Chưa xác nhận quyền phân phối công khai. Giữ các gate 14A–D trong checklist, không đánh dấu COMPLETE.
+
+---
+
+## Lịch sử đợt đầu · 26f0fa4
+
 **OPEN · 16/12/2026**. Nhánh `spec-14e-poster`, commit triển khai `a4d59ce`. Nền `ab09c3a` gồm 14D Polish `1b0b114` và handoff. Không deploy. Các đường dẫn ảnh bên dưới hoạt động khi giải nén evidence cùng cấp với source.
 
 ## Phạm vi và quyết định
