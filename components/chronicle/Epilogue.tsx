@@ -5,7 +5,7 @@ import { archiveNameNotice } from "./archive/messages";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tabs from "@radix-ui/react-tabs";
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Heart, Maximize, Monitor, Moon, PawPrint, ScrollText, Trophy, Wheat, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Heart, ImagePlus, Maximize, Monitor, Moon, PawPrint, ScrollText, Trophy, Wheat, X } from "lucide-react";
 import { useLanguage, useTranslate } from "@/components/Language";
 import { RoleArt } from "@/components/RoleArt";
 import { epilogueModel, formatEpilogueDuration, type Chapter, type Highlight } from "@/lib/epilogue";
@@ -16,6 +16,7 @@ import { FACTION_LABEL, ROLES } from "@/lib/roles";
 import styles from "./epilogue.module.css";
 
 const ArchiveSave = dynamic(() => import("./archive/ArchiveSave"));
+const PosterStudio = dynamic(() => import("./share/PosterStudio"));
 const Replay = dynamic(() => import("./Replay"));
 const pages = [
   { id: "verdict", nav: "Kết quả" },
@@ -70,6 +71,8 @@ export default function Epilogue({ snapshot, context, children }: {
   const [revealAnnouncement, setRevealAnnouncement] = useState("");
   const [fullscreenMessage, setFullscreenMessage] = useState("");
   const shared = useRef<HTMLDialogElement>(null);
+  const [studio, setStudio] = useState(false);
+  const studioButton = useRef<HTMLButtonElement>(null);
   const presentationButton = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLDialogElement>(null);
   const detailButton = useRef<HTMLElement>(null);
@@ -151,7 +154,7 @@ export default function Epilogue({ snapshot, context, children }: {
   function replayView(presentation: boolean) {
     const origin = presentation ? sharedReplayOrigin : replayOrigin;
     return <Replay snapshot={snapshot} anchor={origin?.eventId} shared={presentation} showNames={showNames}
-      suspended={!presentation && presenting} onBack={() => goTo(origin?.page ?? (presentation ? "cards" : "verdict"), presentation, origin?.trigger)} />;
+      suspended={!presentation && (presenting || studio)} onBack={() => goTo(origin?.page ?? (presentation ? "cards" : "verdict"), presentation, origin?.trigger)} />;
   }
 
   function pager(index: number, count: number, change: (value: number) => void) {
@@ -318,6 +321,9 @@ export default function Epilogue({ snapshot, context, children }: {
         <Tabs.List className={styles.nav} aria-label={t("Các chương hồi kết")}>
           {pagesForViewer.map(({ id, nav }) => <Tabs.Trigger key={id} value={id}>{t(nav)}</Tabs.Trigger>)}
         </Tabs.List>
+        <button type="button" className="btn ghost" ref={studioButton} onClick={() => setStudio(true)}>
+          <ImagePlus size={17}/>{language === "en" ? "Create a keepsake" : "Tạo ảnh kỷ niệm"}
+        </button>
         <button type="button" className="btn ghost" ref={presentationButton} onClick={beginPresentation}><Monitor size={17} />{t("Trình chiếu")}</button>
       </div>
       <Tabs.Content value="verdict">{active === "verdict" && verdict()}</Tabs.Content>
@@ -340,6 +346,8 @@ export default function Epilogue({ snapshot, context, children }: {
       </>}</Tabs.Content>
     </Tabs.Root>
 
+    {studio && <PosterStudio snapshot={snapshot} imported={imported} pinned={context.kind === "pinned"}
+      close={() => { setStudio(false); studioButton.current?.focus(); }} />}
     <dialog ref={shared} className={styles.presentation} aria-label={t("Trình chiếu hồi kết")} onKeyDown={presentationKeys}
       onClose={() => {
         if (document.fullscreenElement === shared.current) void document.exitFullscreen().catch(() => {});

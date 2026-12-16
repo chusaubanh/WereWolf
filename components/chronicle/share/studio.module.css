@@ -1,0 +1,35 @@
+.studio {
+  width: min(1120px, 96vw);
+  max-width: 100%;
+  max-height: 96dvh;
+  margin: auto;
+  padding: 0;
+  background: #201914;
+  border: 1px solid #95724d;
+  border-radius: 12px;
+  color: #fff1d8;
+  overscroll-behavior: contain;
+}
+.studio::backdrop { background: #090604db }
+.bar, .actions, .tools fieldset { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.bar { justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #614930; color: #e5bf80; letter-spacing: .09em }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 39%) }
+.preview { display: grid; place-items: center; background: #100d0b; padding: clamp(8px, 2vw, 28px); min-height: 28dvh }
+.preview img { width: 100%; height: min(72dvh, 760px); object-fit: contain }
+.tools { min-width: 0; display: grid; align-content: center; gap: 12px; padding: clamp(14px, 2.5vw, 32px) }
+.tools fieldset { padding: 0; border: 0; margin: 0; min-inline-size: 0 }
+.tools legend, .tools strong { color: #edc68b; margin-bottom: 6px }
+.tools :is(p, small) { margin: 0; font-size: .93rem; line-height: 1.5; color: #dacbbb }
+.studio :is(button, a, select, label) { min-height: 44px }
+.tools button[aria-pressed=true] { color: #19120e; background: #e1bc80 }
+.tools label { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.tools select { max-width: 100%; background: #181310; color: inherit; border: 1px solid #95724d; padding: 6px; font: inherit }
+.tools input { width: 20px; height: 20px; accent-color: #e1bc80 }
+.studio :focus-visible { outline: 3px solid #ffe2a4; outline-offset: 2px }
+@media (max-width: 760px) {
+  .layout { display: block }
+  .preview img { height: 39dvh; min-height: 200px }
+  .tools { gap: 8px }
+  .tools button { padding-inline: 10px }
+  .bar { letter-spacing: normal }
+}
