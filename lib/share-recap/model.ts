@@ -46,6 +46,19 @@ function moment({ kind, evidence }: Highlight, en: boolean, t: (s: string) => st
     (en ? "   /   Recorded moment" : "   /   Khoảnh khắc đã ghi nhận"), lines, art: phase.kind === "night" ? "night" : "day" };
 }
 
+// Symbolic artwork only. No actor or seat is inferred from the outcome.
+function momentArt({ evidence }: Highlight): RoleId[] {
+  const { fact } = evidence[0];
+  switch (fact.kind) {
+    case "identityChange": return fact.roleBefore === fact.roleAfter ? [fact.roleBefore] : [fact.roleBefore, fact.roleAfter];
+    case "hunter": return fact.seat === null ? [] : ["hunter"];
+    case "martyrSubstitution": return ["martyr"];
+    case "vampireResolved": return ["vampire"];
+    case "nightOutcome": return fact.outcome === "saved" ? ["witch"] : fact.outcome === "guarded" ? ["guard"] : [];
+    default: return [];
+  }
+}
+
 export function posterSource(input: unknown, language: "vi" | "en", imported: boolean) {
   if (!isPublishedChronicle(input)) return null;
   const en = language === "en";
@@ -66,15 +79,26 @@ export function posterSource(input: unknown, language: "vi" | "en", imported: bo
     stats.push(count + " " + (complete ? unit : observed));
   }
   if (durationMs !== null) stats.push(formatEpilogueDuration(durationMs, language));
-  const scenes = buildHighlights(input).map(h => moment(h, en, t)).filter((v): v is Scene => v !== null);
+  const scenes = buildHighlights(input).flatMap(h => {
+    const scene = moment(h, en, t);
+    return scene ? [{ scene, art: momentArt(h) }] : [];
+  });
+  const emblems: Partial<Record<NonNullable<typeof winner.faction>, RoleId>> = {
+    wolf: "wolf", cupid: "cupid", vampire: "vampire",
+  };
   const watermark = imported ? (en ? "IMPORTED · UNVERIFIED" : "NHẬP TỪ FILE · CHƯA XÁC MINH") : "";
   const clean = (value?: string) => (value ?? "").normalize("NFC").replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, " ").trim();
   return {
-    moments: scenes.map(s => s.title),
+    moments: scenes.map(s => s.scene.title),
+    illustration(template: Template, index: number): RoleId[] {
+      if (template === "legend") return scenes[index]?.art ?? [];
+      const emblem = template === "verdict" && winner.faction && emblems[winner.faction];
+      return emblem ? [emblem] : [];
+    },
     hasNames: ordered.some(p => clean(p.displayName)),
     project(template: Template, format: Format, index: number, names: boolean): PosterModel | null {
       const common = { format, watermark, page: 1, pages: 1 };
-      if (template === "legend") return scenes[index] ? { ...common, template, scene: scenes[index] } : null;
+      if (template === "legend") return scenes[index] ? { ...common, template, scene: scenes[index].scene } : null;
       if (template === "verdict") {
         const lines = [stats.join("   ·   ")];
         if (winner.seats.length) lines.push((en ? "Winning seats   " : "Ghế thắng   ") + [...winner.seats].sort((a,b) => a-b).join(", "));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Share2, X } from "lucide-react";
+import { Download, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useLanguage } from "@/components/Language";
 import type { PublishedChronicleV1 } from "@/lib/chronicle";
 import { posterSource, type Format, type Template } from "@/lib/share-recap/model";
@@ -25,6 +25,7 @@ export default function PosterStudio({ snapshot, imported, pinned, close }: {
   const [names, setNames] = useState(false);
   const [retry, setRetry] = useState(0);
   const [shareError, setShareError] = useState(false);
+  const [zoom, setZoom] = useState(false);
   const [sharing, setSharing] = useState(false);
   const model = useMemo(() => source?.project(template, format, index, names), [source, template, format, index, names]);
   const [result, setResult] = useState<{ model: typeof model; retry: number; preview?: Preview }>();
@@ -37,7 +38,8 @@ export default function PosterStudio({ snapshot, imported, pinned, close }: {
     const controller = new AbortController();
     let url: string | undefined;
     setShareError(false);
-    renderPoster(model, controller.signal).then(({ blob, shortened, fallback }) => {
+    setZoom(false);
+    renderPoster(model, controller.signal, source?.illustration(template, index)).then(({ blob, shortened, fallback }) => {
       if (controller.signal.aborted) return;
       const suffix = model.template === "cast" ? "-" + String(model.page).padStart(2, "0") : "";
       const file = new File([blob], "werewolf-" + model.template + "-" + model.format + suffix + ".png", { type: "image/png" });
@@ -50,7 +52,7 @@ export default function PosterStudio({ snapshot, imported, pinned, close }: {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [model, retry]);
+  }, [model, retry, source, template, index]);
 
   async function send() {
     if (!preview?.share || sharing) return;
@@ -69,9 +71,15 @@ export default function PosterStudio({ snapshot, imported, pinned, close }: {
     </div>
     <div className={css.layout}>
       <div className={css.preview} aria-busy={!current && !!model}>
-        {preview ? <img src={preview.url} alt={model?.template === "cast" ?
+        {preview ? <>
+          <button className={css.zoom} type="button" aria-pressed={zoom}
+            aria-label={zoom ? (en ? "Fit poster" : "Thu vừa ảnh") : (en ? "Enlarge poster" : "Phóng to ảnh")}
+            onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut/> : <ZoomIn/>}</button>
+          <div className={css.frame} data-zoom={zoom} tabIndex={zoom ? 0 : undefined}>
+            <img src={preview.url} alt={model?.template === "cast" ?
           [model.heading, ...model.rows.flatMap(r => [r.label, r.final, r.faction, r.status, ...r.hand]), model.watermark].join(". ") :
           model ? [model.scene.title, model.scene.kicker, ...model.scene.lines, model.watermark].join(". ") : ""} />
+          </div></>
           : current || !model ? <div role="alert">
             <p>{en ? "Could not create this image." : "Không thể tạo ảnh này."}</p>
             <button className="btn" type="button" onClick={() => setRetry(retry + 1)}>{en ? "Retry" : "Thử lại"}</button>
@@ -112,11 +120,11 @@ export default function PosterStudio({ snapshot, imported, pinned, close }: {
           {preview?.fallback && <p>{en ? "Some artwork is unavailable." : "Một số hình minh họa chưa tải được."}</p>}
           {shareError && <p>{en ? "Sharing failed. Download the PNG instead." : "Không chia sẻ được. Bạn có thể tải PNG."}</p>}
         </div>
-        <div className={css.actions}>
-          {preview ? <a className="btn primary" href={preview.url} download={preview.file.name}><Download size={18}/>{en ? "Download PNG" : "Tải PNG"}</a>
-            : <button type="button" className="btn" disabled>{en ? "Download PNG" : "Tải PNG"}</button>}
-          {preview?.share && <button className="btn" type="button" disabled={sharing} onClick={send}><Share2 size={18}/>{en ? "Share image" : "Chia sẻ ảnh"}</button>}
-        </div>
+      </div>
+      <div className={css.actions}>
+        {preview ? <a className="btn primary" href={preview.url} download={preview.file.name}><Download size={18}/>{en ? "Download PNG" : "Tải PNG"}</a>
+          : <button type="button" className="btn" disabled>{en ? "Download PNG" : "Tải PNG"}</button>}
+        {preview?.share && <button className="btn" type="button" disabled={sharing} onClick={send}><Share2 size={18}/>{en ? "Share image" : "Chia sẻ ảnh"}</button>}
       </div>
     </div>
   </dialog>;

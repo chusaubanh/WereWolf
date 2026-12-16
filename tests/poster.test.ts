@@ -73,6 +73,24 @@ seed.coverageDetail.chronology = "unknown";
 seed.coverageDetail.timing = "unknown";
 assert.deepEqual(verdict(seed).lines, ["7 players"]);
 assert.ok(posterSource({ ...f.doubleFace, ruleset: "double-public-role" }, "vi", false));
+assert.deepEqual(posterSource(f.identityChanges,"vi",false)?.illustration("legend",0), ["doppelganger","seer"]);
+assert.deepEqual(posterSource(f.solo,"en",false)?.illustration("verdict",0), []);
+assert.deepEqual(posterSource(f.wolf,"en",false)?.illustration("verdict",0), ["wolf"]);
+assert.deepEqual(posterSource(f.lifeCycle,"en",false)?.illustration("legend",0), []);
+assert.deepEqual(posterSource(f.duskAndSubstitution,"en",false)?.illustration("legend",1), ["vampire"]);
+for (const [fact, expected] of [
+  [{kind:"nightOutcome",outcome:"saved",seat:2}, ["witch"]],
+  [{kind:"nightOutcome",outcome:"guarded",seat:2}, ["guard"]],
+  [{kind:"hunter",seat:2}, ["hunter"]],
+  [{kind:"specialOutcome",outcome:"biteDeferred",seat:2}, []],
+] as const) {
+  const sample = structuredClone(f.lifeCycle);
+  sample.events = [sample.events[0], { ...sample.events[1], phase:{kind:"night" as const,n:1}, fact }, sample.events.at(-1)!]
+    .map((event,i)=>({...event,sequence:i+1,id:sample.gameId+":"+(i+1)}));
+  const art = posterSource(sample,"vi",false);
+  assert.equal(art?.moments.length,1);
+  assert.deepEqual(art?.illustration("legend",0),expected);
+}
 const large = structuredClone(f.longNames);
 large.events = [large.events[0], ...Array.from({length:9998}, (_,i) => ({
   ...large.events[0], phase: { kind: "night" as const, n: 1 + Math.floor(i/334) }, fact: { kind: "morning" as const, deaths: 0 },

@@ -89,6 +89,7 @@ try {
     await ready();
     cold.push(Math.round(performance.now()-start));
     assert.equal(await btn(dialog,"Share image").count(), 0);
+    if(key==="wolf") await shot("wolf-verdict");
     await png(key + "-verdict-feed", false);
     await btn(dialog,"Story · 9:16").click();
     await png(key + "-verdict-story", true);
@@ -133,7 +134,17 @@ try {
         await page.setViewportSize({width,height});
         await dialog.evaluate(el => el.scrollTop = 0);
         assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth+1));
+        const downloadBox = await dialog.locator("a[download]").boundingBox();
+        if(width < 760) assert.ok(downloadBox.y >= 0 && downloadBox.y + downloadBox.height <= height);
         await shot("cast-" + width);
+        if(width===360 || width===1440) {
+          const original = await ready();
+          await btn(dialog, "Enlarge poster").click();
+          assert.ok(await img.evaluate(el=>el.getBoundingClientRect().width >= 720));
+          assert.equal(await ready(),original);
+          await shot("zoom-"+width);
+          await btn(dialog,"Fit poster").click();
+        }
       }
       await dialog.evaluate(el => el.style.fontSize="200%");
       assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth+1));

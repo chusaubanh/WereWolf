@@ -14,8 +14,15 @@
 .bar, .actions, .tools fieldset { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 .bar { justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #614930; color: #e5bf80; letter-spacing: .09em }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 39%) }
-.preview { display: grid; place-items: center; background: #100d0b; padding: clamp(8px, 2vw, 28px); min-height: 28dvh }
+.layout { grid-template-rows: 1fr auto }
+.preview { position: relative; grid-row: span 2; min-width: 0; grid-template-columns: minmax(0,1fr); display: grid; place-items: center; background: #100d0b; padding: clamp(8px, 2vw, 28px); min-height: 28dvh }
 .preview img { width: 100%; height: min(72dvh, 760px); object-fit: contain }
+.frame { width: 100%; overflow: auto; max-height: min(72dvh, 760px); overscroll-behavior: contain }
+.frame[data-zoom=true] img { display: block; width: 1080px; max-width: none; height: auto }
+.zoom { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; color: #f5dfbb; background: #181310f2; border: 1px solid #95724d; border-radius: 50%; cursor: pointer }
+.actions { padding: 12px clamp(14px, 2.5vw, 32px) 20px; border-top: 1px solid #614930; background: #201914 }
+.actions > * { flex: 1; text-align: center }
+.tools h2:lang(vi) { line-height: 1.35; font-weight: 750 }
 .tools { min-width: 0; display: grid; align-content: center; gap: 12px; padding: clamp(14px, 2.5vw, 32px) }
 .tools fieldset { padding: 0; border: 0; margin: 0; min-inline-size: 0 }
 .tools legend, .tools strong { color: #edc68b; margin-bottom: 6px }
@@ -28,6 +35,10 @@
 .studio :focus-visible { outline: 3px solid #ffe2a4; outline-offset: 2px }
 @media (max-width: 760px) {
   .layout { display: block }
+  .actions { position: sticky; bottom: 0; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); z-index: 1 }
+  .studio { scroll-padding-bottom: 90px }
+  .frame[data-zoom=true] { max-height: 60dvh }
+  .frame[data-zoom=true] img { width: 720px }
   .preview img { height: 39dvh; min-height: 200px }
   .tools { gap: 8px }
   .tools button { padding-inline: 10px }
