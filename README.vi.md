@@ -19,7 +19,9 @@
   <a href="https://were-wolf-oo.vercel.app/support">Ủng hộ tác giả</a>
 </p>
 
-![Trang chủ WereWolf — Table & Phone](screenshots/vi/01-landing-desktop.png)
+| Đêm xuống | Bấm giữ để xem vai | Ảnh chiến thắng |
+| :---: | :---: | :---: |
+| ![Đêm xuống](screenshots/mobile/vi/01-landing.png) | ![Bấm giữ để xem vai](screenshots/mobile/vi/06b-player-role-revealed.png) | ![Ảnh chiến thắng](screenshots/mobile/vi/23-studio.png) |
 
 ## Ma Sói quanh bàn
 
@@ -29,51 +31,81 @@
 - **Quản trò điều hành trực tiếp.** Quản trò gọi vai và ghi nhận hành động ban đêm. Ban ngày, cả bàn bỏ phiếu trực tiếp. Quản trò ghi quyết định hoặc nhập số phiếu, rồi xem trước kết quả riêng trước khi công bố ai bị loại.
 - **Lật bài và chơi lại.** Khi quản trò công bố kết thúc ván điều hành trực tiếp, người chơi có ghế được xem toàn bộ vai và diễn biến đã ghi nhận. Chơi lại giữ mã phòng, ghế và cấu hình bộ bài để quản trò kiểm tra trước khi chia ván mới.
 
-## Giao diện ứng dụng
+## WereWolf Chronicles
 
-Ảnh được chụp từ các ván mẫu với giao diện tiếng Việt. Mỗi thiết bị có thể đổi ngôn ngữ riêng.
+Sau khi quản trò công bố kết quả, cả bàn có thể cùng xem **Hồi kết**, lật từng lá bài và dùng **Phát lại** để đi qua các sự kiện theo thứ tự đã ghi nhận. Những đoạn thiếu dữ liệu được giữ nguyên.
 
-[Trang chủ trên điện thoại](screenshots/vi/02-landing-mobile.png) · [Màn hình vào phòng](screenshots/vi/03-play-entry-desktop.png) · [Lá bài đang úp](screenshots/vi/06a-player-role-hidden-mobile.png)
+- **Thư viện** lưu ván bạn chọn trong trình duyệt trên thiết bị này. Mặc định tên trên danh sách người chơi được bỏ đi, nhưng tiêu đề và ghi chú vẫn có thể chứa tên. Hãy xuất bản sao JSON trước khi xóa dữ liệu trình duyệt.
+- **Poster Studio** tạo ảnh kết quả, đội hình hoặc khoảnh khắc đã ghi nhận. Tải PNG vuông hoặc dọc 9:16, hoặc chia sẻ trực tiếp nếu thiết bị hỗ trợ. Tên người chơi mặc định được ẩn. Ảnh từ ván nhập có nhãn chưa xác minh.
 
-### Màn hình quản trò
+## Giao diện điện thoại
 
-| Mời bạn và chọn bộ bài | Kiểm tra trước khi chia |
+Ảnh chụp bằng Chromium mô phỏng điện thoại 390 × 844 từ các ván mẫu chạy cục bộ. Mã phòng và QR trong ảnh chỉ để minh họa. Bấm vào ảnh để xem lớn hơn.
+
+| Kết quả | Lật bài | Diễn biến |
+| :---: | :---: | :---: |
+| ![Kết quả](screenshots/mobile/vi/14-verdict.png) | ![Lật bài](screenshots/mobile/vi/12-player-recap.png) | ![Diễn biến](screenshots/mobile/vi/13-player-story.png) |
+
+<details>
+<summary>Phát lại, thư viện và ảnh kỷ niệm</summary>
+
+| Phát lại | Thư viện ván đã lưu |
 | :---: | :---: |
-| ![Sảnh có mã QR, ghế và bộ bài đang chọn](screenshots/vi/04-host-lobby-desktop.png) | ![Danh sách vai và chế độ chơi trước khi chia bài](screenshots/vi/10-deck-review-desktop.png) |
+| ![Phát lại](screenshots/mobile/vi/22-replay.png) | ![Thư viện ván đã lưu](screenshots/mobile/vi/25-archive.png) |
 
-| Ghi nhận lượt ban đêm | Xem trước kết quả bỏ phiếu |
+| Đội hình | Khoảnh khắc đáng nhớ |
 | :---: | :---: |
-| ![Màn hình quản trò trong đêm đầu tiên](screenshots/vi/07-host-night-phase-desktop.png) | ![Kết quả bỏ phiếu dự kiến chỉ quản trò thấy](screenshots/vi/11-host-day-review-desktop.png) |
+| ![Đội hình](screenshots/mobile/vi/24-cast.png) | ![Khoảnh khắc đáng nhớ](screenshots/mobile/vi/29-legend.png) |
 
-### Màn hình người chơi
+</details>
 
-| Chờ chia bài | Bấm giữ để xem vai |
+<details>
+<summary>Người chơi · Vào phòng và nhận vai</summary>
+
+| Tạo hoặc vào phòng | Chọn ghế | Lá bài đang úp |
+| :---: | :---: | :---: |
+| ![Tạo hoặc vào phòng](screenshots/mobile/vi/03-play-entry.png) | ![Chọn ghế](screenshots/mobile/vi/05-player-seat.png) | ![Lá bài đang úp](screenshots/mobile/vi/06a-player-role-hidden.png) |
+
+</details>
+
+<details>
+<summary>Quản trò · Từ chia bài đến biểu quyết</summary>
+
+| Sảnh chờ và mã QR | Chọn nhân vật | Kiểm tra bộ bài |
+| :---: | :---: | :---: |
+| ![Sảnh chờ và mã QR](screenshots/mobile/vi/04-host-lobby.png) | ![Chọn nhân vật](screenshots/mobile/vi/21-selection.png) | ![Kiểm tra bộ bài](screenshots/mobile/vi/10-deck-review.png) |
+
+| Gọi vai ban đêm | Xem trước kết quả ban ngày |
 | :---: | :---: |
-| ![Sảnh chờ trên điện thoại](screenshots/vi/05-player-seat-mobile.png) | ![Bấm giữ để lật thẻ Ma Sói](screenshots/vi/06b-player-role-revealed-mobile.png) |
+| ![Gọi vai ban đêm](screenshots/mobile/vi/07-host-night-phase.png) | ![Xem trước kết quả ban ngày](screenshots/mobile/vi/11-host-day-review.png) |
 
-| Lật bài cuối ván | Xem lại diễn biến |
+</details>
+
+<details>
+<summary>Ma Sói Hai Mặt</summary>
+
+| Hai lá mỗi ghế | Lá phe bí mật | Lật cả hai lá |
+| :---: | :---: | :---: |
+| ![Hai lá mỗi ghế](screenshots/mobile/vi/26-double-host.png) | ![Lá phe bí mật](screenshots/mobile/vi/27-double-player.png) | ![Lật cả hai lá](screenshots/mobile/vi/28-double-recap.png) |
+
+</details>
+
+<details>
+<summary>Thư viện nhân vật, luật chơi và trang chủ</summary>
+
+| Thư viện nhân vật | Hướng dẫn chơi | Phù thủy |
+| :---: | :---: | :---: |
+| ![Thư viện nhân vật](screenshots/mobile/vi/08-features-roles.png) | ![Hướng dẫn chơi](screenshots/mobile/vi/09-how-to-play.png) | ![Phù thủy](screenshots/mobile/vi/18-role-detail.png) |
+
+| Các bộ bài | Bộ Truyền Thống | Rút lá bài |
+| :---: | :---: | :---: |
+| ![Các bộ bài](screenshots/mobile/vi/16-decks.png) | ![Bộ Truyền Thống](screenshots/mobile/vi/17-deck-detail.png) | ![Rút lá bài](screenshots/mobile/vi/20-home-draw.png) |
+
+| Trang chủ ban ngày | Giới thiệu WereWolf |
 | :---: | :---: |
-| ![Toàn bộ lá bài được mở sau khi quản trò công bố kết thúc](screenshots/vi/12-player-recap-mobile.png) | ![Nhật ký hành động theo đêm và ngày](screenshots/vi/13-player-story-mobile.png) |
+| ![Trang chủ ban ngày](screenshots/mobile/vi/15-home-day.png) | ![Giới thiệu WereWolf](screenshots/mobile/vi/19-about.png) |
 
-### Thư viện lá bài và hướng dẫn
-
-| Tra vai, phe và luật | Xem hướng dẫn trước khi chơi |
-| :---: | :---: |
-| ![Thư viện có bộ lọc theo phe và tìm kiếm theo tên vai](screenshots/vi/08-features-roles-desktop.png) | ![Hướng dẫn dành cho quản trò và người chơi](screenshots/vi/09-how-to-play-desktop.png) |
-
-### Trang giới thiệu
-
-| Trang chủ ban ngày | Rút lá bài trên điện thoại |
-| :---: | :---: |
-| ![Trang chủ ban ngày với bộ bài và lời mời chơi](screenshots/vi/15-home-day-desktop.png) | ![Rút lá bài định mệnh trên điện thoại](screenshots/vi/20-home-mobile-draw.png) |
-
-| Chọn bộ bài | Chi tiết một bộ bài |
-| :---: | :---: |
-| ![Danh sách các bộ bài](screenshots/vi/16-decks-desktop.png) | ![Chi tiết bộ bài Truyền Thống](screenshots/vi/17-deck-detail-desktop.png) |
-
-| Chi tiết một vai | Giới thiệu |
-| :---: | :---: |
-| ![Trang chi tiết vai Phù Thủy](screenshots/vi/18-role-detail-desktop.png) | ![Trang giới thiệu WereWolf](screenshots/vi/19-about-desktop.png) |
+</details>
 
 ## Bắt đầu một ván
 
