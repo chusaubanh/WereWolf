@@ -187,6 +187,23 @@ try {
     const leaks = (await mainText(en)).match(VIET) ?? [];
     assert.deepEqual(leaks, [], `Vietnamese leaked in English on ${path}`);
   }
+  for (const guide of [page, en]) {
+    await guide.setViewportSize({ width: 390, height: 844 });
+    await guide.emulateMedia({ reducedMotion: "reduce" });
+    await guide.goto(base + "/how-to-play");
+    await guide.waitForFunction(lang => document.documentElement.lang === lang, guide === en ? "en" : "vi");
+    await guide.evaluate(() => document.fonts.ready);
+    const nav = await guide.locator(".tutorial-nav").boundingBox();
+    assert.ok(nav && nav.y + nav.height <= 844, "First step navigation fits the phone");
+    await guide.setViewportSize({ width: 360, height: 640 });
+    const heights = await guide.locator(".tutorial-steps button").evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().height));
+    assert.equal(heights.length, 6);
+    assert.ok(heights.every((height, i) => height >= 44 && height === heights[i - i % 3]));
+    await guide.locator(".tutorial-steps button").nth(1).click();
+    assert.equal(await guide.locator(".tutorial-line").evaluate(el => getComputedStyle(el).animationName), "none");
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await en.close();
 
   // ---- overflow at five widths on every page (including a 404) ----

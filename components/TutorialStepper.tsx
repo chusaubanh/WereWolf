@@ -42,8 +42,8 @@ export function TutorialStepper() {
       </ol>
       <div className="tutorial-panel" aria-live="polite">
         <p className="home-kicker">{t(`Bước ${step + 1} / ${STEPS.length}`)}</p>
-        <h3>{step + 1}. {t(title)}</h3>
-        <p className="tutorial-line">{t(view === "player" ? player : host)}</p>
+        <h3 key={step}>{step + 1}. {t(title)}</h3>
+        <p key={`${view}-${step}`} className="tutorial-line">{t(view === "player" ? player : host)}</p>
         {view === "host" && shot && (
           <figure>
             <Image src={shot[0]} width={1200} height={560} sizes="(max-width: 960px) 100vw, 900px" alt={t(shot[1])} />
