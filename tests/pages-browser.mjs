@@ -104,8 +104,12 @@ try {
   await search.fill("");
   await page.getByRole("button", { name: /^Phe Dân làng/ }).click();
   await page.getByRole("button", { name: /^Ma Sói Hai Mặt/ }).click();
-  await page.waitForFunction(() => document.querySelectorAll(".role-library-card").length === 8);
+  await page.waitForFunction(() => document.querySelectorAll(".role-library-card").length === 7);
   assert.equal(new URL(page.url()).search, "?faction=village&deck=double-face");
+  assert.equal(await page.locator('[data-role-id="cupid"]').count(), 0);
+  await page.getByRole("button", { name: /^Phe thứ ba/ }).click();
+  await page.locator('[data-role-id="cupid"]').waitFor();
+  assert.equal(await cards.count(), 1);
   await page.getByRole("button", { name: /^Phe Ma Sói/ }).click();
   await page.getByText("Không có lá bài nào khớp với bộ lọc.").waitFor();
   assert.equal(await cards.count(), 0);

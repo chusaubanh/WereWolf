@@ -156,6 +156,8 @@ export function gameFaction(g: GameState, roles: Roles, seat: number): GameFacti
   const hand = g.doubleFace?.hands[seat];
   if (hand) return doubleFaceFaction(hand);
   const role = effectiveRole(g, roles, seat)!;
+  // Rooms predating the Cupid faction used village alignment for Cupid.
+  if (!g.cupidFaction && role === "cupid") return "village";
   return role === "vampire" ? "vampire" : ROLES[role].team;
 }
 
@@ -458,7 +460,7 @@ export function checkWinner(g: GameState, roles: Roles): string | null {
   const has = (id: RoleId) => alive.some((s) => !cupidTeam.includes(s) && hasRolePower(g, roles, s, id));
   if (!g.cupidFaction && g.lovers) {
     const [a, b] = g.lovers;
-    const team = (s: number) => g.converted.includes(s) ? "wolf" : roleAt(roles, s)?.team;
+    const team = (s: number) => g.converted.includes(s) ? "wolf" : roles[s] === "cupid" ? "village" : roleAt(roles, s)?.team;
     const cross = team(a) !== team(b) || (team(a) === "solo" && roles[String(a)] !== roles[String(b)]);
     if (cross && alive.length === 2 && isAlive(g, a) && isAlive(g, b)) return "💘 Cặp đôi thắng!";
   }

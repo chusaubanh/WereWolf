@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { base, noOverflow } from "./helpers.mjs";
+import { base, checkDeckChoices, noOverflow } from "./helpers.mjs";
 
 const browser = await chromium.launch({ executablePath: process.env.WEREWOLF_CHROMIUM_EXECUTABLE });
 
@@ -57,7 +57,14 @@ try {
   const decks = page.locator(".home-decks");
   const covers = decks.locator(".deck-covers button");
   assert.equal(await covers.count(), 3);
-  await covers.nth(2).click();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const index of [0, 1, 2]) {
+      await covers.nth(index).click();
+      await checkDeckChoices(decks.locator(".deck-covers"));
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   assert.equal(await covers.nth(2).getAttribute("aria-pressed"), "true");
   await decks.getByRole("heading", { name: "Ma Sói Hai Mặt" }).waitFor();
   assert.equal(await decks.getByRole("link", { name: "Xem bộ bài" }).getAttribute("href"), "/decks/double-face");

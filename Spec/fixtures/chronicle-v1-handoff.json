@@ -367,7 +367,7 @@
         "displayName": "#4",
         "initialRoleId": "cupid",
         "finalRoleId": "cupid",
-        "initialFactionId": "village",
+        "initialFactionId": "solo",
         "finalFactionId": "cupid",
         "status": "dead"
       }

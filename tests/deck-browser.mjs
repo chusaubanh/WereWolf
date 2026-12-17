@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { api as call, base, noOverflow, openPage } from "./helpers.mjs";
+import { api as call, base, checkDeckChoices, noOverflow, openPage } from "./helpers.mjs";
 
 const output = process.env.WEREWOLF_DECK_SCREENSHOTS;
 if (output) await mkdir(output, { recursive: true });
@@ -34,6 +34,7 @@ try {
     const classic = button(t("Cổ điển", "Classic"));
     await classic.waitFor();
     await snap("setup");
+    if (viewport.width <= 390) await checkDeckChoices(deck.locator(".match-deck-options"));
     if (legacyKey) await button("Khôi phục bộ bài từng lưu trên máy").click();
     await classic.focus();
     await host.keyboard.press("Space");

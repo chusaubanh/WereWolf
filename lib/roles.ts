@@ -7,13 +7,13 @@ export type GameFaction = Team | "cupid" | "vampire";
 
 export type RoleId =
   // Phe Dân
-  | "villager" | "seer" | "guard" | "witch" | "hunter" | "cupid" | "elder" | "idiot" | "prince"
+  | "villager" | "seer" | "guard" | "witch" | "hunter" | "elder" | "idiot" | "prince"
   | "cursed" | "lycan" | "mason" | "littlegirl" | "medium" | "fox" | "beartamer" | "apprentice"
   | "scapegoat" | "mayor"
   // Phe Sói
   | "wolf" | "wolfchief" | "alphawolf" | "wolfcub" | "wolfseer" | "minion" | "sorcerer"
   // Phe thứ ba
-  | "whitewolf" | "tanner" | "serialkiller" | "piper" | UltimateRoleId;
+  | "cupid" | "whitewolf" | "tanner" | "serialkiller" | "piper" | UltimateRoleId;
 
 export interface Role {
   id: RoleId;
@@ -58,7 +58,7 @@ export const ROLES: Record<RoleId, Role> = {
   hunter: R({ id: "hunter", name: "Thợ săn", icon: "🏹", team: "village", auto: true,
     short: "Khi chết (bị cắn hay bị treo) được bắn chết ngay 1 người.",
     rules: ["Chết vì bất kỳ lý do nào cũng được bắn ngay 1 người.", "Người bị bắn chết ngay, không cứu được."] }),
-  cupid: R({ id: "cupid", name: "Thần tình yêu", icon: "💘", team: "village", auto: true,
+  cupid: R({ id: "cupid", name: "Thần tình yêu", icon: "💘", team: "solo", auto: true,
     short: "Đêm đầu ghép đôi 2 người. Một người chết thì người kia chết theo.",
     rules: ["Chỉ thức đêm đầu, chọn 2 người (có thể chọn mình).", "Hai người được ghép giữ kỹ năng gốc, thấy lá bài của nhau và cùng Cupid lập phe thứ ba (Cupid và cặp đôi).", "Phe thứ ba (Cupid và cặp đôi) thắng khi cả cặp còn sống và tất cả người ngoài phe đã bị loại, kể cả khi Cupid đã chết.", "Một người chết thì người kia chết theo ngay. Cupid trở thành Dân làng."] }),
   elder: R({ id: "elder", name: "Già làng", icon: "👴", team: "village", auto: true,

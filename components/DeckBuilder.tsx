@@ -248,11 +248,12 @@ function DeckEditor({ server, seatCount, request, reload, legacy }: {
         </section>}
         {section === "decks" && <>
           <div className="match-deck-options" role="group" aria-label={t("Chọn bộ bài")}>
-            {DECK_IDS.map((id) => <button key={id} className="btn" type="button" aria-pressed={config.deckId === id}
+            {DECK_IDS.map((id) => <button key={id} className="btn" type="button" aria-label={t(DECK_COLLECTIONS[id].name)} aria-pressed={config.deckId === id}
               disabled={busy} onClick={() => selectCollection(id)}>
               <img src={DECK_COLLECTIONS[id].cover ?? DECK_COLLECTIONS[id].artwork} alt="" width={96} height={144} />
-              <span>{t(DECK_COLLECTIONS[id].name)}</span>
-              {config.deckId === id && <Check size={16} aria-hidden="true" />}
+              <span className="deck-choice-name">{t(DECK_COLLECTIONS[id].name)}</span>
+              <span className="deck-choice-short">{t(DECK_COLLECTIONS[id].shortName)}</span>
+              {config.deckId === id && <Check className="deck-choice-check" size={20} aria-hidden="true" />}
             </button>)}
           </div>
         {doubleFace ? <div className="deck-buttons">

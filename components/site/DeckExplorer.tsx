@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useTranslate } from "@/components/Language";
 import { MoreLink } from "@/components/site/MoreLink";
 import { SectionHead } from "@/components/site/SectionHead";
@@ -23,9 +23,11 @@ export function DeckExplorer({ title = "Chọn bộ bài của bạn", kicker = 
       <div className="home-split">
         <div className="deck-covers" role="group" aria-label={t("Bộ bài")}>
           {DECK_IDS.map((id) => (
-            <button type="button" key={id} aria-pressed={pick === id} onClick={() => setPick(id)} style={{ "--accent": ACCENT[id] } as React.CSSProperties}>
+            <button type="button" key={id} aria-label={t(DECK_COLLECTIONS[id].name)} aria-pressed={pick === id} onClick={() => setPick(id)} style={{ "--accent": ACCENT[id] } as React.CSSProperties}>
               <Image src={DECK_COLLECTIONS[id].cover ?? DECK_COLLECTIONS[id].artwork} alt="" width={420} height={630} sizes="(max-width: 800px) 30vw, 180px" quality={50} />
-              <span>{pick === id ? "✓ " : ""}{t(DECK_COLLECTIONS[id].name)}</span>
+              <span className="deck-choice-name">{t(DECK_COLLECTIONS[id].name)}</span>
+              <span className="deck-choice-short">{t(DECK_COLLECTIONS[id].shortName)}</span>
+              {pick === id && <Check className="deck-choice-check" size={20} aria-hidden="true" />}
             </button>
           ))}
         </div>

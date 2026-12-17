@@ -1,14 +1,26 @@
 import assert from "node:assert/strict";
 import { makeMatchConfig, readDeckConfig, readMatchConfig, validateDeck, villagerAdjustment, type DeckConfig } from "../lib/deck.ts";
 import { DECK_COLLECTIONS, DECK_IDS } from "../lib/deck-collections.ts";
-import { dealDoubleFace, doubleFaceComposition } from "../lib/double-face.ts";
-import { checkWinner, hang, hasRolePower, isAlive, kill, newGame, seerSeesWolf, type GameState, type Roles } from "../lib/game.ts";
+import { dealDoubleFace, doubleFaceAbilities, doubleFaceComposition } from "../lib/double-face.ts";
+import { checkWinner, gameFaction, hang, hasRolePower, isAlive, kill, newGame, seerSeesWolf, type GameState, type Roles } from "../lib/game.ts";
 import { dayVoters, parseDayDecision, resolveDayDecision, reviewDayAction } from "../lib/manual-day.ts";
-import { MAX_PLAYERS, MIN_ROOM_PLAYERS, PRESETS, ROLE_ORDER, type Composition } from "../lib/roles.ts";
+import { MAX_PLAYERS, MIN_ROOM_PLAYERS, PRESETS, ROLES, ROLE_ORDER, type Composition } from "../lib/roles.ts";
 
 const config = (composition: Composition, mode: DeckConfig["mode"] = "manual"): DeckConfig =>
   ({ composition, mode, discussionMinutes: 3 });
 const issues = (composition: Composition, cards: number, mode?: DeckConfig["mode"]) => validateDeck(config(composition, mode), cards).issues;
+
+{
+  const cards: Roles = { 1: "cupid", 2: "villager", 3: "seer" };
+  const current: GameState = { ...newGame(), cupidFaction: true };
+  assert.equal(ROLES.cupid.team, "solo");
+  assert.equal(gameFaction(current, cards, 1), "solo");
+  assert.equal(gameFaction({ ...current, lovers: [2, 3] }, cards, 1), "cupid");
+  assert.equal(gameFaction({ ...current, cupidBondBroken: true }, cards, 1), "village");
+  assert.equal(gameFaction(newGame(), cards, 1), "village", "legacy room");
+  assert.deepEqual(doubleFaceAbilities(["wolf", "cupid"]), ["cupid"]);
+  assert.deepEqual(doubleFaceAbilities(["cupid", "villager"]), ["cupid"]);
+}
 
 for (const preset of PRESETS) {
   for (let n = MIN_ROOM_PLAYERS; n <= MAX_PLAYERS; n++) {

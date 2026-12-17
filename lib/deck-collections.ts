@@ -10,6 +10,7 @@ export type RulesetId = "single-role" | DoubleFaceRuleset;
 
 interface DeckCollection {
   name: string;
+  shortName: string;
   description: string;
   artwork: string;
   cover?: string;
@@ -38,6 +39,7 @@ export const DECK_COLLECTIONS: Readonly<Record<DeckId, DeckCollection>> = {
   classic: {
     ...singleRole,
     name: "Ma Sói Truyền Thống",
+    shortName: "Truyền Thống",
     description: "Vai quen thuộc cho bàn mới chơi và những ván suy luận cổ điển.",
     artwork: "/decks/classic-hero.webp",
     cover: "/decks/classic-cover.webp",
@@ -47,6 +49,7 @@ export const DECK_COLLECTIONS: Readonly<Record<DeckId, DeckCollection>> = {
   expanded: {
     ...singleRole,
     name: "Ma Sói Mở Rộng",
+    shortName: "Mở Rộng",
     description: "Có thêm vai đổi phe, Sói đặc biệt và những phe có điều kiện thắng riêng.",
     artwork: "/decks/expanded-hero.webp",
     cover: "/decks/expanded-cover.webp",
@@ -55,6 +58,7 @@ export const DECK_COLLECTIONS: Readonly<Record<DeckId, DeckCollection>> = {
   },
   "double-face": {
     name: "Ma Sói Hai Mặt",
+    shortName: "Hai Mặt",
     description: "Mỗi ghế nhận hai lá. Chọn vai công khai với phe bí mật, hoặc giữ kín cả hai.",
     artwork: "/decks/double-face-hero.webp",
     cover: "/decks/double-face-cover.webp",

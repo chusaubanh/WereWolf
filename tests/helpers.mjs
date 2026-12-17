@@ -23,6 +23,20 @@ export async function openPage(browser, viewport, storage = {}) {
   return page;
 }
 
+export async function checkDeckChoices(group) {
+  await group.evaluate(() => document.fonts.ready);
+  const rows = await group.locator("button").evaluateAll(buttons => buttons.map(button => {
+    const label = button.querySelector(".deck-choice-short");
+    const image = button.querySelector("img");
+    return {
+      top: image.getBoundingClientRect().top,
+      singleLine: label.offsetHeight > 0 && label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)),
+    };
+  }));
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every(row => row.singleLine && Math.abs(row.top - rows[0].top) < 1), JSON.stringify(rows));
+}
+
 export const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 export async function prepareDeck(send, room, composition, mode = "manual") {

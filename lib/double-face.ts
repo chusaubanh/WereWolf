@@ -1,4 +1,4 @@
-import { ROLES, type Composition, type RoleId } from "./roles.ts";
+import type { Composition, RoleId } from "./roles.ts";
 
 export const DOUBLE_FACE_ROLES = ["seer", "hunter", "witch", "cupid", "guard", "elder", "scapegoat", "villager"] as const;
 export const DOUBLE_FACE_MIN = 7;
@@ -30,4 +30,4 @@ export function dealDoubleFace(
 }
 
 export const doubleFaceFaction = (hand: DoubleFaceHand) => hand.includes("wolf") ? "wolf" : "village";
-export const doubleFaceAbilities = (hand: DoubleFaceHand) => hand.filter((id) => ROLES[id].team === "village" && id !== "villager");
+export const doubleFaceAbilities = (hand: DoubleFaceHand) => hand.filter((id) => id !== "villager" && DOUBLE_FACE_ROLES.some(role => role === id));

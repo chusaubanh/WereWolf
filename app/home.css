@@ -182,6 +182,10 @@
   border: 2px solid #b98c5340; border-radius: 8px; cursor: pointer; font: 600 .88rem/1.3 var(--typeface);
   transition: border-color 150ms ease, transform 150ms ease;
 }
+@media (max-width: 420px) {
+  .deck-covers { gap: 6px; }
+  .deck-covers button { padding: 4px 2px; }
+}
 .deck-covers img, .role-strip img { display: block; width: 100%; height: auto; border-radius: 4px; }
 .deck-covers button:hover, .role-strip button:hover { border-color: var(--gold); }
 .deck-covers button[aria-pressed="true"] { border-color: var(--accent); background: #ffffff10; }
