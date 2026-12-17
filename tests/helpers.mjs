@@ -24,7 +24,14 @@ export async function openPage(browser, viewport, storage = {}) {
 }
 
 export async function checkDeckChoices(group) {
-  await group.evaluate(() => document.fonts.ready);
+  // A mouse click leaves the cover raised by its hover transition, even at phone widths.
+  await group.page().mouse.move(0, 0);
+  await group.evaluate(async element => {
+    await document.fonts.ready;
+    const transitions = element.getAnimations({ subtree: true })
+      .filter(animation => animation instanceof CSSTransition && animation.transitionProperty === "transform");
+    await Promise.all(transitions.map(animation => animation.finished));
+  });
   const rows = await group.locator("button").evaluateAll(buttons => buttons.map(button => {
     const label = button.querySelector(".deck-choice-short");
     const image = button.querySelector("img");
