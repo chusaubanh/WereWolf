@@ -1,6 +1,11 @@
 # WereWolf · Thiết kế và kiểm thử giao diện
 
-Đọc [AGENTS.md](AGENTS.md), [các đặc tả WereWolf](Spec/) và [hướng dẫn trải nghiệm trang giới thiệu](Spec/WereWolf-SPEC-10-Interactive-Web-Experience.md). Khi làm việc với bàn chơi, đối chiếu [SPEC-12](Spec/WereWolf-SPEC-12-Game-Master-UX-Refinement.md). Quyết định về vai, phe và kết quả phải theo dữ liệu của game.
+## Bắt đầu mỗi công việc
+
+1. Kiểm tra thư mục và nhánh bằng `git rev-parse --show-toplevel` và `git status -sb`. Khi có nhiều worktree, xác nhận file đang mở, mã nguồn đang sửa và máy chủ local cùng thuộc bản cần kiểm tra.
+2. Đọc phần liên quan trong [các đặc tả WereWolf](Spec/). Với trang giới thiệu, xem [SPEC-10](Spec/WereWolf-SPEC-10-Interactive-Web-Experience.md). Với bàn chơi, xem [SPEC-12](Spec/WereWolf-SPEC-12-Game-Master-UX-Refinement.md). Quyết định về vai, phe và kết quả phải theo dữ liệu của game.
+3. Khi chỉnh giao diện, xem màn hình hiện tại trước khi sửa. Mặc định giữ thiết kế đã duyệt, chỉ căn chỉnh và bổ sung hiệu ứng nhẹ. Chỉ đổi bố cục hoặc luồng thao tác khi người dùng yêu cầu.
+4. Chọn skill và bài kiểm tra theo phạm vi thay đổi. Khi bàn giao, nêu rõ bản đã sửa, kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Nguyên tắc khi tinh chỉnh
 
