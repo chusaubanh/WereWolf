@@ -1,0 +1,150 @@
+.site-home:has(.guide-page) .landing-header {
+  background: #191411; padding-block: env(safe-area-inset-top) 0;
+  padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  border-bottom: 1px solid #644936;
+}
+.site-home:has(.guide-page) .landing-nav { width: min(100%, 1268px); padding: 0; min-height: 75px; }
+.site-home:has(.guide-page) .forged-frame { display: none; }
+.site-home:has(.guide-page) .forged-brand img:first-child { width: 32px; height: 32px; }
+.site-home:has(.guide-page) .forged-brand img:last-child { width: 96px; }
+.site-home:has(.guide-page) .landing-nav-play { --play-cut: inset(0 round 6px); }
+.site-home:has(.guide-page) .landing-nav-play::after { background: #803c2d; }
+.site-home:has(.guide-page) .landing-nav-toggle { background: transparent; border: 0; }
+
+.info-page.guide-page {
+  --guide-line: #755236;
+  width: min(1120px, 100% - 2 * max(16px, env(safe-area-inset-left), env(safe-area-inset-right)));
+  padding: 38px 0 110px;
+}
+.guide-title, .tutorial-views, .tutorial-views button, .guide-count, .guide-hint, .guide-reference > summary,
+.tutorial-steps button, .tutorial-nav, .guide-jump { display: flex; align-items: center; gap: 12px; }
+.guide-title { justify-content: space-between; margin-bottom: 26px; }
+.guide-title h1 { margin: 0; font: 700 3rem/1.18 var(--serif); }
+.tutorial-views { gap: 0; padding: 4px; border-radius: 10px; border: 1px solid var(--guide-line); }
+.tutorial-views button, .tutorial-steps button {
+  background: transparent; border: 0; color: inherit; cursor: pointer;
+  min-height: 44px; font-weight: 600; overflow-wrap: anywhere;
+}
+.tutorial-views button { justify-content: center; border-radius: 6px; padding: 0 16px; min-height: 46px; }
+.tutorial-views button[aria-pressed=true] { background: var(--action); color: var(--action-text); }
+.guide-page svg { flex: none; }
+.tutorial {
+  display: grid; grid-template-columns: 235px minmax(0,1fr); gap: 44px;
+  padding: 36px; border: 1px solid var(--guide-line); border-radius: 12px;
+  background: linear-gradient(100deg,#211a16 24%,#1c1511ed 48%,#170f0866), url(/site/village-night.webp) center / cover;
+}
+.tutorial-steps { list-style: none; padding: 0 28px 0 0; margin: 0; border-right: 1px solid var(--site-line); }
+.tutorial-steps button { width: 100%; min-height: 62px; padding: 8px 0; text-align: left; }
+.tutorial-steps li + li { box-shadow: inset 0 1px var(--site-line); }
+.tutorial-steps button[aria-current=step] { color: var(--action); background: #38291e; }
+.tutorial-steps svg, .guide-reference > summary svg, .guide-hint, .guide-count .home-kicker { color: var(--action); }
+.tutorial-panel {
+  display: grid; grid-template-columns: minmax(0,1fr) 40.5%; gap: 16px 44px;
+  grid-template-areas: "count art" "copy art" "hint art" "nav art"; align-content: center;
+}
+.guide-count { grid-area: count; justify-content: space-between; }
+.guide-count .home-kicker { margin: 0; }
+.guide-jump { display: none; }
+.guide-copy { grid-area: copy; }
+.guide-copy h2 { margin: 0; font: 700 clamp(1.65rem, 2.5vw, 2.25rem)/1.2 var(--serif); }
+.tutorial-line { margin: 14px 0 0; line-height: 1.55; }
+.guide-hint { grid-area: hint; margin: 0; font-size: .95rem; }
+.guide-art { grid-area: art; width: 100%; align-self: center; justify-self: center; aspect-ratio: 310 / 334; }
+.guide-art > img, .guide-art > a, .guide-art a img, .guide-card {
+  width: 100%; height: 100%; display: block; object-fit: cover; background: #30211a;
+  border: 1px solid #c19159; border-radius: 16px; box-shadow: 0 12px 28px #0007;
+}
+.guide-art > a { border: 0; }
+.guide-art .guide-shot { object-fit: contain; background: #181311; }
+@media (min-width: 700px) and (max-width: 900px) and (max-height: 480px) {
+  .guide-page .guide-title { display: flex; margin-bottom: 6px; }
+  .guide-page .tutorial-views { width: 50%; }
+  .guide-page .tutorial-panel {
+    grid-template-areas: "count art" "copy art" "hint art" "nav art";
+    grid-template-columns: minmax(0,1fr) 32%; gap: 4px 20px;
+  }
+  .guide-page .guide-art { width: min(100%, 48svh); }
+  .guide-page .tutorial-line { margin-top: 4px; }
+  .guide-page .guide-hint { justify-content: start; text-align: left; }
+}
+.guide-card {
+  display: flex; flex-direction: column; padding: 2%; cursor: pointer; user-select: none;
+  -webkit-touch-callout: none; touch-action: manipulation; color: inherit; container-type: inline-size;
+}
+.guide-card img { width: 100%; aspect-ratio: 1.5; object-fit: cover; border-radius: 10px 10px 0 0; pointer-events: none; }
+.guide-card span { margin: auto; font-size: clamp(.82rem, 6.5cqi, 1.25rem); font-weight: 600; }
+.guide-card small { display: block; margin-top: 3px; font-size: max(.7rem, .7em); color: var(--landing-muted); font-weight: 400; }
+.tutorial-nav { grid-area: nav; margin-top: 14px; gap: 10px; }
+.tutorial-nav .btn { padding-inline: 16px; border-radius: 6px; min-height: 46px; }
+.tutorial-nav .btn:first-child, .guide-jump { background: #251c17; border: 1px solid var(--guide-line); }
+.tutorial-nav .primary { flex: 1; }
+.guide-reference { border-bottom: 1px solid var(--guide-line); }
+.guide-reference > summary { min-height: 73px; font-weight: 600; list-style: none; }
+.guide-reference > summary::-webkit-details-marker { display: none; }
+.guide-reference > summary svg:last-child { margin-left: auto; }
+.guide-reference[open] > summary svg:last-child { transform: rotate(180deg); }
+.guide-reference[open] { padding-bottom: 24px; }
+.guide-reference .info-reading > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--action); }
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-steps button:hover, .guide-reference > summary:hover { color: var(--action); }
+  .guide-card:hover { border-color: var(--action); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-line { animation: guide-step 160ms ease-out; }
+  .tutorial-views button, .tutorial-steps button { transition: background-color 140ms ease; }
+}
+@keyframes guide-step { from { opacity: .6; transform: translateY(2px); } }
+
+@media (min-width: 901px) {
+  .tutorial-panel { grid-template-rows: 1fr auto auto 1fr; }
+  .guide-count { align-self: end; }
+  .tutorial-nav { align-self: start; margin-top: 0; }
+  .guide-art { max-width: 310px; justify-self: start; }
+  .guide-copy { max-width: 360px; }
+  .site-home:has(.guide-page) .language-switch button { border: 0; background: transparent; font-size: .9rem; }
+  .site-home:has(.guide-page) .language-switch button[aria-pressed=true] { color: var(--action); }
+}
+@media (max-width: 1100px) {
+  .tutorial { grid-template-columns: 190px minmax(0,1fr); gap: 22px; padding: 22px; }
+  .tutorial-panel { column-gap: 20px; }
+}
+@media (max-width: 900px) {
+  .site-home:has(.guide-page) .landing-nav { min-height: 59px; gap: 8px; }
+  .info-page.guide-page { padding-top: 16px; }
+  .guide-title { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-bottom: 14px; }
+  .guide-title h1 { font-size: 1.9rem; }
+  .tutorial-views button { flex: 1; padding: 0 4px; min-height: 44px; }
+  .tutorial { display: block; padding: 16px; background-image: linear-gradient(115deg,#211a16 20%,#19110ba6), url(/site/village-night.webp); }
+  .tutorial-steps { display: none; }
+  .tutorial-panel { grid-template-areas: "count" "copy" "art" "hint" "nav"; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .guide-copy h2 { font-size: 1.7rem; }
+  .tutorial-line { margin-top: 9px; }
+  .guide-jump { display: flex; position: relative; min-height: 44px; padding-inline: 12px; border-radius: 6px; font-size: .9375rem; font-weight: 600; }
+  .guide-jump select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+  .guide-jump:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }
+  .guide-art { width: min(100%, clamp(155px, 26svh, 255px)); }
+  .guide-art:has(.guide-shot) { width: min(100%, 42svh); aspect-ratio: 1.7; }
+  .guide-hint { justify-content: center; text-align: center; }
+  .tutorial-nav { margin: 0; }
+  .tutorial-nav .btn { padding-inline: 10px; gap: 6px; }
+  .guide-reference > summary { min-height: 58px; }
+}
+@media (max-width: 900px) and (max-height: 710px) {
+  .site-home:has(.guide-page) .landing-nav { min-height: 53px; }
+  .info-page.guide-page { padding-top: 8px; }
+  .guide-title { gap: 8px; margin-bottom: 10px; }
+  .guide-title h1 { font-size: 1.6rem; }
+  .tutorial { padding: 12px; }
+  .tutorial-panel { gap: 8px; }
+  .guide-copy h2 { font-size: 1.6rem; }
+  .guide-art { width: min(100%, clamp(120px, 27svh, 172px)); }
+}
+@media (max-width: 350px) {
+  .tutorial-views button { gap: 6px; font-size: .92rem; }
+  .guide-art { width: 128px; }
+  .guide-art:has(.guide-shot) { width: min(100%, 34svh); }
+  .tutorial-panel { gap: 6px; }
+  .tutorial-line { font-size: .9375rem; }
+  .tutorial-nav .btn { padding-inline: 6px; font-size: .9rem; }
+  .guide-hint { gap: 4px; font-size: .85rem; }
+}

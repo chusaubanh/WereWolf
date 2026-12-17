@@ -54,6 +54,11 @@ try {
     await site.goto(base + path);
     if (waitFor) await site.getByText(waitFor, { exact: true }).first().waitFor();
     else await site.getByRole("heading", { level: 1 }).first().waitFor();
+    if (path === "/how-to-play") {
+      await site.waitForFunction(() => Object.keys(document.querySelector(".guide-jump select")).some(key => key.startsWith("__react")));
+      await site.locator(".guide-jump select").selectOption("1");
+      await site.locator(".guide-card").waitFor();
+    }
     await capture(site, filename);
   }
   await site.goto(base);

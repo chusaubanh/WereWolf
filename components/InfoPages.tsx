@@ -8,6 +8,7 @@ import { RoleCard } from "@/components/RoleCard";
 import { MoreLink } from "@/components/site/MoreLink";
 import { PlayActions } from "@/components/site/PlayActions";
 import { useTranslate } from "@/components/Language";
+import { BookOpen, ChevronDown, WifiOff } from "lucide-react";
 import { TutorialStepper } from "@/components/TutorialStepper";
 import { DECK_COLLECTIONS, DECK_IDS, type DeckId } from "@/lib/deck-collections";
 import { searchable, translateEnglish } from "@/lib/translate";
@@ -178,60 +179,72 @@ const roundSteps = [
 export function HowToPlayPage() {
   const t = useTranslate();
   return (
-    <article className="info-page">
-      <header className="info-lead">
-        <h1>{t("Hướng dẫn chơi WereWolf")}</h1>
-        <p>{t("Chuẩn bị một điện thoại cho mỗi người chơi và một máy riêng cho quản trò. Bàn 3–20 người có thể bắt đầu, luật chuẩn phù hợp từ 5 người.")}</p>
-        <PlayActions className="info-actions" />
-      </header>
+    <article className="info-page guide-page">
       <TutorialStepper />
-      <h2 className="guide-heading" id="full-guide">{t("Hướng dẫn đầy đủ")}</h2>
-      <section className="info-section" aria-labelledby="setup-table">
-        <h2 id="setup-table">{t("Trước khi bắt đầu")}</h2>
+      <details className="guide-reference" id="full-guide">
+        <summary><BookOpen size={18} />{t("Tra cứu luật chơi")}<ChevronDown size={16} /></summary>
         <div className="info-reading">
-          <h3>{t("Quản trò")}</h3>
-          <p>{t("Tạo phòng, đặt số ghế và gửi QR hoặc mã phòng. Khi mọi người đã ngồi, chọn bộ mẫu hoặc tự chỉnh vai rồi chia bài.")}</p>
-          <p>{t("Khi số ghế có người thay đổi, chỉnh số lá cho khớp và xem lại cảnh báo trước khi xác nhận chia bài.")}</p>
+          <p>{t("Chuẩn bị một điện thoại cho mỗi người chơi và một máy riêng cho quản trò. Bàn 3–20 người có thể bắt đầu, luật chuẩn phù hợp từ 5 người.")}</p>
+          <Link href="/features">{t("Nhân vật")}</Link> · <Link href="/decks">{t("Bộ bài")}</Link>
+          <PlayActions className="info-actions" />
+        </div>
+        <section className="info-section" aria-labelledby="setup-table">
+          <h2 id="setup-table">{t("Trước khi bắt đầu")}</h2>
+          <div className="info-reading">
+            <h3>{t("Quản trò")}</h3>
+            <p>{t("Tạo phòng, đặt số ghế và gửi QR hoặc mã phòng. Khi mọi người đã ngồi, chọn bộ mẫu hoặc tự chỉnh vai rồi chia bài.")}</p>
+            <p>{t("Khi số ghế có người thay đổi, chỉnh số lá cho khớp và xem lại cảnh báo trước khi xác nhận chia bài.")}</p>
+            <h3>{t("Người chơi")}</h3>
+            <p>{t("Đặt tên, nhập mã 4 ký tự hoặc quét QR và chọn ghế tương ứng với chỗ ngồi. Sau khi chia bài, bấm giữ thẻ để xem vai riêng.")}</p>
+          </div>
+        </section>
+        <section className="info-section" aria-labelledby="table-vote">
+          <h2 id="table-vote">{t("Bỏ phiếu quanh bàn")}</h2>
+          <div className="info-reading">
+            <p>{t("Trong chế độ quản trò, cả bàn tranh luận và bỏ phiếu trực tiếp. Quản trò có thể ghi quyết định của cả bàn hoặc nhập số phiếu từng ghế.")}</p>
+            <p>{t("Quản trò xem trước kết quả trên máy riêng rồi công bố ai bị loại. Điện thoại người chơi chỉ nhận kết quả đã công bố.")}</p>
+          </div>
+        </section>
+        <section className="info-section info-round" aria-labelledby="round-title">
+          <h2 id="round-title">{t("Một vòng chơi quanh bàn")}</h2>
+          <div className="info-round-layout">
+            <ol className="info-timeline">
+              {roundSteps.map(([title, description]) => (
+                <li key={title}>
+                  <h3>{t(title)}</h3>
+                  <p>{t(description)}</p>
+                </li>
+              ))}
+            </ol>
+            <Image className="info-screenshot" src="/guide/table-night.webp" width={1440} height={960} sizes="(max-width: 800px) 100vw, 320px" alt={t("Nhóm bạn chơi Ma Sói và tranh luận quanh bàn")} />
+          </div>
+        </section>
+        <section className="info-section info-faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">{t("Câu hỏi thường gặp")}</h2>
+          <details><summary>{t("Khi nào cả bàn được xem các lá bài?")}</summary>
+            <p>{t("Khi quản trò công bố kết thúc ván Manual, người có ghế sẽ thấy toàn bộ vai và diễn biến đã ghi nhận. Quản trò có thể mở ván mới với cùng mã phòng và ghế.")}</p>
+          </details>
+          <details><summary>{t("Phòng dùng vai phe thứ ba thì chơi thế nào?")}</summary>
+            <p>{t("Người chơi nhận thẻ như bình thường. Quản trò dẫn lượt và nhập kết quả trên máy của mình.")}</p>
+          </details>
+          <details><summary>{t("Lỡ đóng tab quản trò thì sao?")}</summary>
+            <p>{t("Mở lại màn tạo phòng trên cùng trình duyệt và cùng tên miền, rồi chọn Mở lại phòng. Quyền quản trò được lưu trong trình duyệt đó.")}</p>
+          </details>
+          <details><summary>{t("Có cần ai tạo tài khoản trước không?")}</summary>
+            <p>{t("Ai cũng có thể mở bàn hoặc vào phòng bằng mã và tên hiển thị, không cần tài khoản.")}</p>
+          </details>
+        </section>
+      </details>
+      <details className="guide-reference">
+        <summary><WifiOff size={18} />{t("Mất kết nối khi đang chơi")}<ChevronDown size={16} /></summary>
+        <div className="info-reading">
           <h3>{t("Người chơi")}</h3>
-          <p>{t("Đặt tên, nhập mã 4 ký tự hoặc quét QR và chọn ghế tương ứng với chỗ ngồi. Sau khi chia bài, bấm giữ thẻ để xem vai riêng.")}</p>
+          <p>{t("Kiểm tra mạng rồi mở lại liên kết phòng trên cùng trình duyệt. Nếu chưa thấy ghế của mình, hãy báo quản trò.")}</p>
+          <h3>{t("Quản trò")}</h3>
+          <p>{t("Chờ kết nối lại và kiểm tra trạng thái ván trước khi thực hiện lại thao tác. Nếu mất quyền quản trò, dùng mã khôi phục trên máy riêng.")}</p>
+          <Link href="/play#recover">{t("Khôi phục quyền quản trò")}</Link>
         </div>
-      </section>
-      <section className="info-section" aria-labelledby="table-vote">
-        <h2 id="table-vote">{t("Bỏ phiếu quanh bàn")}</h2>
-        <div className="info-reading">
-          <p>{t("Trong chế độ quản trò, cả bàn tranh luận và bỏ phiếu trực tiếp. Quản trò có thể ghi quyết định của cả bàn hoặc nhập số phiếu từng ghế.")}</p>
-          <p>{t("Quản trò xem trước kết quả trên máy riêng rồi công bố ai bị loại. Điện thoại người chơi chỉ nhận kết quả đã công bố.")}</p>
-        </div>
-      </section>
-      <section className="info-section info-round" aria-labelledby="round-title">
-        <h2 id="round-title">{t("Một vòng chơi quanh bàn")}</h2>
-        <div className="info-round-layout">
-          <ol className="info-timeline">
-            {roundSteps.map(([title, description]) => (
-              <li key={title}>
-                <h3>{t(title)}</h3>
-                <p>{t(description)}</p>
-              </li>
-            ))}
-          </ol>
-          <Image className="info-screenshot" src="/guide/table-night.webp" width={1440} height={960} sizes="(max-width: 800px) 100vw, 320px" alt={t("Nhóm bạn chơi Ma Sói và tranh luận quanh bàn")} />
-        </div>
-      </section>
-      <section className="info-section info-faq" aria-labelledby="faq-title">
-        <h2 id="faq-title">{t("Câu hỏi thường gặp")}</h2>
-        <details><summary>{t("Khi nào cả bàn được xem các lá bài?")}</summary>
-          <p>{t("Khi quản trò công bố kết thúc ván Manual, người có ghế sẽ thấy toàn bộ vai và diễn biến đã ghi nhận. Quản trò có thể mở ván mới với cùng mã phòng và ghế.")}</p>
-        </details>
-        <details><summary>{t("Phòng dùng vai phe thứ ba thì chơi thế nào?")}</summary>
-          <p>{t("Người chơi nhận thẻ như bình thường. Quản trò dẫn lượt và nhập kết quả trên máy của mình.")}</p>
-        </details>
-        <details><summary>{t("Lỡ đóng tab quản trò thì sao?")}</summary>
-          <p>{t("Mở lại màn tạo phòng trên cùng trình duyệt và cùng tên miền, rồi chọn Mở lại phòng. Quyền quản trò được lưu trong trình duyệt đó.")}</p>
-        </details>
-        <details><summary>{t("Có cần ai tạo tài khoản trước không?")}</summary>
-          <p>{t("Ai cũng có thể mở bàn hoặc vào phòng bằng mã và tên hiển thị, không cần tài khoản.")}</p>
-        </details>
-      </section>
+      </details>
     </article>
   );
 }

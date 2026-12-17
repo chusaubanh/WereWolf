@@ -149,23 +149,25 @@ try {
   // ---- tutorial ----
   await page.goto(base + "/how-to-play");
   const indicator = page.locator(".tutorial-panel .home-kicker");
+  const steps = page.locator(".tutorial-steps button");
+  assert.equal(await steps.count(), 6);
   for (const view of ["Người chơi", "Quản trò"]) {
-    await page.getByRole("button", { name: new RegExp(`^(✓ )?${view}$`) }).click();
-    await page.getByRole("button", { name: /^1 Tập hợp/ }).click();
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await steps.first().click();
     for (let n = 1; n <= 6; n++) {
-      assert.match(await indicator.innerText(), new RegExp(`${n} / 6`));
-      if (n < 6) await page.getByRole("button", { name: "Tiếp" }).click();
+      assert.ok((await indicator.innerText()).includes(`0${n} / 06`));
+      if (n < 6) await page.locator(".tutorial-nav .primary").click();
     }
-    assert.equal(await page.getByRole("button", { name: "Tiếp" }).isDisabled(), true);
+    assert.equal(await page.locator(".tutorial-nav a").getAttribute("href"), view === "Người chơi" ? "/play" : "/play#host");
     await page.getByRole("button", { name: /Trước/ }).click();
-    assert.match(await indicator.innerText(), /5 \/ 6/);
+    assert.match(await indicator.innerText(), /05 \/ 06/);
   }
-  await page.getByRole("button", { name: /^3 Ban đêm/ }).click();
-  await page.getByRole("button", { name: /^(✓ )?Người chơi$/ }).click();
+  await steps.nth(2).click();
+  await page.getByRole("button", { name: "Người chơi", exact: true }).click();
   await page.getByText("Nhắm mắt, thức dậy khi được gọi").waitFor();
-  await page.getByRole("button", { name: /^(✓ )?Quản trò$/ }).click();
+  await page.getByRole("button", { name: "Quản trò", exact: true }).click();
   await page.getByText("Gọi vai, ghi nhận hành động").waitFor();
-  assert.match(await indicator.innerText(), /3 \/ 6/, "switching view keeps the step");
+  assert.match(await indicator.innerText(), /03 \/ 06/, "switching view keeps the step");
   await page.getByRole("img", { name: "Màn hình quản trò đang gọi Tiên tri trong đêm" }).waitFor();
 
   // ---- support ----
@@ -200,11 +202,28 @@ try {
     const nav = await guide.locator(".tutorial-nav").boundingBox();
     assert.ok(nav && nav.y + nav.height <= 844, "First step navigation fits the phone");
     await guide.setViewportSize({ width: 360, height: 640 });
-    const heights = await guide.locator(".tutorial-steps button").evaluateAll(buttons =>
-      buttons.map(button => button.getBoundingClientRect().height));
-    assert.equal(heights.length, 6);
-    assert.ok(heights.every((height, i) => height >= 44 && height === heights[i - i % 3]));
-    await guide.locator(".tutorial-steps button").nth(1).click();
+    const jump = guide.locator(".guide-jump select");
+    assert.equal(await jump.locator("option").count(), 6);
+    assert.ok((await jump.boundingBox()).height >= 44);
+    await jump.selectOption("1");
+    const card = guide.locator(".guide-card");
+    await card.focus();
+    await guide.keyboard.down("Space");
+    assert.equal(await card.getAttribute("aria-pressed"), "true");
+    await guide.keyboard.up("Space");
+    assert.equal(await card.getAttribute("aria-pressed"), "false");
+    const box = await card.boundingBox();
+    await guide.mouse.move(box.x + 20, box.y + 20);
+    await guide.mouse.down();
+    assert.equal(await card.getAttribute("aria-pressed"), "true");
+    await guide.mouse.move(0, 0);
+    await guide.mouse.up();
+    assert.equal(await card.getAttribute("aria-pressed"), "false");
+    for (const item of await guide.locator(".guide-reference").all()) {
+      await item.locator(":scope > summary").click();
+      assert.ok(await item.evaluate(el => el.open));
+      await item.locator(":scope > summary").click();
+    }
     assert.equal(await guide.locator(".tutorial-line").evaluate(el => getComputedStyle(el).animationName), "none");
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });

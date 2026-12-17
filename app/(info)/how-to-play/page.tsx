@@ -1,3 +1,4 @@
+import "./guide.css";
 import type { Metadata } from "next";
 import { HowToPlayPage } from "@/components/InfoPages";
 

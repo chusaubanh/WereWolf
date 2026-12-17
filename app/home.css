@@ -121,7 +121,7 @@
 .site-home :is(.home-actions, .support-actions) .btn.primary, .site-home :where(.home-final) .btn { background: var(--parchment); border-color: var(--parchment); color: #1d140e; }
 
 /* One gold "selected" state for every toggle group. */
-.home-mode button[aria-pressed="true"], .faction-tabs button[aria-pressed="true"], .tutorial-views button[aria-pressed="true"], .tutorial-steps button[aria-current="step"] {
+.home-mode button[aria-pressed="true"], .faction-tabs button[aria-pressed="true"] {
   background: var(--gold); border-color: var(--gold); color: #1d140e;
 }
 
