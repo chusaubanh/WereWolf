@@ -139,7 +139,7 @@
   border-top: 1px solid var(--site-line);
 }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--landing-muted); }
+.site-footer nav a { display: inline-flex; min-width: 44px; align-items: center; min-height: 44px; color: var(--landing-muted); }
 .deck-detail .home-actions { margin-top: 18px; }
 .role-feature img, .deck-art, .pub-art img, .faction-body img { display: block; width: 100%; height: auto; border: 1px solid #b98c5366; border-radius: 6px; box-shadow: 0 18px 40px #000a; }
 .role-feature img, .deck-art, .faction-body img { animation: home-in 300ms ease both; }
@@ -216,6 +216,9 @@
 
 @media (max-width: 640px) {
   .home-hero-art img { object-position: 88% center; }
+  .home-tagline > span { text-wrap: balance; }
+  .home-actions .btn { flex: 1 1 auto; padding-inline: 12px; }
+  .site-footer nav { gap: 4px 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

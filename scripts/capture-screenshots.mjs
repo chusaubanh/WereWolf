@@ -97,7 +97,10 @@ try {
   await capture(host, "04-host-lobby");
   await button(s("Nhân vật", "Roles")).click();
   await host.locator(".advanced-deck input[type=search]").waitFor();
-  await host.locator(".advanced-deck input[type=search]").evaluate(el => el.scrollIntoView({block:"center"}));
+  await host.locator(".deck-overview").evaluate(el => {
+    const hud = document.querySelector(".game-hud").getBoundingClientRect();
+    window.scrollBy({ top: el.getBoundingClientRect().top - hud.bottom - 10, behavior: "instant" });
+  });
   await capture(host, "21-selection", false);
   await button(s("Xem lại để chia bài", "Review deck")).click();
   await button(s("Chia vai ngẫu nhiên", "Deal roles at random")).waitFor();

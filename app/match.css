@@ -110,7 +110,17 @@
 .collection-covers a { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 9px; color: inherit; text-decoration: none; transition: transform 160ms ease; }
 .collection-covers img { display: block; min-width: 0; width: 100%; max-width: 100%; aspect-ratio: 2 / 3; max-height: 370px; object-fit: cover; border: 1px solid var(--line); }
 .collection-covers strong { overflow-wrap: anywhere; }
-.deck-showcase > section { scroll-margin-top: 85px; }
+.deck-showcase > section { scroll-margin-top: calc(var(--game-hud-height, 77px) + 8px); }
+@media (max-width: 520px) {
+  .match-actions { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .match-actions .deck-buttons { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
+  .match-actions .btn { white-space: normal; padding: 5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .match-actions .btn:only-child { grid-column: 1 / -1; }
+  .advanced-deck :is(button, input, select, summary) { scroll-margin-block-end: 110px; }
+}
+@media (max-height: 480px) {
+  .match-actions, .match-sidebar { position: static; }
+}
 .deck-showcase .match-deck-hero { min-height: clamp(275px, 44vw, 560px); }
 .deck-showcase .collection-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 12px; }
 .collection-roster img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }

@@ -96,7 +96,7 @@
 .transport button, .transport select, .transport input { min-width: 44px; min-height: 44px; }
 .transport button { padding: 0; justify-content: center; }
 .options { gap: .3rem; min-width: 0; }
-.options select { width: auto; max-width: 100%; min-width: 44px; padding-inline: .4rem; font-size: .89em; }
+.options select { width: auto; max-width: 100%; min-width: 44px; padding-inline: .4rem; font-size: max(1rem, .89em); }
 .options select:last-child { flex: none; }
 .scrub { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: .82em; font-variant-numeric: tabular-nums; }
 .scrub span { white-space: nowrap; }
@@ -140,6 +140,16 @@
   .transport .buttons { grid-row: 2; }
   .scrub { grid-column: 1 / -1; }
   .options { justify-content: end; }
+  .options select { padding-inline: .15rem; }
+  .seatHeading strong { white-space: normal; overflow-wrap: anywhere; }
+  .inspector { padding: .5rem; }
+  .inspector :is(h3, p), .coverage { margin-block: .15rem; }
+  .boardHeader > div { flex: 1 1 8rem; }
+  .boardHeader button { max-width: 48%; padding: 5px 8px; white-space: normal; }
+  .layout { gap: .5rem; }
+  .seatHeading { align-items: start; }
+  .transport { padding-inline: .25rem; }
+  .transport .buttons { gap: .18rem; }
 }
 @media (max-width: 600px) and (max-height: 480px) {
   .workspace { max-block-size: none; }

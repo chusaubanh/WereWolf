@@ -131,7 +131,18 @@ try {
   await guest.keyboard.press("Escape");
   await verifyLayout(guest, 390);
 
+  await guest.goto(base + "/play#host");
+  await guest.locator(".stepper").waitFor();
+  await guest.goto(base + "/play#recover");
+  await guest.locator(".recovery-entry[open] .recovery-form").waitFor();
+  await guest.goBack();
+  await guest.locator(".recovery-entry:not([open])").waitFor();
+
   await guest.goto(base + "/features");
+  for (const link of await guest.locator(".site-footer nav a").all()) {
+    const box = await link.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44, "Footer touch target");
+  }
   const search = guest.getByRole("searchbox", { name: "Search cards" });
   await search.fill("ban soi");
   assert.ok((await search.boundingBox()).height >= 44, "Card search has a full touch target");

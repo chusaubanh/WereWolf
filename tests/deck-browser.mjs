@@ -51,6 +51,7 @@ try {
     await button(t("Thêm 1 lá Dân làng", "Add 1 Villager cards")).click();
 
     const search = deck.getByRole("searchbox", { name: t("Tìm vai", "Search roles"), exact: true });
+    assert.ok(await search.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16));
     await search.fill(en ? "truong lang" : "mayor");
     await button(t("Thêm vai · Trưởng làng", "Add role · Mayor")).click();
     await search.fill("");

@@ -265,7 +265,13 @@
     box-shadow: 0 12px 24px #0805058c;
   }
 
-  .landing-nav-panel[data-open="true"] { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .landing-nav-panel[data-open="true"] {
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
   .landing-nav-links { display: grid; justify-content: stretch; gap: 0; }
   .landing-nav-link { justify-content: flex-start; padding-inline: 8px; border-bottom: 1px solid var(--forged-line); }
   .landing-nav-link::after { inset-inline: 8px auto; width: min(80%, 104px); }

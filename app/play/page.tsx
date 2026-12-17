@@ -31,12 +31,18 @@ export default function PlayPage() {
   const [recoverOpen, setRecoverOpen] = useState(false);
 
   useEffect(() => {
-    if (location.hash === "#host") setTab("host");
-    if (location.hash === "#recover") { setTab("host"); setRecoverOpen(true); }
+    function syncEntry() {
+      const recovering = location.hash === "#recover";
+      setTab(recovering || location.hash === "#host" ? "host" : "player");
+      setRecoverOpen(recovering);
+    }
+    syncEntry();
+    window.addEventListener("hashchange", syncEntry);
     setLastHost(readHostStorage("masoi:lastHost"));
     const saved = safeGet("masoi:name") ?? "";
     setName(saved);
     setSavedName(saved);
+    return () => window.removeEventListener("hashchange", syncEntry);
   }, []);
 
   async function create(event: FormEvent) {

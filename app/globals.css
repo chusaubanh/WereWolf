@@ -158,6 +158,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 
 .manual-day { gap: 16px; }
 .manual-host-menu { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .manual-host-menu .chips { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .manual-host-menu .chip { padding: 4px; white-space: normal; overflow-wrap: anywhere; }
+  .manual-host-menu { gap: 5px; }
+  .manual-host-menu > .btn { width: 100%; }
+}
 .manual-host-tabs > [role="tabpanel"][hidden] { display: none; }
 .manual-day-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .manual-day-actions .btn, .manual-day select, .manual-tally-controls :is(button, input) { min-height: 44px; }
@@ -283,7 +289,7 @@ textarea { min-height: 90px; resize: vertical; }
 .deck-metrics [data-mismatch="true"] strong, .deck-mode-warning { color: var(--blood); }
 .advanced-deck :is(.btn, .chip, select, input[type="search"], .stepper button) { min-height: 44px; }
 .deck-field { display: grid; min-width: 0; gap: 4px; font-size: .87rem; }
-.deck-field :is(select, input) { width: 100%; min-width: 0; }
+.deck-field :is(select, input) { width: 100%; min-width: 0; font-size: 1rem; }
 .deck-field input[type="search"] { border: 1px solid var(--input-line); background: var(--bg); color: var(--text); border-radius: 8px; padding-inline: 10px; }
 .deck-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .deck-preset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
@@ -687,6 +693,17 @@ summary:hover { color: var(--moon); }
 }
 
 @media (max-width: 520px) {
+  .game-hud-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 6px;
+    padding-block: 6px;
+  }
+  .game-hud-brand { gap: 4px; }
+  .game-hud-brand img { width: 24px; height: 24px; }
+  .game-hud-name { min-width: 0; flex: 1; }
+  .game-hud-status { grid-column: 1 / -1; gap: 5px; }
+  .game-hud-actions { grid-column: 2; grid-row: 1; gap: 5px; }
   .game-hud-exit-text {
     display: none;
   }

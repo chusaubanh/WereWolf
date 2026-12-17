@@ -298,6 +298,8 @@ try {
       await pane.evaluate(el => el.parentElement.scrollIntoView({ block: "start", behavior: "instant" }));
       const hud = await page.locator(".game-hud").boundingBox();
       const controls = await transport.boundingBox();
+      assert.ok(await transport.locator("select").evaluateAll(items =>
+        items.every(el => parseFloat(getComputedStyle(el).fontSize) >= 16)), "Readable chapter and speed controls");
       assert.ok((await pane.boundingBox()).y >= hud.y + hud.height - 1, "Replay table clears the sticky HUD");
       assert.ok(controls.y + controls.height <= height + 1, "Replay controls fit below the table");
       assert.ok((await pane.boundingBox()).y + (await pane.boundingBox()).height <= (await transport.boundingBox()).y);
