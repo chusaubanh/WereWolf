@@ -101,6 +101,13 @@ try {
   await mobileNav.getByRole("link", { name: "Play now", exact: true }).click();
   await guest.waitForURL(new URL("/play", base).href);
   assert.equal(await mobileNav.getByRole("link", { name: "Play now", exact: true }).getAttribute("aria-current"), "page");
+  await guest.setViewportSize({ width: 360, height: 640 });
+  const join = guest.getByRole("button", { name: "Join room", exact: true });
+  await join.waitFor();
+  await guest.evaluate(() => document.fonts.ready);
+  const joinBox = await join.boundingBox();
+  assert.ok(joinBox.y + joinBox.height <= 640, "Join button fits on a short phone before typing");
+  await guest.setViewportSize({ width: 390, height: 800 });
   await guest.getByLabel("Display name").fill("Minh");
   await guest.getByLabel("Room code").fill("ABC");
   await guest.getByRole("button", { name: "Join room", exact: true }).click();
@@ -127,6 +134,7 @@ try {
   await guest.goto(base + "/features");
   const search = guest.getByRole("searchbox", { name: "Search cards" });
   await search.fill("ban soi");
+  assert.ok((await search.boundingBox()).height >= 44, "Card search has a full touch target");
   await guest.getByRole("heading", { name: "Half-Wolf", exact: true }).waitFor();
   assert.equal(await guest.locator(".role-library-card").count(), 1);
   await search.fill("no-match-000");

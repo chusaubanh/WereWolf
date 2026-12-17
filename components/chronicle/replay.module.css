@@ -100,6 +100,7 @@
 .options select:last-child { flex: none; }
 .scrub { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: .82em; font-variant-numeric: tabular-nums; }
 .scrub span { white-space: nowrap; }
+.scrub input:focus-visible { outline-offset: -2px; }
 .scrub input { flex: 1; width: 100%; margin: 0; accent-color: var(--gold); }
 .art { display: flex; gap: .5rem; }
 .art figure { margin: 0; min-width: 0; flex: 1; }
@@ -132,7 +133,8 @@
 }
 @media (max-width: 600px) {
   .board { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .42rem; gap: .34rem; }
-  .workspace { grid-template-rows: minmax(0, 1fr) auto; max-block-size: calc(100dvh - 6rem); }
+  .workspace { grid-template-rows: minmax(0, 1fr) auto; max-block-size: max(240px, calc(100dvh - var(--game-hud-height, 80px) - 16px)); scroll-margin-block-start: calc(var(--game-hud-height, 0px) + 8px); }
+  .replay[data-shared="true"] { --game-hud-height: 80px; }
   .layout { overflow-y: auto; scrollbar-gutter: stable; padding: .18rem; }
   .transport { grid-template-columns: auto minmax(0, 1fr); gap: 0 .35rem; padding-block-end: max(.32rem, env(safe-area-inset-bottom, 0px)); }
   .transport .buttons { grid-row: 2; }

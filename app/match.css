@@ -3,7 +3,7 @@
   gap: clamp(16px, 2.5vw, 32px);
 }
 .lobby-layout > .lobby-deck { grid-area: 1 / 1; }
-.match-sidebar { grid-area: 1 / 2; position: sticky; top: 82px; }
+.match-sidebar { grid-area: 1 / 2; position: sticky; top: calc(var(--game-hud-height, 68px) + 14px); }
 .match-sidebar .card { margin: 0; }
 .match-sidebar .invite-card {
   grid-template-columns: minmax(0, 1fr);
@@ -20,6 +20,7 @@
   z-index: 3; position: sticky; bottom: 0; padding: 10px 12px calc(8px + env(safe-area-inset-bottom));
   border: 1px solid var(--line); background: #221a16f5; --stack-gap: 3px;
 }
+.match-sidebar .invite-link { text-overflow: ellipsis; }
 .match-actions p { margin: 0; }
 .match-tabs { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .match-tabs .chip { border-radius: 4px; padding-inline: clamp(10px, 2vw, 22px); }
@@ -113,7 +114,7 @@
 .deck-showcase .match-deck-hero { min-height: clamp(275px, 44vw, 560px); }
 .deck-showcase .collection-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 12px; }
 .collection-roster img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .advanced-deck .deck-catalog-item:hover, .collection-covers a:hover { transform: translateY(-2px); }
 }
 @media (max-width: 780px) {

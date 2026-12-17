@@ -295,6 +295,11 @@ try {
       assert.equal(await marker.evaluate((el) => getComputedStyle(el).animationName === "none"), motion === "reduce");
       const pane = view.getByRole("region", { name: "Table and event details" });
       const transport = view.getByRole("group", { name: "Replay controls" });
+      await pane.evaluate(el => el.parentElement.scrollIntoView({ block: "start", behavior: "instant" }));
+      const hud = await page.locator(".game-hud").boundingBox();
+      const controls = await transport.boundingBox();
+      assert.ok((await pane.boundingBox()).y >= hud.y + hud.height - 1, "Replay table clears the sticky HUD");
+      assert.ok(controls.y + controls.height <= height + 1, "Replay controls fit below the table");
       assert.ok((await pane.boundingBox()).y + (await pane.boundingBox()).height <= (await transport.boundingBox()).y);
       for (const control of await transport.locator("button, input, select").all()) {
         const { width, height } = await control.boundingBox();

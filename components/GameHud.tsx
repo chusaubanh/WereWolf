@@ -50,7 +50,6 @@ export function GameHud({
   const inProgress = hud.phase === "night" || hud.phase === "day";
 
   useEffect(() => {
-    if (role !== "host") return;
     const hudElement = hudRef.current;
     const shell = hudElement?.closest<HTMLElement>(".game-shell");
     if (!hudElement || !shell) return;
@@ -59,7 +58,7 @@ export function GameHud({
     observer.observe(hudElement);
     update();
     return () => { observer.disconnect(); shell.style.removeProperty("--game-hud-height"); };
-  }, [role]);
+  }, []);
 
   function handleExit() {
     if (

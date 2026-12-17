@@ -80,6 +80,10 @@
 .role-filter { display: flex; flex-wrap: wrap; gap: 8px; }
 .role-library-tools label { display: grid; gap: 4px; width: min(100%, 270px); }
 .role-library-tools input { width: 100%; font-size: 1rem; }
+@media (max-width: 540px) {
+  .role-library-tools label { width: 100%; }
+  .role-library-tools { gap: 12px; }
+}
 .role-library-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 16px; }
 .role-library-count { margin: 0; color: var(--landing-muted); }
 .role-library-grid {
@@ -114,7 +118,7 @@
 
 /* ---------- public detail pages (/decks/[id], /roles/[id]) ---------- */
 .pub-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; font-size: .9rem; }
-.pub-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--landing-muted); text-underline-offset: 4px; }
+.pub-crumbs a { display: inline-flex; min-width: 44px; align-items: center; min-height: 44px; color: var(--landing-muted); text-underline-offset: 4px; }
 .pub-crumbs span[aria-current] { color: var(--parchment); }
 .pub-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 72px); align-items: start; }
 .pub-hero-copy h1 { margin: 0; font: 700 clamp(2rem, 4.6vw, 3.6rem) / 1.08 var(--serif); letter-spacing: -.02em; text-wrap: balance; }

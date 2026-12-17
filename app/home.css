@@ -166,7 +166,10 @@
 .draw-front { transform: rotateY(-180deg); }
 .draw-card[data-flipped="true"] .draw-back { transform: rotateY(180deg); }
 .draw-card[data-flipped="true"] .draw-front { transform: rotateY(0); }
-.draw-card:not(:disabled):hover .draw-back { transform: translateY(-4px); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .draw-card:not(:disabled):not([data-flipped="true"]):hover .draw-back { transform: translateY(-4px); }
+  .deck-covers button:hover, .role-strip button:hover { transform: translateY(-3px); }
+}
 .draw-result { min-height: 9rem; margin-top: 6px; display: flex; flex-direction: column; align-items: center; }
 .draw-result h3 { margin: 0; }
 
@@ -180,7 +183,7 @@
   transition: border-color 150ms ease, transform 150ms ease;
 }
 .deck-covers img, .role-strip img { display: block; width: 100%; height: auto; border-radius: 4px; }
-.deck-covers button:hover, .role-strip button:hover { transform: translateY(-3px); border-color: var(--gold); }
+.deck-covers button:hover, .role-strip button:hover { border-color: var(--gold); }
 .deck-covers button[aria-pressed="true"] { border-color: var(--accent); background: #ffffff10; }
 .role-strip { margin-top: clamp(24px, 4vw, 44px); overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
 .role-strip button { flex: 0 0 clamp(120px, 22vw, 190px); scroll-snap-align: start; }

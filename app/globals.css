@@ -89,7 +89,7 @@ p, .tx { overflow-wrap: anywhere; }
 .brand-mark { width: 35px; height: auto; }
 .role-symbol { vertical-align: -.14em; color: var(--moon); flex: none; }
 .seat-grid .mine { border-width: 2px; }
-.seat-grid button:not(:disabled):active { transform: translateY(1px); }
+.btn > svg, .chip > svg { flex: none; }
 
 .entry-tabs {
   display: grid;
@@ -147,7 +147,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .btn.primary:hover:not(:disabled), .btn.on:hover, .tabs button.on:hover, .chip.on:hover { background: var(--action-hover); }
 .btn.danger { color: #ffdcd5; background: var(--blood-dim); border-color: #a86a60; }
 .btn.danger:hover:not(:disabled) { background: #703d36; border-color: var(--blood); }
-.btn:active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled), .seat-grid button:not(:disabled):active { transform: translateY(1px); }
+  .chip:active:not(:disabled), .stepper button:active:not(:disabled) { filter: brightness(1.15); transition-duration: 80ms; }
+}
 .btn.ghost { background: transparent; }
 .btn:disabled, .stepper button:disabled { opacity: .55; }
 .btn.block { width: 100%; }
@@ -214,7 +217,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper button { display: grid; place-items: center; width: 44px; padding: 0; font-size: 1.2rem; }
 .stepper span, .stepper output { min-width: 23px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
-input[type=text], select, textarea {
+input[type=text], .role-library-tools input[type=search], select, textarea {
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -537,6 +540,9 @@ summary:hover { color: var(--moon); }
 }
 
 /* SPEC-02: Scoped Game Shell & Blood Moon Day/Night HUD */
+.game-shell :where(button, input, select, summary, [tabindex="0"]) {
+  scroll-margin-block-start: calc(var(--game-hud-height, 78px) + 8px);
+}
 .game-shell {
   min-height: 100dvh;
   padding-bottom: max(20px, env(safe-area-inset-bottom));

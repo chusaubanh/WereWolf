@@ -14,6 +14,11 @@
 .actions svg { flex: none; }
 .filters { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: .65rem; margin: 1rem 0; }
 .filters label { min-width: 0; }
+.filters label:not(.check) { display: grid; gap: .25rem; align-content: end; }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: archive-in 150ms ease-out; }
+}
+@keyframes archive-in { from { opacity: .65; } }
 .filters input { width: 100%; border: 1px solid var(--edge); border-radius: .38rem; background: #191411; color: inherit; padding: .4rem; }
 .cards { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 0; }
 .card, .empty { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: start; gap: .55rem; padding: 1rem; background: #221a16; border: 1px solid var(--edge); border-top: 3px solid var(--gold); }

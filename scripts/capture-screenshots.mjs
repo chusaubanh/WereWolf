@@ -141,7 +141,7 @@ try {
   await tab("Phát lại", "Replay").click();
   const replay = player.locator("[data-chronicle-replay]");
   await replay.getByRole("slider").fill("2");
-  await replay.evaluate(el => el.scrollIntoView({block:"start"}));
+  await replay.getByRole("region").evaluate(el => el.parentElement.scrollIntoView({block:"start"}));
   await capture(player,"22-replay",false);
   await tab("Kết quả","Result").click();
   await player.getByRole("button",{name:s("Tạo ảnh kỷ niệm","Create a keepsake")}).click();
