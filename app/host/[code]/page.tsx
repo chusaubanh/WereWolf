@@ -1,5 +1,6 @@
 "use client";
 import { winnerText } from "@/lib/translate";
+import { RoleIcon } from "@/components/RoleIcon";
 import { useTranslate } from "@/components/Language";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -900,7 +901,7 @@ function GameView({
                 <div className="phase">{aliveCount}</div>
                 <div className="small muted">{t("còn sống")}</div>
                 <div className="small">
-                  🐺 {wolvesAlive}{" " + t("· khác") + " "}{aliveCount - wolvesAlive}
+                  <RoleIcon id="wolf" /> {wolvesAlive}{" " + t("· khác") + " "}{aliveCount - wolvesAlive}
                 </div>
               </>
             }
@@ -917,11 +918,11 @@ function GameView({
                       <div className="who">
                         <b>{seats[String(s)] ?? "?"}</b>{" "}
                         <span className={`tag ${r.team}`}>
-                          {r.icon} {t(r.name)}
+                          <RoleIcon id={r.id} /> {t(r.name)}
                         </span>
                       </div>
                       <div className="row seat-tags">
-                        {game.lovers?.includes(s) && <span className="tag gold">{t("💘 cặp đôi")}</span>}
+                        {game.lovers?.includes(s) && <span className="tag gold"><RoleIcon id="cupid" /> {t("Cặp đôi")}</span>}
                         {game.converted.includes(s) && <span className="tag wolf">{t("đã hoá Sói")}</span>}
                         {game.revealed.includes(s) && <span className="tag gold">{t("đã lật bài")}</span>}
                         {game.charmed.includes(s) && <span className="tag solo">{t("bị bùa")}</span>}
@@ -1101,7 +1102,7 @@ function NightControl({ roles, seatNums, game, update, nm, withWinner, logDeaths
           <div key={step.id} className={`step ${anyAlive ? "" : "skip"}`}>
             <div className="row between">
               <b>
-                {pack ? t("🐺 Bầy Sói") : `${lead.icon} ${t(lead.name)}`}
+                <RoleIcon id={pack ? "wolf" : lead.id} /> {t(pack ? "Bầy Sói" : lead.name)}
                 {step.id === "wolfmeet" ? t(" — nhận mặt") : ""}
               </b>
               <span className="small muted">{hs.map((s) => nm(s)).join(", ")}</span>
@@ -1384,7 +1385,7 @@ function RulesTab({ present }: { present: Set<RoleId> }) {
               return (
                 <details key={id} open={present.has(id)}>
                   <summary>
-                    {r.icon} {t(r.name)} {present.has(id) && <span className="tag gold">{t("trong ván")}</span>}
+                    <RoleIcon id={r.id} /> {t(r.name)} {present.has(id) && <span className="tag gold">{t("trong ván")}</span>}
                     {!r.auto && <span className="tag">{t("tự xử lý")}</span>}
                   </summary>
                   <p className="small">{t(r.short)}</p>

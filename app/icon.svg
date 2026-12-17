@@ -1,45 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <radialGradient id="moonGlow" cx="50%" cy="42%" r="48%">
-      <stop offset="0%" stop-color="#fde8c8"/>
-      <stop offset="68%" stop-color="#efbd88"/>
-      <stop offset="100%" stop-color="#cf8f52"/>
-    </radialGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="#191411"/>
-  <circle cx="32" cy="32" r="24.5" fill="url(#moonGlow)"/>
-  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#fde8c8" stroke-opacity="0.3" stroke-width="1"/>
-
-  <!-- Wolf head silhouette -->
-  <path d="
-    M32 52
-    L25 46
-    L23.5 41.5
-    L16 37
-    L19.5 34.5
-    L14.5 30
-    L19 27
-    L18 13.5
-    L26.5 21.5
-    L32 19.5
-    L37.5 21.5
-    L46 13.5
-    L45 27
-    L49.5 30
-    L44.5 34.5
-    L48 37
-    L40.5 41.5
-    L39 46
-    Z" fill="#191411"/>
-
-  <!-- Inner ear accents -->
-  <path d="M20.5 18.5 L24.5 22.8 L21.2 25 Z" fill="#efbd88" fill-opacity="0.55"/>
-  <path d="M43.5 18.5 L39.5 22.8 L42.8 25 Z" fill="#efbd88" fill-opacity="0.55"/>
-
-  <!-- Fierce eyes -->
-  <path d="M22.2 29.8 L29.2 32.4 L26.4 34.8 L23 32.6 Z" fill="#fde8c8"/>
-  <path d="M41.8 29.8 L34.8 32.4 L37.6 34.8 L41 32.6 Z" fill="#fde8c8"/>
-
-  <!-- Nose -->
-  <path d="M29.4 42.2 L34.6 42.2 L32 45.6 Z" fill="#efbd88" fill-opacity="0.85"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>WereWolf</title>
+  <rect width="256" height="256" rx="48" fill="#191411"/>
+  <path fill="#f3cb91" fill-rule="evenodd" d="M24 24 88 56 128 44 168 56 232 24 216 104 240 145 188 169 128 232 68 169 16 145 40 104Z
+    M92 62 A36 36 0 0 0 164 62 Q128 87 92 62Z
+    M51 112 112 133 94 151 69 140Z M205 112 144 133 162 151 187 140Z
+    M104 181 152 181 128 204Z"/>
 </svg>

@@ -1,8 +1,9 @@
 "use client";
 import { winnerText } from "@/lib/translate";
 import { useState } from "react";
-import { BookOpen, Eye, Moon, RotateCcw, ScrollText, ShieldAlert, Sun, Users } from "lucide-react";
+import { BookOpen, Eye, Moon, RotateCcw, ScrollText, ShieldAlert, Skull, Sun, Trophy, Users } from "lucide-react";
 import * as Tabs from "@radix-ui/react-tabs";
+import { RoleIcon } from "@/components/RoleIcon";
 import { useTranslate } from "@/components/Language";
 import { NightConsole } from "@/components/NightConsole";
 import type { ConsoleCommand, ConsoleProjection } from "@/lib/manual-console";
@@ -169,7 +170,7 @@ export function ManualHost({
             </div>
           ) : game.pendingHunter ? (
             <div className="card stack gm-review" data-pending-event={`hunter:${game.phase.kind}:${game.phase.n}:${game.pendingHunterSeats?.[0] ?? "legacy"}`}>
-              <h2>🔫 {t("Thợ săn trả thù")}</h2>
+              <h2><RoleIcon id="hunter" /> {t("Thợ săn trả thù")}</h2>
               <p className="small muted">{t("Thợ săn vừa chết và có quyền bắn 1 người trước khi công bố bước tiếp theo.")}</p>
               {game.pendingHunterSeats?.[0] !== undefined && <p className="small muted">{nm(game.pendingHunterSeats[0])} · {t(game.dead[game.pendingHunterSeats[0]])}</p>}
               {dayControls(true)}
@@ -197,7 +198,7 @@ export function ManualHost({
                     <ul>
                       {activePreview.died.map((s) => (
                         <li key={s} className="small">
-                          💀 {nm(s)} — {t(activePreview.causes[String(s)] ?? "")}
+                          <Skull size={16} aria-hidden="true" /> {nm(s)} — {t(activePreview.causes[String(s)] ?? "")}
                         </li>
                       ))}
                     </ul>
@@ -217,16 +218,16 @@ export function ManualHost({
 
                 {activePreview.bearGrowl !== null && (
                   <div className="warn">
-                    {activePreview.bearGrowl ? t("🐻 Người thuần gấu: Con gấu GẦM!") : t("🐻 Người thuần gấu: Con gấu im lặng.")}
+                    <RoleIcon id="beartamer" /> {activePreview.bearGrowl ? t("Người thuần gấu: Con gấu GẦM!") : t("Người thuần gấu: Con gấu im lặng.")}
                   </div>
                 )}
 
                 {activePreview.pendingHunter && (
-                  <div className="warn">{t("🔫 Thợ săn chết — sau khi công bố sẽ cần xử lý lượt bắn.")}</div>
+                  <div className="warn"><RoleIcon id="hunter" /> {t("Thợ săn chết — sau khi công bố sẽ cần xử lý lượt bắn.")}</div>
                 )}
 
                 {activePreview.winner && (
-                  <div className="warn">{t("🏆 Đạt điều kiện thắng:")} {winnerText(t(activePreview.winner))}</div>
+                  <div className="warn"><Trophy size={16} aria-hidden="true" /> {t("Đạt điều kiện thắng:")} {winnerText(t(activePreview.winner))}</div>
                 )}
 
                 <section className="gm-feedback">
@@ -259,7 +260,7 @@ export function ManualHost({
                   ? `${t("Đêm qua tử vong")} · ${publicState.announcement.deadSeats.map(nm).join(", ")}`
                   : t("Không ai chết đêm nay.")
               }{publicState.announcement.bearGrowl !== undefined && ` · ${t(
-                publicState.announcement.bearGrowl ? "🐻 Con gấu GẦM!" : "🐻 Con gấu im lặng.",
+                publicState.announcement.bearGrowl ? "Con gấu GẦM!" : "Con gấu im lặng.",
               )}`}</div>}
               {game.ultimate?.ghostClue && <p>{t("Manh mối của Hồn ma")} · <strong>{game.ultimate.ghostClue}</strong></p>}
               {game.ultimate?.banished !== undefined && <p>{t("Tạm rời làng")} · {nm(game.ultimate.banished)}</p>}
@@ -295,12 +296,12 @@ export function ManualHost({
                     <div className="stack" style={{ gap: 2 }}>
                       <b>{nm(s)}</b>
                       <span className="small muted">
-                        {!hand && `${role.icon} ${t(role.name)}`}
-                        {isConverted ? ` → 🐺 ${t("Đã hoá Sói")}` : ""}
+                        {!hand && <><RoleIcon id={role.id} /> {t(role.name)}</>}
+                        {isConverted && <> → <RoleIcon id="wolf" /> {t("Đã hoá Sói")}</>}
                         {!hand && " · "}
                         {t(FACTION_LABEL[team])}
-                        {game.lovers?.includes(s) ? " · 💘" : ""}
-                        {game.charmed.includes(s) ? " · 🎶" : ""}
+                        {game.lovers?.includes(s) && <> · <RoleIcon id="cupid" /> {t("Cặp đôi")}</>}
+                        {game.charmed.includes(s) && <> · <RoleIcon id="piper" /> {t("Đã bị bỏ bùa")}</>}
                         {game.revealed.includes(s) ? ` · ${t("Đã lật bài")}` : ""}
                       </span>
                       {hand && <div className="god-hand">{hand.map((id, index) =>
@@ -315,7 +316,7 @@ export function ManualHost({
                       )}</div>}
                     </div>
                     <span className="tag">
-                      {aliveNow ? t("Còn sống") : `💀 ${t(game.dead[String(s)] ?? "Đã chết")}`}
+                      {aliveNow ? t("Còn sống") : <><Skull size={14} aria-hidden="true" /> {t(game.dead[String(s)] ?? "Đã chết")}</>}
                     </span>
                   </li>
                 );
@@ -423,7 +424,7 @@ export function ManualHost({
               const r = ROLES[id];
               return (
                 <div key={id} className="small">
-                  <b>{r.icon} {t(r.name)}</b> ({t(TEAM_LABEL[r.team])}): {t(r.short)}
+                  <b><RoleIcon id={r.id} /> {t(r.name)}</b> ({t(TEAM_LABEL[r.team])}): {t(r.short)}
                 </div>
               );
             })}

@@ -86,8 +86,8 @@ p, .tx { overflow-wrap: anywhere; }
 .wrap { width: min(100%, 1160px); margin-inline: auto; padding: 0 clamp(12px, 3.4vw, 36px) calc(32px + env(safe-area-inset-bottom)); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; flex: none; text-decoration: none; color: var(--text); font: 600 1.2rem var(--heading); }
 .brand:hover { color: var(--moon); }
-.brand-mark { width: 35px; aspect-ratio: 1; display: grid; place-items: center; color: var(--moon); border: 1px solid var(--moon-dim); border-radius: 50%; }
-.brand-mark { background: var(--panel2); }
+.brand-mark { width: 35px; height: auto; }
+.role-symbol { vertical-align: -.14em; color: var(--moon); flex: none; }
 .seat-grid .mine { border-width: 2px; }
 .seat-grid button:not(:disabled):active { transform: translateY(1px); }
 

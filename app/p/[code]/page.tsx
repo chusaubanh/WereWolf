@@ -384,8 +384,8 @@ function formatPublicAnnouncement(
       const base = ann.deadSeats.length === 0
         ? t("Đêm qua bình yên, không ai chết.")
         : `${t("Đêm qua tử vong")}: ${ann.deadSeats.map(labelSeat).join(", ")}`;
-      if (ann.bearGrowl === true) return `${base} · ${t("🐻 Con gấu GẦM!")}`;
-      if (ann.bearGrowl === false) return `${base} · ${t("🐻 Con gấu im lặng.")}`;
+      if (ann.bearGrowl === true) return `${base} · ${t("Con gấu GẦM!")}`;
+      if (ann.bearGrowl === false) return `${base} · ${t("Con gấu im lặng.")}`;
       return base;
     }
   }

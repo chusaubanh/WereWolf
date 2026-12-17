@@ -7,6 +7,7 @@ import { InspectRelated } from "@/components/Inspection";
 import { Crumbs } from "@/components/site/Crumbs";
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { ArrowRight } from "lucide-react";
+import { RoleIcon } from "@/components/RoleIcon";
 import { useTranslate } from "@/components/Language";
 import { DECK_COLLECTIONS, DECK_IDS } from "@/lib/deck-collections";
 import { ROLE_ORDER, ROLES, TEAM_LABEL, type RoleId } from "@/lib/roles";
@@ -78,7 +79,7 @@ export function RoleView({ id, variant, artProps, infoRef, footer }: {
     <div className="ci-card" data-team={role.team} key={`art-${id}`}>
       <div className="ci-art" {...artProps}><Art id={id} variant="modal" /></div>
       <div className="ci-card-identity" aria-hidden="true">
-        <span className="ci-card-icon">{role.icon}</span>
+        <span className="ci-card-icon"><RoleIcon id={role.id} /></span>
         <strong data-label={t(role.name)} />
         {other !== t(role.name) && <span className="ci-card-alt" data-label={other} />}
         <span className="ci-card-faction" data-label={t(TEAM_LABEL[role.team])} />
